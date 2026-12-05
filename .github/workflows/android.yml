@@ -1,4 +1,4 @@
-name: Build OpenSongApp Custom APK
+name: Build OpenSongApp Plus APK
 on:
   workflow_dispatch:
   push:
@@ -31,8 +31,8 @@ jobs:
         run: |
           git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
           git -C upstream checkout 5fb7890cdb6c198be08c17f89951db63a29b9687
-          git -C upstream apply --check "$GITHUB_WORKSPACE/patches/OpenSongApp_Custom.patch"
-          git -C upstream apply "$GITHUB_WORKSPACE/patches/OpenSongApp_Custom.patch"
+          git -C upstream apply --check "$GITHUB_WORKSPACE/patches/OpenSongApp_Plus.patch"
+          git -C upstream apply "$GITHUB_WORKSPACE/patches/OpenSongApp_Plus.patch"
           sed -i '/^org.gradle.java.home=/d' upstream/gradle.properties
       - uses: android-actions/setup-android@v3
         with:
@@ -52,7 +52,7 @@ jobs:
         run: |
           set -eu
           umask 077
-          KEYSTORE="$RUNNER_TEMP/opensong-custom.p12"
+          KEYSTORE="$RUNNER_TEMP/opensong-plus.p12"
           trap 'rm -f "$KEYSTORE"' EXIT
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE"
           APKSIGNER="${ANDROID_HOME}/build-tools/37.0.0/apksigner"
@@ -61,23 +61,24 @@ jobs:
           if [ "${#INPUT_APKS[@]}" -ne 1 ]; then
             echo "::error::Expected exactly one release APK"; exit 1
           fi
-          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-type PKCS12 --ks-key-alias opensong-custom --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out upstream/app/build/outputs/apk/release/OpenSongApp-Custom.apk "${INPUT_APKS[0]}"
-          CERT_INFO=$("$APKSIGNER" verify --verbose --print-certs upstream/app/build/outputs/apk/release/OpenSongApp-Custom.apk)
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-type PKCS12 --ks-key-alias opensong-custom --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out upstream/app/build/outputs/apk/release/OpenSongApp-Plus.apk "${INPUT_APKS[0]}"
+          CERT_INFO=$("$APKSIGNER" verify --verbose --print-certs upstream/app/build/outputs/apk/release/OpenSongApp-Plus.apk)
           printf '%s\n' "$CERT_INFO"
           printf '%s\n' "$CERT_INFO" | grep -iF 'certificate SHA-256 digest: 3620478c7b3767fd2064142a8d3238aecb6a50aad06c975583a3b64bec1106c6'
-          BADGING=$("${ANDROID_HOME}/build-tools/37.0.0/aapt" dump badging upstream/app/build/outputs/apk/release/OpenSongApp-Custom.apk)
+          BADGING=$("${ANDROID_HOME}/build-tools/37.0.0/aapt" dump badging upstream/app/build/outputs/apk/release/OpenSongApp-Plus.apk)
           printf '%s\n' "$BADGING" | sed -n '1p'
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.garethevans.church.opensongtablet.plus'"
           if printf '%s\n' "$BADGING" | grep -q '^application-debuggable'; then
             echo "::error::Release APK is debuggable"; exit 1
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenSongApp-Custom-apk
-          path: upstream/app/build/outputs/apk/release/OpenSongApp-Custom.apk
+          name: OpenSongApp-Plus-apk
+          path: upstream/app/build/outputs/apk/release/OpenSongApp-Plus.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenSongApp-Custom-source
+          name: OpenSongApp-Plus-source
           path: |
             upstream/app/src
             upstream/app/build.gradle
