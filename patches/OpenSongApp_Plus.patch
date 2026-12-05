@@ -69,6 +69,19 @@ index ef4478a..e8425fb 100644
                  darkPref = darkPref + "1";
              } else {
                  darkPref = darkPref + "0";
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
+index 13f65c4..b6abfc0 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
+@@ -64,7 +64,7 @@ public class LanguageFragment extends Fragment {
+         }
+     }
+     private void buildRadioGroup() {
+-        String languageCode = mainActivityInterface.getPreferences().getMyPreferenceString("language", "en");
++        String languageCode = mainActivityInterface.getPreferences().getMyPreferenceString("language", mainActivityInterface.getLocale().getLanguage());
+         int id;
+         // Define colors for different states
+         int[][] states = new int[][]{
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
 index 1011513..16325b0 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
@@ -1091,9 +1104,36 @@ index 0000000..407f5d9
 +    <string name="theme_charcoal_sage">Вугілля й шавлія</string>
 +</resources>
 diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk/strings.xml
-index a90e42f..ac431cf 100644
+index a90e42f..0068b2d 100644
 --- a/app/src/main/res/values-uk/strings.xml
 +++ b/app/src/main/res/values-uk/strings.xml
+@@ -14,7 +14,7 @@
+     <string name="abc_popup_width_info">Ширина спливаючого вікна у відсотках від ширини екрана</string>
+     <string name="abc_show_transport">Елементи керування транспортуванням у спливаючих вікнах</string>
+     <string name="abc_show_transport_info">Додати елементи керування відтворенням MIDI-файлів у спливаюче вікно ABC</string>
+-    <string name="abc_transpose_to_song">Autotransponera till sångnyckel</string>
++    <string name="abc_transpose_to_song">Автоматично транспонувати до тональності пісні</string>
+     <string name="abc_transpose_to_song_info">Якщо в пісні та нотації abc встановлено тональність, програма спробує налаштувати вихід нотації abc відповідно до тональності пісні.</string>
+     <string name="about">Про</string>
+     <string name="about_description">Інформація про програму, довідка, посібник користувача тощо.</string>
+@@ -70,7 +70,7 @@
+     <string name="appearance_change">Коригує зовнішній вигляд</string>
+     <string name="apply_changes">Застосувати зміни</string>
+     <string name="are_you_sure">Ви впевнені?</string>
+-    <string name="artist">актор</string>
++    <string name="artist">Виконавець</string>
+     <string name="ask">Уточнювати кожен раз</string>
+     <string name="audio">Аудіо</string>
+     <string name="audio_player">Аудіоплеєр</string>
+@@ -1244,7 +1244,7 @@
+     <string name="song_swipe_toggle">Вкл./Викл. Перегортання для зміни пісень</string>
+     <string name="song_title">Назва пісні</string>
+     <string name="songs">пісні</string>
+-    <string name="songsheet">Songsheet</string>
++    <string name="songsheet">Аркуш пісні</string>
+     <string name="songsheet_info">Відображає назву з інформацією про пісню</string>
+     <string name="sound">Звук</string>
+     <string name="sound_bass_drum">Бас-барабан</string>
 @@ -1558,4 +1558,5 @@
      <string name="worship">Богослужіння</string>
      <string name="zone">Зона</string>
@@ -1126,7 +1166,7 @@ index 0000000..5dcbf91
 +    <string name="theme_charcoal_sage">Charcoal &amp; Sage</string>
 +</resources>
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index 08a720c..159850d 100644
+index 08a720c..9aaabb9 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
 @@ -69,7 +69,7 @@
@@ -1138,7 +1178,15 @@ index 08a720c..159850d 100644
      <string name="app_specific_file">A file specific to OpenSongApp</string>
      <string name="appearance_change">Adjusts appearance</string>
      <string name="apply_changes">Apply changes</string>
-@@ -1950,4 +1950,5 @@
+@@ -846,6 +846,7 @@
+         <item>(si) සිංහල</item>
+         <item>(sr) Srpski</item>
+         <item>(sv) Sweeds</item>
++        <item>(uk) Українська</item>
+         <item>(zh) 中文</item>
+     </array>
+     <string name="larger">Larger</string>
+@@ -1950,4 +1951,5 @@
      <string name="zefania" translatable="false">Zefania</string>
      <string name="zone">Zone</string>
      <string name="zoom_level">Zoom level</string>
