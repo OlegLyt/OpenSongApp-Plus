@@ -1,0 +1,16 @@
+# Changelog
+
+All listed changes are modifications of OpenSongApp, originally developed by Gareth Evans (upstream revision `5fb7890cdb6c198be08c17f89951db63a29b9687`). Dates are UTC.
+
+| Version | Build | Date | Changes |
+|---|---:|---|---|
+| 7.0.5-plus.8 | 518 | 2026-12-05 | Ukrainian localization editorial revision; preserve legacy Ukrainian set labels; localize remaining drummer controls. |
+| 7.0.5-plus.7 | 517 | 2026-12-05 | Capo reminder independent of chord-display mode; cancel stale auto-hide callbacks. |
+| 7.0.5-plus.6 | 516 | 2026-12-05 | New Plus branding and application ID; fix Ukrainian language selection. |
+| 7.0.5-custom.5 | 515 | 2026-12-05 | Three dark themes; Graphite & Amber default; independently configurable UI theme; Release build. |
+| 7.0.5-custom.4 | 514 | 2026-12-05 | Diverse practical guitar fingerings at different fret positions. |
+| 7.0.5-custom.3 | 513 | 2026-12-05 | Chord hit testing, contrast, drawing state and navigation. |
+| 7.0.5-custom.2 | 512 | 2026-12-05 | Chord tap popup, horizontal diagrams and audio preview; permanent signing. |
+| 7.0.5-custom.1 | 511 | 2026-12-05 | Section filter toggle, separate application ID and YouTube sharing startup fix. |
+
+See the Git history for complete changes. Historical Custom builds used a different application ID.
