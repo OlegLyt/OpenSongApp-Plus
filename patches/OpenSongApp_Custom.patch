@@ -1,0 +1,158 @@
+diff --git a/app/build.gradle b/app/build.gradle
+index 3a1768b..5e63019 100644
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -29,13 +29,13 @@ android {
+     }
+ 
+     defaultConfig {
+-        applicationId = "com.garethevans.church.opensongtablet"
++        applicationId = "com.garethevans.church.opensongtablet.custom"
+         minSdk = 19
+         targetSdk = 37
+         multiDexEnabled = true
+         vectorDrawables.useSupportLibrary = true
+         versionCode = 510     // Also change in wear if we need to update that as well
+-        versionName = '7.0.5' // Also change in wear if we need to update that as well
++        versionName = '7.0.5-custom' // Also change in wear if we need to update that as well
+         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+ 
+         // 1. Fetch the value.
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
+index 1011513..16325b0 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
+@@ -495,7 +495,7 @@ public class BackupOSBFragment extends Fragment {
+                 mainActivityInterface.getPreferences().setMyPreferenceInt("runssincebackup", 0);
+ 
+                 // For safe sharing
+-                Uri newUri = FileProvider.getUriForFile(getContext(), "com.garethevans.church.opensongtablet.fileprovider", file);
++                Uri newUri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+ 
+                 Intent intent = mainActivityInterface.getExportActions().exportBackup(newUri, backupFilename);
+                 startActivity(Intent.createChooser(intent, string_backup_info));
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java b/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java
+index 798f659..04c768f 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java
+@@ -109,6 +109,7 @@ public class CommonControls {
+         addString("showchords",c.getString(R.string.show_chords));
+         addString("showcapo",c.getString(R.string.show_capo));
+         addString("showlyrics",c.getString(R.string.show_lyrics));
++        addString("togglefiltershow",c.getString(R.string.toggle_filter_show));
+         addString("curlybrackets",c.getString(R.string.curly_brackets_hide)+showhide);
+         addString("curlybracketsdevice",c.getString(R.string.curly_brackets_hide)+" - "+c.getString(R.string.device)+" "+showhide);
+         addString("theme",c.getString(R.string.theme_choose));
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java b/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java
+index ee57f82..590416d 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java
+@@ -246,6 +246,7 @@ public class PageButtons {
+         prepareOption("showchords",c.getString(R.string.show_chords),c.getString(R.string.show) + " / " + c.getString(R.string.hide),"",R.drawable.guitar);
+         prepareOption("showcapo",c.getString(R.string.show_capo),c.getString(R.string.show) + " / " + c.getString(R.string.hide),"",R.drawable.capo);
+         prepareOption("showlyrics",c.getString(R.string.show_lyrics),c.getString(R.string.show) + " / " + c.getString(R.string.hide),"",R.drawable.voice);
++        prepareOption("togglefiltershow",c.getString(R.string.toggle_filter_show),c.getString(R.string.show) + " / " + c.getString(R.string.hide),"",R.drawable.filter_on);
+         prepareOption("curlybrackets",c.getString(R.string.curly_brackets_hide),c.getString(R.string.show) + " / " + c.getString(R.string.hide),"",R.drawable.curly_brackets);
+         prepareOption("curlybracketsdevice",c.getString(R.string.curly_brackets_hide)+" ("+c.getString(R.string.device)+")",c.getString(R.string.show) + " / " + c.getString(R.string.hide),"",R.drawable.curly_brackets_device);
+         prepareOption("theme",c.getString(R.string.theme_choose),c.getString(R.string.select),"",R.drawable.theme);
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java
+index 09861a1..2d9e129 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java
+@@ -1039,7 +1039,7 @@ public class ExportFragment extends Fragment {
+                             OutputStream outputStream = new FileOutputStream(file);
+                             // Don't delete - does something!
+                             Log.d(TAG, "Copy:" + mainActivityInterface.getStorageAccess().copyFile(inputStream, outputStream));
+-                            Uri newUri = FileProvider.getUriForFile(getContext(), "com.garethevans.church.opensongtablet.fileprovider", file);
++                            Uri newUri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+                             newUris.add(newUri);
+                             newFilenames.add(file.getName());
+                         }
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java
+index dc1b3f5..1a65760 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java
+@@ -291,12 +291,12 @@ public class ImportOptionsFragment extends Fragment {
+             if (Build.VERSION.SDK_INT>=Build.VERSION_CODES.M && mainActivityInterface.getAppPermissions().hasGooglePlay()) {
+                 cameraFilename += ".pdf";
+                 file = mainActivityInterface.getStorageAccess().getAppSpecificFile("files", "export", cameraFilename);
+-                uri = FileProvider.getUriForFile(getContext(), "com.garethevans.church.opensongtablet.fileprovider", file);
++                uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+                 launchDocumentScanner();
+             } else {
+                 cameraFilename += ".jpg";
+                 file = mainActivityInterface.getStorageAccess().getAppSpecificFile("files", "export", cameraFilename);
+-                uri = FileProvider.getUriForFile(getContext(), "com.garethevans.church.opensongtablet.fileprovider", file);
++                uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+                 takePhoto.launch(uri);
+             }
+         }
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java
+index b55bc36..2223f71 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java
+@@ -335,6 +335,9 @@ public class PerformanceGestures {
+             case "showlyrics":
+                 showLyrics();
+                 break;
++            case "togglefiltershow":
++                toggleFilterShow();
++                break;
+             case "curlybrackets":
+                 showCurlyBrackets();
+                 break;
+@@ -1258,6 +1261,15 @@ public class PerformanceGestures {
+         actionInterface.navigateToFragment(c.getString(R.string.deeplink_sticky_notes),0);
+     }
+ 
++    // Toggle the existing section-filter display preference.
++    public void toggleFilterShow() {
++        mainActivityInterface.getPreferences().setMyPreferenceBoolean("filterShow",
++                !mainActivityInterface.getPreferences().getMyPreferenceBoolean("filterShow",false));
++        mainActivityInterface.getProcessSong().updateProcessingPreferences();
++        mainActivityInterface.refreshSong();
++        displayInterface.updateDisplay("setSongContentPrefs");
++    }
++
+     // Curly brackets
+     public void showCurlyBrackets() {
+         mainActivityInterface.getPreferences().setMyPreferenceBoolean("curlyBrackets",!mainActivityInterface.getPreferences().getMyPreferenceBoolean("curlyBrackets",true));
+diff --git a/app/src/main/res/values-ru/strings.xml b/app/src/main/res/values-ru/strings.xml
+index 8a0619e..cc6acf9 100644
+--- a/app/src/main/res/values-ru/strings.xml
++++ b/app/src/main/res/values-ru/strings.xml
+@@ -1558,4 +1558,5 @@
+     <string name="worship">Поклонение</string>
+     <string name="zone">Зона</string>
+     <string name="zoom_level">Уровень масштабирования</string>
++    <string name="toggle_filter_show">Показать / скрыть отфильтрованные разделы</string>
+ </resources>
+diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk/strings.xml
+index a90e42f..ac431cf 100644
+--- a/app/src/main/res/values-uk/strings.xml
++++ b/app/src/main/res/values-uk/strings.xml
+@@ -1558,4 +1558,5 @@
+     <string name="worship">Богослужіння</string>
+     <string name="zone">Зона</string>
+     <string name="zoom_level">Рівень масштабування</string>
++    <string name="toggle_filter_show">Показати / приховати відфільтровані секції</string>
+ </resources>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 08a720c..477c699 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -69,7 +69,7 @@
+     <string name="analytics_set_count">Sort by added to set count</string>
+     <string name="app">App</string>
+     <string name="app_id" translatable="false">4E2B0891</string>
+-    <string name="app_name" translatable="false">OpenSongApp</string>
++    <string name="app_name" translatable="false">OpenSongApp Custom</string>
+     <string name="app_specific_file">A file specific to OpenSongApp</string>
+     <string name="appearance_change">Adjusts appearance</string>
+     <string name="apply_changes">Apply changes</string>
+@@ -1950,4 +1950,5 @@
+     <string name="zefania" translatable="false">Zefania</string>
+     <string name="zone">Zone</string>
+     <string name="zoom_level">Zoom level</string>
++    <string name="toggle_filter_show">Show / hide filtered sections</string>
+ </resources>
