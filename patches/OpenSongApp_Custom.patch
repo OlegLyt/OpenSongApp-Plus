@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3a1768b..12a6622 100644
+index 3a1768b..151e129 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3a1768b..12a6622 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 510     // Also change in wear if we need to update that as well
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionCode = 513     // Custom hotfix build
-+        versionName = '7.0.5-custom.3' // Custom hotfix build
++        versionCode = 514     // Custom hotfix build
++        versionName = '7.0.5-custom.4' // Custom hotfix build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -278,10 +278,10 @@ index 0000000..2d4ecb7
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java
 new file mode 100644
-index 0000000..9320e73
+index 0000000..816e6f8
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java
-@@ -0,0 +1,130 @@
+@@ -0,0 +1,184 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import java.util.ArrayList;
@@ -357,9 +357,12 @@ index 0000000..9320e73
 +        if(mask==0 && original!=null)for(int i=0;i<6;i++) if(original[i]>=0)mask|=1<<((OPEN[i]+original[i])%12);
 +        if(mask==0) return out;
 +        if(bass>=0) mask|=1<<bass;
++        // Gather candidates from every position before applying the display limit.
++        // A global early stop otherwise fills the list with near-identical open-position shapes.
++        int root=chord.matches()?pitch(chord.group(1)):-1;
++        int preferredBass=bass>=0?bass:root;
 +        if(original!=null) {
 +            int[] rootPosition=original.clone();
-+            int preferredBass=bass>=0?bass:(chord.matches()?pitch(chord.group(1)):-1);
 +            if(preferredBass>=0) {
 +                for(int i=0;i<6;i++) if(rootPosition[i]>=0) {
 +                    if((OPEN[i]+rootPosition[i])%12==preferredBass)break;
@@ -367,13 +370,58 @@ index 0000000..9320e73
 +                }
 +                if(valid(rootPosition,mask,preferredBass))out.add(rootPosition);
 +            }
-+            if(valid(original,mask,bass) && (out.isEmpty()||!Arrays.equals(original,out.get(0))))out.add(original);
++            if(out.isEmpty() && valid(original,mask,bass))out.add(original);
 +        }
-+        for(int start=1;start<=12 && out.size()<12;start++) {
-+            int[] candidate=new int[6];
-+            find(out,candidate,0,start,mask,bass);
++        List<List<int[]>> positions=new ArrayList<>();
++        for(int start=1;start<=12;start++) {
++            List<int[]> atPosition=new ArrayList<>();
++            find(atPosition,new int[6],0,start,mask,bass);
++            final int wantedBass=preferredBass;
++            atPosition.sort((a,b)->Integer.compare(score(b,wantedBass),score(a,wantedBass)));
++            positions.add(atPosition);
++        }
++        // First offer the best practical shape at each distinct fret position.
++        // Fill the remaining places by score, not the order of enumeration.
++        boolean[] represented=new boolean[13];
++        for(int[] shape:out)if(position(shape)<=12)represented[position(shape)]=true;
++        List<int[]> positionWinners=new ArrayList<>();
++        for(int i=0;i<positions.size();i++) {
++            if(represented[i+1])continue;
++            for(int[] shape:positions.get(i))if(!contains(out,shape)){
++                positionWinners.add(shape);represented[i+1]=true;break;
++            }
++        }
++        positionWinners.sort((a,b)->Integer.compare(score(b,preferredBass),score(a,preferredBass)));
++        for(int[] shape:positionWinners)if(out.size()<16)out.add(shape);
++        List<int[]> remaining=new ArrayList<>();
++        for(List<int[]> group:positions)remaining.addAll(group);
++        remaining.sort((a,b)->Integer.compare(score(b,preferredBass),score(a,preferredBass)));
++        for(int[] shape:remaining) {
++            if(out.size()>=16)break;
++            if(!contains(out,shape))out.add(shape);
 +        }
 +        return out;
++    }
++    private static int position(int[] f) {
++        int min=99;
++        for(int fret:f)if(fret>0)min=Math.min(min,fret);
++        return min==99?1:min;
++    }
++    private static boolean contains(List<int[]> shapes,int[] f) {
++        for(int[] old:shapes)if(Arrays.equals(old,f))return true;
++        return false;
++    }
++    // Favor a root/bass foundation, contiguous sounding strings and moderate reach.
++    private static int score(int[] f,int preferredBass) {
++        int low=999,first=-1,last=-1,playing=0,pressed=0,min=99,max=0,gaps=0,internalOpen=0,opens=0;
++        for(int i=0;i<6;i++)if(f[i]>=0){
++            if(first<0)first=i;last=i;playing++;
++            low=Math.min(low,OPEN[i]+f[i]);if(f[i]==0)opens++;
++            if(f[i]>0){pressed++;min=Math.min(min,f[i]);max=Math.max(max,f[i]);}
++        }
++        for(int i=first;i<=last;i++){if(f[i]<0)gaps++;else if(f[i]==0 && i>first && i<last)internalOpen++;}
++        int reach=pressed==0?0:max-min;
++        return (preferredBass>=0&&low%12==preferredBass?75:0)+playing*11-gaps*35-reach*7-pressed*2-(min>1?internalOpen*12:0)-position(f)+(min>1&&opens==0?10:0);
 +    }
 +    private static boolean valid(int[] f,int target,int bass) {
 +        int notes=0,count=0,lowest=-1,lowestMidi=999,min=99,max=0,pressed=0;
@@ -395,11 +443,17 @@ index 0000000..9320e73
 +        for(int x:f)if(x>0&&x!=min)fingers++;
 +        return fingers<=4;
 +    }
++    private static boolean contiguous(int[] f) {
++        boolean started=false,ended=false;
++        for(int fret:f) {
++            if(fret>=0){if(ended)return false;started=true;}
++            else if(started)ended=true;
++        }
++        return true;
++    }
 +    private static void find(List<int[]> out,int[] f,int i,int start,int mask,int bass) {
-+        if(out.size()>=12)return;
 +        if(i==6) {
-+            if(valid(f,mask,bass)) {
-+                for(int[] old:out)if(Arrays.equals(old,f))return;
++            if(position(f)==start && contiguous(f) && valid(f,mask,bass)) {
 +                out.add(f.clone());
 +            }
 +            return;
