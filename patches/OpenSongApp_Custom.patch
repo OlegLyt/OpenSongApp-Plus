@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3a1768b..151e129 100644
+index 3a1768b..c664577 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3a1768b..151e129 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 510     // Also change in wear if we need to update that as well
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionCode = 514     // Custom hotfix build
-+        versionName = '7.0.5-custom.4' // Custom hotfix build
++        versionCode = 515     // Custom hotfix build
++        versionName = '7.0.5-custom.5' // Custom hotfix build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -32,6 +32,34 @@ index 1f5f42f..8545f00 100644
              android:targetActivity=".MainActivity"
              android:label="@string/app_name"
              android:icon="@mipmap/ic_launcher"
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java b/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
+index 0563d18..c0fe172 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
+@@ -1294,6 +1294,9 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+         if (storedThemePref.isEmpty()) {
+             getPreferences().setMyPreferenceString("appTheme", initialBasicTheme);
+             storedThemePref = initialBasicTheme;
++        } else if (com.garethevans.church.opensongtablet.screensetup.CustomDarkThemes.isCustom(storedThemePref) ||
++                com.garethevans.church.opensongtablet.screensetup.CustomDarkThemes.isCustom(getPalette().theme)) {
++            if(!storedThemePref.equals(getPalette().theme))getPalette().savePref(this,storedThemePref);
+         } else if ((storedThemePref.equals("dark") || storedThemePref.equals("custom1")) &&
+                 !initialBasicTheme.equals("dark")) {
+             // We have a dark style colour preference but the basic theme is wrong.  Update it
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java b/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java
+index ef4478a..e8425fb 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java
+@@ -245,7 +245,8 @@ public class ABCEditorBottomSheet extends BottomSheetCommon {
+ 
+             String darkPref = "&dark=";
+             if (mainActivityInterface.getMyThemeColors().getThemeName().equals("dark") ||
+-            mainActivityInterface.getMyThemeColors().getThemeName().equals("custom1")) {
++            mainActivityInterface.getMyThemeColors().getThemeName().equals("custom1") ||
++                    com.garethevans.church.opensongtablet.screensetup.CustomDarkThemes.isCustom(mainActivityInterface.getMyThemeColors().getThemeName())) {
+                 darkPref = darkPref + "1";
+             } else {
+                 darkPref = darkPref + "0";
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
 index 1011513..16325b0 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
@@ -67,7 +95,7 @@ index e7a59ff..0e7ddfa 100644
                      "displayChords", b);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 new file mode 100644
-index 0000000..2d4ecb7
+index 0000000..881da4a
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 @@ -0,0 +1,205 @@
@@ -186,7 +214,7 @@ index 0000000..2d4ecb7
 +        LinearLayout panel=new LinearLayout(c);panel.setOrientation(LinearLayout.VERTICAL);
 +        panel.setPadding(dp(c,12),dp(c,8),dp(c,12),dp(c,8));
 +        GradientDrawable background=new GradientDrawable();background.setColor(bg);background.setCornerRadius(dp(c,12));
-+        background.setStroke(dp(c,1),textColor);panel.setBackground(background);
++        background.setStroke(dp(c,1),main.getPalette().borderColor==0?textColor:main.getPalette().borderColor);panel.setBackground(background);
 +        TextView title=new TextView(c);title.setText(chord);title.setTextSize(23);title.setTextColor(textColor);title.setGravity(Gravity.CENTER);
 +        panel.addView(title);
 +        final List<int[]> variants="g".equals(instrument)?GuitarVoicings.variants(chord,code):java.util.Collections.emptyList();
@@ -540,6 +568,30 @@ index 09861a1..2d9e129 100644
                              newUris.add(newUri);
                              newFilenames.add(file.getName());
                          }
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOnlineFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOnlineFragment.java
+index 753a4fd..78e1af8 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOnlineFragment.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOnlineFragment.java
+@@ -420,7 +420,8 @@ public class ImportOnlineFragment extends Fragment {
+                     super.onPageFinished(view, url);
+                     // Restore your manually set night mode
+                     if (mainActivityInterface.getMyThemeColors().getThemeName().equals("dark")||
+-                    mainActivityInterface.getMyThemeColors().getThemeName().equals("custom1")) {
++                    mainActivityInterface.getMyThemeColors().getThemeName().equals("custom1") ||
++                    com.garethevans.church.opensongtablet.screensetup.CustomDarkThemes.isCustom(mainActivityInterface.getMyThemeColors().getThemeName())) {
+                         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
+                     } else {
+                         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
+@@ -977,7 +978,8 @@ public class ImportOnlineFragment extends Fragment {
+         // TODO remove after testing
+         //mainActivityInterface.getStorageAccess().writeFileFromString("Settings","","webString.txt",webString,false);
+         if (mainActivityInterface.getMyThemeColors().getThemeName().equals("dark")||
+-                mainActivityInterface.getMyThemeColors().getThemeName().equals("custom1")) {
++                mainActivityInterface.getMyThemeColors().getThemeName().equals("custom1") ||
++                    com.garethevans.church.opensongtablet.screensetup.CustomDarkThemes.isCustom(mainActivityInterface.getMyThemeColors().getThemeName())) {
+             Log.d(TAG,"setting to dark mode");
+             AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
+         } else {
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java
 index dc1b3f5..1a65760 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java
@@ -606,6 +658,303 @@ index b55bc36..2223f71 100644
      // Curly brackets
      public void showCurlyBrackets() {
          mainActivityInterface.getPreferences().setMyPreferenceBoolean("curlyBrackets",!mainActivityInterface.getPreferences().getMyPreferenceBoolean("curlyBrackets",true));
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/CustomDarkThemes.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/CustomDarkThemes.java
+new file mode 100644
+index 0000000..fe182a3
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/CustomDarkThemes.java
+@@ -0,0 +1,47 @@
++package com.garethevans.church.opensongtablet.screensetup;
++
++import android.content.Context;
++import com.garethevans.church.opensongtablet.R;
++
++/** Independent defaults for the three extra dark themes. */
++public final class CustomDarkThemes {
++    private CustomDarkThemes() {}
++    public static final String[] IDS = {"graphiteAmber","midnightCyan","charcoalSage"};
++    public static final int[] LABELS={R.string.theme_graphite_amber,R.string.theme_midnight_cyan,R.string.theme_charcoal_sage};
++    private static final String[] KEYS={"lyricsTextColor","lyricsChordsColor","lyricsCapoColor","multilingualTextColor","lyricsBackgroundColor","lyricsVerseColor","lyricsChorusColor","lyricsPreChorusColor","lyricsBridgeColor","lyricsTagColor","lyricsCommentColor","lyricsCustomColor","highlightHeadingColor","highlightChordColor","presoFontColor","presoChordColor","presoCapoColor","presoMultilingualColor","presoInfoFontColor","presoAlertColor","presoShadowColor","metronomeColor","hotZoneColor","stickyTextColor","stickyBackgroundColor","stickyBackgroundColor2","stickyBackgroundColor3","stickyBackgroundColor4","abcPopupTextColor","abcPopupColor"};
++    private static final int[][] SONG = {
++        {0xFFE7E9EC,0xFFE8BA62,0xFFF19D89,0xFFABB4BF,0xFF15181C,0xFF15181C,0xFF262C35,0xFF29271F,0xFF302630,0xFF292E28,0xFF22262C,0xFF302B23,0xFF343C46,0x00000000,0xFFF4F5F6,0xFFF2C573,0xFFF19D89,0xFFC1C7CF,0xFFABB4BF,0xFFFF8585,0xB3000000,0xFFE8BA62,0x00000000,0xFFE7E9EC,0xFF49402D,0xFF314453,0xFF47334B,0xFF493535,0xFFE7E9EC,0xFF252C34},
++        {0xFFE5EAF0,0xFF73D5EB,0xFFC5ACF1,0xFFA9BCCF,0xFF101822,0xFF101822,0xFF192E40,0xFF192A35,0xFF29263D,0xFF20332D,0xFF1C2733,0xFF252D3B,0xFF284156,0x00000000,0xFFF0F5FA,0xFF8BE4F5,0xFFC5ACF1,0xFFB8C8D8,0xFFA9BCCF,0xFFFF8585,0xB3000000,0xFF73D5EB,0x00000000,0xFFE5EAF0,0xFF284459,0xFF343C59,0xFF49364F,0xFF514039,0xFFE5EAF0,0xFF233648},
++        {0xFFE5EAE6,0xFFA6D1A8,0xFFE7BB83,0xFFA8B9AC,0xFF171B19,0xFF171B19,0xFF29372F,0xFF30362B,0xFF303039,0xFF273A36,0xFF242B27,0xFF343329,0xFF35463B,0x00000000,0xFFF0F5F1,0xFFB8DFB9,0xFFE7BB83,0xFFBCCBC0,0xFFA8B9AC,0xFFFF8585,0xB3000000,0xFFA6D1A8,0x00000000,0xFFE5EAE6,0xFF354B38,0xFF2F4949,0xFF483B4C,0xFF4B4130,0xFFE5EAE6,0xFF303C35}
++    };
++    // Background, toolbar, surface, text, hint, accent, border, error, button surface, button emphasis.
++    private static final int[][] UI = {
++        {0xFF15181C,0xFF222830,0xFF252C34,0xFFE7E9EC,0xFF99A4B0,0xFFE8BA62,0xFF46515D,0xFFFF8585,0xFF49402D,0xFF53462D},
++        {0xFF101822,0xFF1B2938,0xFF233648,0xFFE5EAF0,0xFF9AABBC,0xFF73D5EB,0xFF3D5368,0xFFFF8585,0xFF284459,0xFF34566A},
++        {0xFF171B19,0xFF242C28,0xFF303C35,0xFFE5EAE6,0xFFA1AFA5,0xFFA6D1A8,0xFF485A4E,0xFFFF8585,0xFF354B38,0xFF405943}
++    };
++    public static int index(String id) {
++        for(int i=0;i<IDS.length;i++)if(IDS[i].equals(id))return i;
++        return -1;
++    }
++    public static boolean isCustom(String id){return index(id)>=0;}
++    public static String label(Context c,String id){return c.getString(LABELS[index(id)]);}
++    public static int value(String id,String key){
++        int i=index(id);
++        if(i<0)throw new IllegalArgumentException(id);
++        for(int j=0;j<KEYS.length;j++)if(KEYS[j].equals(key))return SONG[i][j];
++        throw new IllegalArgumentException(key);
++    }
++    public static String[] keys(){return KEYS.clone();}
++    public static boolean applyPalette(Palette p,String id){
++        int i=index(id);
++        if(i<0)return false;
++        int[] a=UI[i];
++        p.background=a[0];p.primary=a[1];p.surface=a[2];
++        p.onBackground=p.onSurface=p.onPrimary=p.textColor=a[3];
++        p.hintColor=a[4];p.secondaryFixed=a[5];p.borderColor=a[6];
++        p.errorColor=a[7];p.secondary=a[8];p.secondaryVariant=a[9];
++        p.primaryVariant=a[2];
++        return true;
++    }
++}
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayMenuFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayMenuFragment.java
+index 4da1ca5..5d96b56 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayMenuFragment.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayMenuFragment.java
+@@ -73,7 +73,8 @@ public class DisplayMenuFragment extends Fragment {
+     private void setDefaults() {
+         // Get the app theme
+         String themeName = mainActivityInterface.getMyThemeColors().getThemeName();
+-        switch (themeName) {
++        if(CustomDarkThemes.isCustom(themeName))themeName=CustomDarkThemes.label(requireContext(),themeName);
++        else switch (themeName) {
+             case "light":
+                 themeName = theme_light_string;
+                 break;
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/Palette.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/Palette.java
+index d9a25b9..4aab9cf 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/Palette.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/Palette.java
+@@ -14,6 +14,7 @@ import com.garethevans.church.opensongtablet.R;
+ 
+ public final class Palette {
+     public int background;
++    public int borderColor;
+     public int onBackground;
+     public int surface;
+     public int onSurface;
+@@ -62,33 +63,7 @@ public final class Palette {
+     }
+ 
+     public void getDefaultTheme(Context c) {
+-        theme = "dark";
+-        if (c != null) {
+-            try {
+-                Context appContext = c.getApplicationContext() != null ? c.getApplicationContext() : c;
+-                if (appContext.getResources() != null && appContext.getResources().getConfiguration() != null) {
+-                    int nightModeFlags = appContext.getResources().getConfiguration().uiMode
+-                            & Configuration.UI_MODE_NIGHT_MASK;
+-
+-                    switch (nightModeFlags) {
+-                        case Configuration.UI_MODE_NIGHT_YES:
+-                            // Dark mode is active
+-                            theme = "dark";
+-                            break;
+-                        case Configuration.UI_MODE_NIGHT_NO:
+-                            // Light mode is active
+-                            theme = "light";
+-                            break;
+-                        case Configuration.UI_MODE_NIGHT_UNDEFINED:
+-                            // Mode is unknown (very rare)
+-                            theme = "dark";
+-                            break;
+-                    }
+-                }
+-            } catch (Throwable t) {
+-                theme = "dark";
+-            }
+-        }
++        theme = "graphiteAmber";
+         savePref(c, theme);
+     }
+ 
+@@ -104,6 +79,7 @@ public final class Palette {
+             }
+         }
+         setDisplayVariables(c);
++        if(c!=null)c.getSharedPreferences(PREF_NAME,Context.MODE_PRIVATE).edit().putBoolean("dark",dark||amoled).apply();
+         setColors(c);
+     }
+ 
+@@ -118,6 +94,9 @@ public final class Palette {
+                     amoled = true;
+                     break;
+ 
++                case "graphiteAmber":
++                case "midnightCyan":
++                case "charcoalSage":
+                 case "dark":
+                 case "custom1":
+                     // Use the dark colours
+@@ -151,6 +130,8 @@ public final class Palette {
+ 
+     @SuppressWarnings("deprecation")
+     public void setColors(Context context) {
++        borderColor=0;
++        if(CustomDarkThemes.applyPalette(this,theme))return;
+         if (context == null) {
+             background = 0xFF121212;
+             onBackground = 0xFFFFFFFF;
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeColors.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeColors.java
+index 5f215ec..bd8d4ff 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeColors.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeColors.java
+@@ -277,37 +277,25 @@ public class ThemeColors {
+     }
+ 
+     public void getDefaultTheme() {
+-        int nightModeFlags = c.getApplicationContext().getResources().getConfiguration().uiMode
+-                & Configuration.UI_MODE_NIGHT_MASK;
+-
+-        String fallback = "dark";
+-        switch (nightModeFlags) {
+-            case Configuration.UI_MODE_NIGHT_YES:
+-                // Dark mode is active
+-                fallback = "dark";
+-                break;
+-            case Configuration.UI_MODE_NIGHT_NO:
+-                // Light mode is active
+-                fallback = "light";
+-                break;
+-            case Configuration.UI_MODE_NIGHT_UNDEFINED:
+-                // Mode is unknown (very rare)
+-                fallback = "dark";
+-        }
+         themeName = mainActivityInterface.getPreferences().getMyPreferenceString("appTheme","");
+-        // If there wasn't a value set, set it now
+-        if (themeName.isEmpty()) {
+-            Log.d(TAG,"no theme was currently set, so setting it to "+fallback);
+-            themeName = fallback;
++        // Migrate the old ordinary dark default only once; never overwrite its saved colors.
++        boolean defaultMigrated=mainActivityInterface.getPreferences().getMyPreferenceBoolean("customDarkDefaultMigrated",false);
++        if(themeName.isEmpty() || (!defaultMigrated && "dark".equals(themeName))){
++            themeName="graphiteAmber";
+             mainActivityInterface.getPreferences().setMyPreferenceString("appTheme",themeName);
+-            // Added in AMOLED mode.
+-            mainActivityInterface.getPalette().savePref(c,fallback);
++            mainActivityInterface.getPalette().savePref(c,themeName);
+         }
++        if(!defaultMigrated)mainActivityInterface.getPreferences().setMyPreferenceBoolean("customDarkDefaultMigrated",true);
+     }
+ 
+     public void getDefaultColors() {
+         getDefaultTheme();
+         switch (themeName) {
++            case "graphiteAmber":
++            case "midnightCyan":
++            case "charcoalSage":
++                setNamedDarkTheme(themeName);
++                break;
+             case "light":
+                 setThemeLight();
+                 break;
+@@ -364,6 +352,12 @@ public class ThemeColors {
+     public void resetTheme() {
+         String theme = mainActivityInterface.getPreferences().getMyPreferenceString("appTheme","dark");
+ 
++        if(CustomDarkThemes.isCustom(theme)){
++            for(String key:CustomDarkThemes.keys())
++                mainActivityInterface.getPreferences().setMyPreferenceInt(theme+"_"+key,CustomDarkThemes.value(theme,key));
++            mainActivityInterface.getPreferences().setMyPreferenceBoolean(theme+"_invertPDF",true);
++            return;
++        }
+         // Some colours are the same regardless of mode
+         theme = theme + "_";
+         mainActivityInterface.getPreferences().setMyPreferenceInt(theme+"metronomeColor",             darkishred);
+@@ -463,6 +457,39 @@ public class ThemeColors {
+         }
+ 
+     }
++    private void setNamedDarkTheme(String theme) {
++        setInvertPDF(mainActivityInterface.getPreferences().getMyPreferenceBoolean(theme+"_invertPDF",true));
++        setLyricsTextColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_lyricsTextColor",CustomDarkThemes.value(theme,"lyricsTextColor")));
++        setLyricsChordsColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_lyricsChordsColor",CustomDarkThemes.value(theme,"lyricsChordsColor")));
++        setLyricsCapoColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_lyricsCapoColor",CustomDarkThemes.value(theme,"lyricsCapoColor")));
++        setMultilingualTextColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_multilingualTextColor",CustomDarkThemes.value(theme,"multilingualTextColor")));
++        setLyricsBackgroundColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_lyricsBackgroundColor",CustomDarkThemes.value(theme,"lyricsBackgroundColor")));
++        setLyricsVerseColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_lyricsVerseColor",CustomDarkThemes.value(theme,"lyricsVerseColor")));
++        setLyricsChorusColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_lyricsChorusColor",CustomDarkThemes.value(theme,"lyricsChorusColor")));
++        setLyricsPreChorusColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_lyricsPreChorusColor",CustomDarkThemes.value(theme,"lyricsPreChorusColor")));
++        setLyricsBridgeColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_lyricsBridgeColor",CustomDarkThemes.value(theme,"lyricsBridgeColor")));
++        setLyricsTagColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_lyricsTagColor",CustomDarkThemes.value(theme,"lyricsTagColor")));
++        setLyricsCommentColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_lyricsCommentColor",CustomDarkThemes.value(theme,"lyricsCommentColor")));
++        setLyricsCustomColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_lyricsCustomColor",CustomDarkThemes.value(theme,"lyricsCustomColor")));
++        setHighlightHeadingColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_highlightHeadingColor",CustomDarkThemes.value(theme,"highlightHeadingColor")));
++        setHighlightChordColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_highlightChordColor",CustomDarkThemes.value(theme,"highlightChordColor")));
++        setPresoFontColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_presoFontColor",CustomDarkThemes.value(theme,"presoFontColor")));
++        setPresoChordColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_presoChordColor",CustomDarkThemes.value(theme,"presoChordColor")));
++        setPresoCapoColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_presoCapoColor",CustomDarkThemes.value(theme,"presoCapoColor")));
++        setPresoMultilingualColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_presoMultilingualColor",CustomDarkThemes.value(theme,"presoMultilingualColor")));
++        setPresoInfoFontColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_presoInfoFontColor",CustomDarkThemes.value(theme,"presoInfoFontColor")));
++        setPresoAlertColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_presoAlertColor",CustomDarkThemes.value(theme,"presoAlertColor")));
++        setPresoShadowColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_presoShadowColor",CustomDarkThemes.value(theme,"presoShadowColor")));
++        setMetronomeColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_metronomeColor",CustomDarkThemes.value(theme,"metronomeColor")));
++        setHotZoneColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_hotZoneColor",CustomDarkThemes.value(theme,"hotZoneColor")));
++        setStickyTextColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_stickyTextColor",CustomDarkThemes.value(theme,"stickyTextColor")));
++        setStickyBackgroundColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_stickyBackgroundColor",CustomDarkThemes.value(theme,"stickyBackgroundColor")));
++        setStickyBackgroundColor2(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_stickyBackgroundColor2",CustomDarkThemes.value(theme,"stickyBackgroundColor2")));
++        setStickyBackgroundColor3(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_stickyBackgroundColor3",CustomDarkThemes.value(theme,"stickyBackgroundColor3")));
++        setStickyBackgroundColor4(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_stickyBackgroundColor4",CustomDarkThemes.value(theme,"stickyBackgroundColor4")));
++        setAbcPopupTextColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_abcPopupTextColor",CustomDarkThemes.value(theme,"abcPopupTextColor")));
++        setAbcPopupColor(mainActivityInterface.getPreferences().getMyPreferenceInt(theme+"_abcPopupColor",CustomDarkThemes.value(theme,"abcPopupColor")));
++    }
+     private void setThemeDark() {
+         setInvertPDF(mainActivityInterface.getPreferences().getMyPreferenceBoolean("dark_invertPDF",             true));
+         setMetronomeColor(mainActivityInterface.getPreferences().getMyPreferenceInt("dark_metronomeColor",               darkishred));
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java
+index 22836f1..fb4e35c 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java
+@@ -99,6 +99,7 @@ public class ThemeSetupFragment extends Fragment {
+         themes.add(theme_custom1_string);
+         themes.add(theme_custom2_string);
+         themes.add(theme_amoled_string);
++        for(int label:CustomDarkThemes.LABELS)themes.add(getString(label));
+ 
+         arrayAdapter = null;
+         if (getContext() != null) {
+@@ -106,7 +107,9 @@ public class ThemeSetupFragment extends Fragment {
+         }
+         // myTheme defaults to the current light/dark mode on the device if not set
+         myTheme = mainActivityInterface.getMyThemeColors().getThemeName();
+-        switch (myTheme) {
++        if(CustomDarkThemes.isCustom(myTheme)){
++            myView.themeName.setText(CustomDarkThemes.label(requireContext(),myTheme));
++        } else switch (myTheme) {
+             case "light":
+                 myView.themeName.setText(themes.get(1));
+                 break;
+@@ -146,6 +149,9 @@ public class ThemeSetupFragment extends Fragment {
+                                 myTheme = "amoled";
+                             }
+ 
++                            for(int i=0;i<CustomDarkThemes.IDS.length;i++)
++                                if(s!=null && s.toString().equals(themes.get(5+i)))myTheme=CustomDarkThemes.IDS[i];
++
+                             if (getContext() != null) {
+                                 mainActivityInterface.getPalette().savePref(getContext(),myTheme);
+                                 mainActivityInterface.getToolbar().changeTheme();
+@@ -275,6 +281,8 @@ public class ThemeSetupFragment extends Fragment {
+         // dark and custom1 are dark based, light and custom2 are light based
+         boolean refreshActivity = false;
+         String currentTheme = mainActivityInterface.getPreferences().getMyPreferenceString("appTheme","dark");
++        if(CustomDarkThemes.isCustom(currentTheme)||CustomDarkThemes.isCustom(initialTheme))
++            return !currentTheme.equals(initialTheme);
+         switch (currentTheme) {
+             case "dark":
+             case "custom1":
+@@ -294,6 +302,7 @@ public class ThemeSetupFragment extends Fragment {
+ 
+     private void invalidateViews() {
+         mainActivityInterface.getMainHandler().post(() -> {
++            if(myView==null)return;
+             myView.getRoot().setBackgroundColor(mainActivityInterface.getPalette().background);
+             myView.invertPDF.setPalette(mainActivityInterface.getPalette());
+             myView.resetTheme.setPalette(mainActivityInterface.getPalette());
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
 index 7cef675..2bd93fe 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
@@ -687,6 +1036,17 @@ index 0000000..ddd109d
 +    <string name="custom_chord_next">Следующая аппликатура</string>
 +    <string name="custom_chord_unavailable">Нет поддерживаемой аппликатуры</string>
 +</resources>
+diff --git a/app/src/main/res/values-ru/custom_dark_themes.xml b/app/src/main/res/values-ru/custom_dark_themes.xml
+new file mode 100644
+index 0000000..a82bc9e
+--- /dev/null
++++ b/app/src/main/res/values-ru/custom_dark_themes.xml
+@@ -0,0 +1,5 @@
++<resources>
++    <string name="theme_graphite_amber">Графит и янтарь</string>
++    <string name="theme_midnight_cyan">Полночь и лазурь</string>
++    <string name="theme_charcoal_sage">Уголь и шалфей</string>
++</resources>
 diff --git a/app/src/main/res/values-ru/strings.xml b/app/src/main/res/values-ru/strings.xml
 index 8a0619e..cc6acf9 100644
 --- a/app/src/main/res/values-ru/strings.xml
@@ -709,6 +1069,17 @@ index 0000000..ce34fa4
 +    <string name="custom_chord_previous">Попередня аплікатура</string>
 +    <string name="custom_chord_next">Наступна аплікатура</string>
 +    <string name="custom_chord_unavailable">Немає підтримуваної аплікатури</string>
++</resources>
+diff --git a/app/src/main/res/values-uk/custom_dark_themes.xml b/app/src/main/res/values-uk/custom_dark_themes.xml
+new file mode 100644
+index 0000000..407f5d9
+--- /dev/null
++++ b/app/src/main/res/values-uk/custom_dark_themes.xml
+@@ -0,0 +1,5 @@
++<resources>
++    <string name="theme_graphite_amber">Графіт і бурштин</string>
++    <string name="theme_midnight_cyan">Опівніч і блакить</string>
++    <string name="theme_charcoal_sage">Вугілля й шавлія</string>
 +</resources>
 diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk/strings.xml
 index a90e42f..ac431cf 100644
@@ -733,6 +1104,17 @@ index 0000000..492aa10
 +    <string name="custom_chord_previous">Previous fingering</string>
 +    <string name="custom_chord_next">Next fingering</string>
 +    <string name="custom_chord_unavailable">No supported fingering</string>
++</resources>
+diff --git a/app/src/main/res/values/custom_dark_themes.xml b/app/src/main/res/values/custom_dark_themes.xml
+new file mode 100644
+index 0000000..5dcbf91
+--- /dev/null
++++ b/app/src/main/res/values/custom_dark_themes.xml
+@@ -0,0 +1,5 @@
++<resources>
++    <string name="theme_graphite_amber">Graphite &amp; Amber</string>
++    <string name="theme_midnight_cyan">Midnight &amp; Cyan</string>
++    <string name="theme_charcoal_sage">Charcoal &amp; Sage</string>
 +</resources>
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
 index 08a720c..477c699 100644
