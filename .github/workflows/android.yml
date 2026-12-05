@@ -1,0 +1,55 @@
+name: Build OpenSongApp Custom APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'patches/**'
+      - '.github/workflows/android.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Checkout pinned upstream
+        run: |
+          git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
+          git -C upstream checkout 5fb7890cdb6c198be08c17f89951db63a29b9687
+          git -C upstream apply --check "$GITHUB_WORKSPACE/patches/OpenSongApp_Custom.patch"
+          git -C upstream apply "$GITHUB_WORKSPACE/patches/OpenSongApp_Custom.patch"
+          sed -i '/^org.gradle.java.home=/d' upstream/gradle.properties
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - name: Build APK
+        working-directory: upstream
+        run: bash gradlew :app:assembleDebug --no-daemon --console=plain
+      - name: Verify APK signature
+        run: |
+          "${ANDROID_HOME}/build-tools/37.0.0/apksigner" verify --verbose upstream/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenSongApp-Custom-apk
+          path: upstream/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenSongApp-Custom-source
+          path: |
+            upstream/app/src
+            upstream/app/build.gradle
+            upstream/wear
+            upstream/build.gradle
+            upstream/settings.gradle
+            upstream/gradle.properties
+            upstream/gradle
+            upstream/gradlew*
+            upstream/LICENSE.md
