@@ -18,6 +18,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Require permanent signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Permanent signing secrets are missing. See SIGNING.md."
+            exit 1
+          fi
       - name: Checkout pinned upstream
         run: |
           git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
@@ -36,13 +45,24 @@ jobs:
       - name: Build APK
         working-directory: upstream
         run: bash gradlew :app:assembleDebug --no-daemon --console=plain
-      - name: Verify APK signature
+      - name: Sign APK with permanent key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          "${ANDROID_HOME}/build-tools/37.0.0/apksigner" verify --verbose upstream/app/build/outputs/apk/debug/app-debug.apk
+          set -eu
+          umask 077
+          KEYSTORE="$RUNNER_TEMP/opensong-custom.p12"
+          trap 'rm -f "$KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE"
+          APKSIGNER="${ANDROID_HOME}/build-tools/37.0.0/apksigner"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-type PKCS12 --ks-key-alias opensong-custom --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out upstream/app/build/outputs/apk/debug/OpenSongApp-Custom.apk upstream/app/build/outputs/apk/debug/app-debug.apk
+          "$APKSIGNER" verify --verbose --print-certs upstream/app/build/outputs/apk/debug/OpenSongApp-Custom.apk
+          "${ANDROID_HOME}/build-tools/37.0.0/aapt" dump badging upstream/app/build/outputs/apk/debug/OpenSongApp-Custom.apk | head -n 1
       - uses: actions/upload-artifact@v4
         with:
           name: OpenSongApp-Custom-apk
-          path: upstream/app/build/outputs/apk/debug/app-debug.apk
+          path: upstream/app/build/outputs/apk/debug/OpenSongApp-Custom.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
