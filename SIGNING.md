@@ -1,26 +1,15 @@
 # Permanent APK signing
 
-The workflow requires repository Actions secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. Never commit a private key or its password. Generate and retain an encrypted PKCS#12 keystore in a secure backup under the owner's control:
+OpenSongApp Plus uses the existing permanent RSA-3072 certificate and Actions secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. No new key is required. Never commit the private key, passwords, or personal profile data.
 
-```bash
-keytool -genkeypair -storetype PKCS12 -keystore opensong-custom.p12 -alias opensong-custom -keyalg RSA -keysize 3072 -validity 10000
-```
+## Existing key
 
-Choose a strong password when prompted. Keep the encrypted keystore and password backed up separately in a secure location. Use the same keystore for every update. On a trusted computer with GitHub CLI authenticated as repository owner:
+Keep the encrypted PKCS#12 backup and password separately. The existing key alias (`opensong-custom`) and certificate subject (`CN=OpenSongApp Custom`) are legacy cryptographic metadata, intentionally unchanged so the same certificate fingerprint is preserved:
 
-```bash
-base64 < opensong-custom.p12 | tr -d '\n' | gh secret set ANDROID_KEYSTORE_BASE64 --repo OlegLyt/OpenSongApp-Custom
-gh secret set ANDROID_KEYSTORE_PASSWORD --repo OlegLyt/OpenSongApp-Custom
-```
+`3620478c7b3767fd2064142a8d3238aecb6a50aad06c975583a3b64bec1106c6`
 
-The second command prompts privately for the password; do not paste it into chat. The PKCS#12 key uses the same password as the store. Run the workflow after setting both secrets. It signs the APK using the permanent key, verifies the certificate, and uploads the signed output only.
+CI checks the certificate fingerprint and non-debuggable Release manifest before publishing the signed APK artifact. To restore existing secrets on a trusted computer, use the original encrypted backup and GitHub CLI with the repository `OlegLyt/OpenSongApp-Plus`.
 
-A prior debug-signed installation can only be updated directly if the new APK has the same signing identity. Build 4 used the ephemeral runner debug signing configuration; unless the original signing key is available, back up the app profile and song data before migrating once to the permanent signing key. Do not delete the existing application until backups have been verified.
+## Application ID migration
 
-# custom.2 (512)
-
-- Tap a chord in the performance song view to open the guitar diagram.
-- Horizontal strings, vertical frets, pitch names, left-side open/muted symbols, alternate voicings and local audio preview.
-- Chord settings include an enable/disable switch. English, Ukrainian and Russian strings provided.
-- Previous custom tab toggle and YouTube alias correction retained.
-- Guitar model and patch application tested locally. Android build and real-device tap/audio/gesture behavior require verification.
+Version 516 uses `com.garethevans.church.opensongtablet.plus`. Android treats it as a new application even with the same signing key. Export and verify the previous profile and data, install Plus alongside the old application, grant access to the shared song folder, restore the profile, and verify functionality before uninstalling the old application. Future versions with the Plus ID and same key can update in place.
