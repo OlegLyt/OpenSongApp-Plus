@@ -12,9 +12,10 @@ index 3a1768b..5e63019 100644
          targetSdk = 37
          multiDexEnabled = true
          vectorDrawables.useSupportLibrary = true
-         versionCode = 510     // Also change in wear if we need to update that as well
+-        versionCode = 510     // Also change in wear if we need to update that as well
++        versionCode = 511     // Custom hotfix build
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionName = '7.0.5-custom' // Also change in wear if we need to update that as well
++        versionName = '7.0.5-custom.1' // Custom hotfix build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -156,3 +157,16 @@ index 08a720c..477c699 100644
      <string name="zoom_level">Zoom level</string>
 +    <string name="toggle_filter_show">Show / hide filtered sections</string>
  </resources>
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 1f5f42f..8545f00 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -336,7 +336,7 @@
+ 
+         <!-- Used to advertise share recipient when getting YouTube link audio -->
+         <activity-alias
+-            android:name=".YouTubeShareAlias"
++            android:name="${applicationId}.YouTubeShareAlias"
+             android:targetActivity=".MainActivity"
+             android:label="@string/app_name"
+             android:icon="@mipmap/ic_launcher"
