@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3a1768b..5e63019 100644
+index 3a1768b..05eb882 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -13,12 +13,25 @@ index 3a1768b..5e63019 100644
          multiDexEnabled = true
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 510     // Also change in wear if we need to update that as well
-+        versionCode = 511     // Custom hotfix build
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionName = '7.0.5-custom.1' // Custom hotfix build
++        versionCode = 512     // Custom hotfix build
++        versionName = '7.0.5-custom.2' // Custom hotfix build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 1f5f42f..8545f00 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -336,7 +336,7 @@
+ 
+         <!-- Used to advertise share recipient when getting YouTube link audio -->
+         <activity-alias
+-            android:name=".YouTubeShareAlias"
++            android:name="${applicationId}.YouTubeShareAlias"
+             android:targetActivity=".MainActivity"
+             android:label="@string/app_name"
+             android:icon="@mipmap/ic_launcher"
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
 index 1011513..16325b0 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
@@ -32,6 +45,322 @@ index 1011513..16325b0 100644
  
                  Intent intent = mainActivityInterface.getExportActions().exportBackup(newUri, backupFilename);
                  startActivity(Intent.createChooser(intent, string_backup_info));
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java
+index e7a59ff..0e7ddfa 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java
+@@ -84,6 +84,7 @@ public class ChordFormatFragment extends Fragment {
+         }
+     }
+     private void setValues() {
++        myView.customChordPopup.setChecked(mainActivityInterface.getPreferences().getMyPreferenceBoolean("customChordPopup", true));
+         myView.displayChords.setChecked(mainActivityInterface.getPreferences().getMyPreferenceBoolean(
+                 "displayChords", true));
+         showHideView(myView.capoChords,myView.displayChords.isChecked());
+@@ -200,6 +201,7 @@ public class ChordFormatFragment extends Fragment {
+     }
+ 
+     private void setListeners() {
++        myView.customChordPopup.setOnCheckedChangeListener((button, checked) -> mainActivityInterface.getPreferences().setMyPreferenceBoolean("customChordPopup", checked));
+         myView.displayChords.setOnCheckedChangeListener((compoundButton, b) -> {
+             mainActivityInterface.getPreferences().setMyPreferenceBoolean(
+                     "displayChords", b);
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
+new file mode 100644
+index 0000000..e7db318
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
+@@ -0,0 +1,165 @@
++package com.garethevans.church.opensongtablet.chords;
++
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.Rect;
++import android.graphics.drawable.GradientDrawable;
++import android.view.Gravity;
++import android.view.MotionEvent;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.LinearLayout;
++import android.widget.PopupWindow;
++import android.widget.TextView;
++import androidx.appcompat.widget.AppCompatImageButton;
++import com.garethevans.church.opensongtablet.R;
++import com.garethevans.church.opensongtablet.interfaces.MainActivityInterface;
++import java.util.List;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
++
++public final class ChordTapPopup {
++    private ChordTapPopup() {}
++    private static final Pattern TOKEN=Pattern.compile("[^\\s|()]+");
++    public static boolean tryOpen(View root, MotionEvent e, MainActivityInterface main) {
++        if(root==null || !root.isShown() || !main.getPreferences().getMyPreferenceBoolean("customChordPopup",true))return false;
++        int[] screen=new int[2];root.getLocationOnScreen(screen);
++        Rect rootRect=new Rect();root.getGlobalVisibleRect(rootRect);
++        TextView target=find(root,(int)e.getRawX()-screen[0]+rootRect.left,(int)e.getRawY()-screen[1]+rootRect.top);
++        if(target==null||target.getLayout()==null)return false;
++        int[] loc=new int[2];target.getLocationOnScreen(loc);
++        Rect rect=new Rect();target.getGlobalVisibleRect(rect);
++        float x=e.getRawX()-loc[0]-target.getTotalPaddingLeft()+target.getScrollX();
++        float y=e.getRawY()-loc[1]-target.getTotalPaddingTop()+target.getScrollY();
++        int line=target.getLayout().getLineForVertical((int)y);
++        if(x<target.getLayout().getLineLeft(line)||x>target.getLayout().getLineRight(line))return false;
++        int offset=target.getLayout().getOffsetForHorizontal(line,x);
++        Matcher m=TOKEN.matcher(target.getText());
++        while(m.find())if(offset>=m.start()&&offset<=m.end()){
++            String chord=m.group();
++            if(!chord.matches("[A-GH][^\\s]*"))return false;
++            show(target,chord,main);return true;
++        }
++        return false;
++    }
++    private static TextView find(View v,int x,int y) {
++        if(!v.isShown())return null;
++        Rect r=new Rect();
++        if(!v.getGlobalVisibleRect(r)||!r.contains(x,y))return null;
++        if(v instanceof TextView&&Boolean.TRUE.equals(v.getTag(R.id.custom_chord_popup_target)))return (TextView)v;
++        if(v instanceof ViewGroup){
++            ViewGroup g=(ViewGroup)v;
++            for(int i=g.getChildCount()-1;i>=0;i--){
++                TextView found=find(g.getChildAt(i),x,y);
++                if(found!=null)return found;
++            }
++        }
++        return null;
++    }
++    private static int dp(Context c,int n){return (int)(n*c.getResources().getDisplayMetrics().density+.5f);}
++    private static void show(TextView anchor,String chord,MainActivityInterface main){
++        Context c=anchor.getContext();
++        String instrument=main.getSong().getPreferredInstrument();
++        if(instrument==null||instrument.isEmpty())instrument=main.getPreferences().getMyPreferenceString("chordInstrument","g");
++        int format=main.getPreferences().getMyPreferenceBoolean("chordFormatUsePreferred",true)?
++                main.getPreferences().getMyPreferenceInt("chordFormat",1):main.getSong().getDetectedChordFormat();
++        String query="$"+chord+"$";
++        ChordDirectory dir=main.getChordDirectory();
++        String code;
++        switch(instrument){
++            case "p":code=dir.pianoChords(format,query);break;
++            case "u":code=dir.ukuleleChords(format,query);break;
++            case "m":code=dir.mandolinChords(format,query);break;
++            case "b":code=dir.banjo4stringChords(format,query);break;
++            case "B":code=dir.banjo5stringChords(format,query);break;
++            case "c":code=dir.cavaquinhoChords(format,query);break;
++            default:instrument="g";code=dir.guitarChords(format,query);
++        }
++        String custom=main.getSong().getCustomchords();
++        if(custom!=null)for(String entry:custom.split(" ")){
++            if(entry.endsWith("_"+instrument+"_"+chord)){code=entry;break;}
++        }
++        final String selectedInstrument=instrument;
++        final String originalCode=code;
++        int textColor=main.getPalette().textColor;
++        int bg=main.getPalette().surface;
++        LinearLayout panel=new LinearLayout(c);panel.setOrientation(LinearLayout.VERTICAL);
++        panel.setPadding(dp(c,12),dp(c,8),dp(c,12),dp(c,8));
++        GradientDrawable background=new GradientDrawable();background.setColor(bg);background.setCornerRadius(dp(c,12));
++        background.setStroke(dp(c,1),textColor);panel.setBackground(background);
++        TextView title=new TextView(c);title.setText(chord);title.setTextSize(23);title.setTextColor(textColor);title.setGravity(Gravity.CENTER);
++        panel.addView(title);
++        final List<int[]> variants="g".equals(instrument)?GuitarVoicings.variants(chord,code):java.util.Collections.emptyList();
++        int[] index={0};
++        LinearLayout controls=new LinearLayout(c);controls.setGravity(Gravity.CENTER);
++        TextView counter=new TextView(c);counter.setTextColor(textColor);counter.setGravity(Gravity.CENTER);
++        AppCompatImageButton listen=new AppCompatImageButton(c);listen.setImageResource(android.R.drawable.ic_lock_silent_mode_off);listen.setContentDescription(c.getString(R.string.custom_chord_listen));
++        listen.setBackgroundColor(android.graphics.Color.TRANSPARENT);listen.setColorFilter(textColor);
++        if(!variants.isEmpty()){
++            Fretboard board=new Fretboard(c,textColor,anchor.getCurrentTextColor());
++            board.frets=variants.get(0);panel.addView(board,new LinearLayout.LayoutParams(-1,dp(c,172)));
++            Runnable refresh=()->{board.frets=variants.get(index[0]);board.invalidate();counter.setText((index[0]+1)+" / "+variants.size());StringBuilder fingering=new StringBuilder();for(int f:board.frets)fingering.append(f<0?"x":f+" ").append(f<0?" ":"");title.setText(chord+"   "+fingering.toString().trim());};
++            android.widget.Button prev=new android.widget.Button(c);prev.setText("‹");prev.setContentDescription(c.getString(R.string.custom_chord_previous));prev.setMinWidth(0);prev.setMinimumWidth(0);
++            android.widget.Button next=new android.widget.Button(c);next.setText("›");next.setContentDescription(c.getString(R.string.custom_chord_next));next.setMinWidth(0);next.setMinimumWidth(0);
++            prev.setOnClickListener(v->{index[0]=(index[0]+variants.size()-1)%variants.size();refresh.run();});
++            next.setOnClickListener(v->{index[0]=(index[0]+1)%variants.size();refresh.run();});
++            listen.setOnClickListener(v->{main.getMidi().setMidiInstrument("g");main.getMidi().playMidiNotes(GuitarVoicings.encode(variants.get(index[0])),"standard",70,0);});
++            controls.addView(listen,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
++            controls.addView(prev,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
++            controls.addView(counter,new LinearLayout.LayoutParams(0,-2,1));
++            controls.addView(next,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
++            refresh.run();
++        }else if(!"g".equals(instrument)&&code!=null&&!code.isEmpty()&&!code.startsWith("_")){
++            android.view.LayoutInflater inflater=android.view.LayoutInflater.from(c);
++            LinearLayout diagram="p".equals(instrument)?main.getChordDisplayProcessing().getChordDiagramPiano(inflater,chord,code):main.getChordDisplayProcessing().getChordDiagram(inflater,chord,code);
++            if(diagram!=null){panel.addView(diagram);controls.addView(listen,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
++                listen.setOnClickListener(v->{main.getMidi().setMidiInstrument(selectedInstrument);main.getMidi().playMidiNotes(originalCode,"standard",70,0);});}
++        }else{
++            TextView unavailable=new TextView(c);unavailable.setText(R.string.custom_chord_unavailable);unavailable.setTextColor(textColor);panel.addView(unavailable);
++        }
++        panel.addView(controls);
++        Rect bounds=new Rect();anchor.getWindowVisibleDisplayFrame(bounds);
++        PopupWindow popup=new PopupWindow(panel,Math.min(dp(c,310),bounds.width()-dp(c,16)),ViewGroup.LayoutParams.WRAP_CONTENT,true);
++        popup.setBackgroundDrawable(background);popup.setOutsideTouchable(true);
++        if(android.os.Build.VERSION.SDK_INT>=21)popup.setElevation(dp(c,8));
++        popup.showAsDropDown(anchor,0,0);
++    }
++    private static final class Fretboard extends View{
++        int[] frets;
++        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
++        final int color,accent;
++        Fretboard(Context c,int color,int accent){super(c);this.color=color;this.accent=accent;}
++        @Override protected void onDraw(Canvas canvas){
++            super.onDraw(canvas);
++            if(frets==null)return;
++            float w=getWidth(),h=getHeight();
++            float x0=w*.12f,dx=(w-x0-w*.14f)/4, y0=h*.22f,dy=h*.14f;
++            int start=20;for(int f:frets)if(f>0)start=Math.min(start,f);
++            if(start==20)start=1;
++            p.setColor(color);p.setTextSize(dp(getContext(),12));p.setTextAlign(Paint.Align.CENTER);
++            for(int i=0;i<=4;i++){float x=x0+i*dx;canvas.drawLine(x,y0,x,y0+5*dy,p);if(i<4)canvas.drawText(""+(start+i),x+dx/2,y0-dy*.62f,p);}
++            for(int j=0;j<6;j++){float y=y0+(5-j)*dy;p.setStrokeWidth(1+j*.25f);canvas.drawLine(x0,y,x0+4*dx,y,p);p.setTextSize(dp(getContext(),12));canvas.drawText(new String[]{"E","A","D","G","B","e"}[j],x0*.42f,y-(p.ascent()+p.descent())/2,p);}
++            // Draw a barre only where the intervening strings can be fretted at or above the same fret.
++            int first=-1,last=-1;for(int j=0;j<6;j++)if(frets[j]==start){if(first<0)first=j;last=j;}
++            boolean barre=first>=0&&last>first;
++            if(barre)for(int j=first;j<=last;j++)if(frets[j]<start)barre=false;
++            float radius=Math.min(dx*.29f,dy*.46f);
++            if(barre){p.setColor(accent);p.setStrokeWidth(radius*1.35f);p.setStrokeCap(Paint.Cap.ROUND);canvas.drawLine(x0+dx/2,y0+(5-last)*dy,x0+dx/2,y0+(5-first)*dy,p);p.setStrokeCap(Paint.Cap.BUTT);}
++            for(int j=0;j<6;j++){
++                int f=frets[j];float y=y0+(5-j)*dy;
++                if(f<=0){
++                    float marker=x0+4*dx+w*.07f;
++                    p.setColor(color);p.setStrokeWidth(dp(getContext(),1));
++                    if(f==0){p.setStyle(Paint.Style.STROKE);canvas.drawCircle(marker,y,radius*.68f,p);p.setStyle(Paint.Style.FILL);}
++                    else{float r=radius*.55f;canvas.drawLine(marker-r,y-r,marker+r,y+r,p);canvas.drawLine(marker-r,y+r,marker+r,y-r,p);}
++                    continue;
++                }
++                float x=x0+(f-start+.5f)*dx;
++                p.setColor(accent);canvas.drawCircle(x,y,radius,p);
++                p.setColor(android.graphics.Color.WHITE);p.setTextSize(radius*1.05f);
++                canvas.drawText(GuitarVoicings.note(j,f),x,y-(p.ascent()+p.descent())/2,p);
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java
+new file mode 100644
+index 0000000..0c22181
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java
+@@ -0,0 +1,119 @@
++package com.garethevans.church.opensongtablet.chords;
++
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.List;
++
++/** Standard tuning; candidates use exactly the requested pitch classes and bass. */
++public final class GuitarVoicings {
++    private static final int[] OPEN = {40,45,50,55,59,64};
++    private static final String[] NOTES = {"C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"};
++    private GuitarVoicings() {}
++    public static String note(int string, int fret) { return NOTES[(OPEN[string]+fret)%12]; }
++    public static int[] decode(String code) {
++        if (code == null) return null;
++        String[] bits = code.split("_");
++        if (!bits[0].matches("[x0-9]{6}")) return null;
++        int base = bits.length>1 && bits[1].matches("[0-9]+") ? Math.max(1,Integer.parseInt(bits[1])) : 1;
++        int[] result = new int[6];
++        for (int i=0;i<6;i++) {
++            char ch=bits[0].charAt(i);
++            result[i]=ch=='x'?-1:ch=='0'?0:ch-'0'+base-1;
++        }
++        return result;
++    }
++    public static String encode(int[] frets) {
++        int base=20;
++        for(int f:frets) if(f>0) base=Math.min(base,f);
++        if(base==20) base=1;
++        StringBuilder s=new StringBuilder();
++        for(int f:frets) s.append(f<0?"x":f==0?"0":String.valueOf(f-base+1));
++        return s+"_"+base+"_g";
++    }
++    private static int pitch(String s) {
++        if(s==null||s.isEmpty()) return -1;
++        int p="C D EF G A B".indexOf(s.charAt(0));
++        if(p<0) return -1;
++        if(s.length()>1) { if(s.charAt(1)=='#') p++; else if(s.charAt(1)=='b') p--; else return -1; }
++        return (p+12)%12;
++    }
++    public static List<int[]> variants(String name,String code) {
++        List<int[]> out=new ArrayList<>();
++        int[] original=decode(code);
++        String[] slash=name.replace("m7/b5","m7b5").split("/");
++        int bass=slash.length==2?pitch(slash[1]):-1;
++        if(slash.length>2 || (slash.length==2 && bass<0)) return out;
++        int mask=0;
++        java.util.regex.Matcher chord=java.util.regex.Pattern.compile("^([A-G][#b]?)(.*)$").matcher(slash[0]);
++        if(chord.matches()) {
++            int root=pitch(chord.group(1));
++            int[] intervals;
++            switch(chord.group(2)) {
++                case "": case "maj": case "major": intervals=new int[]{0,4,7};break;
++                case "m": case "min": intervals=new int[]{0,3,7};break;
++                case "5": intervals=new int[]{0,7};break;
++                case "7": intervals=new int[]{0,4,7,10};break;
++                case "maj7": case "7M": intervals=new int[]{0,4,7,11};break;
++                case "m7": case "min7": intervals=new int[]{0,3,7,10};break;
++                case "6": intervals=new int[]{0,4,7,9};break;
++                case "m6": intervals=new int[]{0,3,7,9};break;
++                case "sus": case "sus4": intervals=new int[]{0,5,7};break;
++                case "2": case "sus2": intervals=new int[]{0,2,7};break;
++                case "add9": case "add2": intervals=new int[]{0,2,4,7};break;
++                case "dim": intervals=new int[]{0,3,6};break;
++                case "dim7": case "o7": intervals=new int[]{0,3,6,9};break;
++                case "m7b5": intervals=new int[]{0,3,6,10};break;
++                case "aug": case "+": intervals=new int[]{0,4,8};break;
++                case "9": intervals=new int[]{0,2,4,10};break;
++                case "m9": intervals=new int[]{0,2,3,10};break;
++                default: intervals=null;
++            }
++            if(intervals!=null)for(int i:intervals)mask|=1<<((root+i)%12);
++        }
++        if(mask==0 && original!=null)for(int i=0;i<6;i++) if(original[i]>=0)mask|=1<<((OPEN[i]+original[i])%12);
++        if(mask==0) return out;
++        if(bass>=0) mask|=1<<bass;
++        if(original!=null && valid(original,mask,bass)) out.add(original);
++        for(int start=1;start<=12 && out.size()<12;start++) {
++            int[] candidate=new int[6];
++            find(out,candidate,0,start,mask,bass);
++        }
++        return out;
++    }
++    private static boolean valid(int[] f,int target,int bass) {
++        int notes=0,count=0,lowest=-1,lowestMidi=999,min=99,max=0,pressed=0;
++        for(int i=0;i<6;i++) if(f[i]>=0) {
++            int p=(OPEN[i]+f[i])%12;
++            if(OPEN[i]+f[i]<lowestMidi){lowestMidi=OPEN[i]+f[i];lowest=p;}
++            notes|=1<<p; count++;
++            if(f[i]>0){min=Math.min(min,f[i]);max=Math.max(max,f[i]);pressed++;}
++        }
++        return notes==target && count>=3 && (bass<0||bass==lowest) && max-min<=3 &&
++                (pressed<=4 || hasBarre(f,min));
++    }
++    private static boolean hasBarre(int[] f,int min) {
++        int first=-1,last=-1;
++        for(int i=0;i<6;i++) if(f[i]==min){if(first<0)first=i;last=i;}
++        if(first<0||last==first)return false;
++        for(int i=first;i<=last;i++)if(f[i]<min)return false;
++        int fingers=1;
++        for(int x:f)if(x>0&&x!=min)fingers++;
++        return fingers<=4;
++    }
++    private static void find(List<int[]> out,int[] f,int i,int start,int mask,int bass) {
++        if(out.size()>=12)return;
++        if(i==6) {
++            if(valid(f,mask,bass)) {
++                for(int[] old:out)if(Arrays.equals(old,f))return;
++                out.add(f.clone());
++            }
++            return;
++        }
++        for(int n=0;n<=start+4;n++) {
++            int fret=n==start+4?-1:n;
++            if(fret>0&&fret<start)continue;
++            if(fret>=0&&(mask&(1<<((OPEN[i]+fret)%12)))==0)continue;
++            f[i]=fret;find(out,f,i+1,start,mask,bass);
++        }
++    }
++}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java b/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java
 index 798f659..04c768f 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java
@@ -44,6 +373,26 @@ index 798f659..04c768f 100644
          addString("curlybrackets",c.getString(R.string.curly_brackets_hide)+showhide);
          addString("curlybracketsdevice",c.getString(R.string.curly_brackets_hide)+" - "+c.getString(R.string.device)+" "+showhide);
          addString("theme",c.getString(R.string.theme_choose));
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java b/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java
+index 0a546d6..58ddb70 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java
+@@ -28,6 +28,15 @@ public class GestureListener extends GestureDetector.SimpleOnGestureListener {
+         longPressing = false;
+     }
+ 
++    private android.view.View chordRoot;
++
++    public void setChordRoot(android.view.View root) { chordRoot = root; }
++
++    @Override
++    public boolean onSingleTapConfirmed(@NonNull MotionEvent e) {
++        return com.garethevans.church.opensongtablet.chords.ChordTapPopup.tryOpen(chordRoot, e, mainActivityInterface);
++    }
++
+     @Override
+     public boolean onDoubleTap(@NonNull MotionEvent e) {
+         // Make sure this isn't sent while we are already dealing with it
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java b/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java
 index ee57f82..590416d 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java
@@ -88,6 +437,23 @@ index dc1b3f5..1a65760 100644
                  takePhoto.launch(uri);
              }
          }
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
+index 189aad7..a3d2db6 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
+@@ -1830,8 +1830,10 @@ public class PerformanceFragment extends Fragment {
+     private void setGestureListeners(){
+         // get the gesture detector
+         if (getContext()!=null) {
+-            gestureDetector = new GestureDetector(getContext(), new GestureListener(mainActivityInterface,
+-                    swipeMinimumDistance, swipeMaxDistanceYError, swipeMinimumVelocity));
++            GestureListener listener = new GestureListener(mainActivityInterface,
++                    swipeMinimumDistance, swipeMaxDistanceYError, swipeMinimumVelocity);
++            listener.setChordRoot(myView.getRoot());
++            gestureDetector = new GestureDetector(getContext(), listener);
+ 
+             // Any interaction with the screen should trigger the display prev/next (if required)
+             // It should also show the action bar
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java
 index b55bc36..2223f71 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java
@@ -118,6 +484,51 @@ index b55bc36..2223f71 100644
      // Curly brackets
      public void showCurlyBrackets() {
          mainActivityInterface.getPreferences().setMyPreferenceBoolean("curlyBrackets",!mainActivityInterface.getPreferences().getMyPreferenceBoolean("curlyBrackets",true));
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
+index 7cef675..2a9065a 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
+@@ -1495,6 +1495,9 @@ public class ProcessSong {
+                     } else if (chordLayout != null) {
+                         rowViews.add(chordLayout);
+                     } else if (textView != null) {
++                        if (!asPDF && (!presentation || performancePresentation) && (linetype.equals("chord") || linetype.equals("capoline"))) {
++                            textView.setTag(R.id.custom_chord_popup_target, Boolean.TRUE);
++                        }
+                         rowViews.add(textView);
+                     }
+ 
+diff --git a/app/src/main/res/layout/settings_chords_format.xml b/app/src/main/res/layout/settings_chords_format.xml
+index 70bfcf3..6c85940 100644
+--- a/app/src/main/res/layout/settings_chords_format.xml
++++ b/app/src/main/res/layout/settings_chords_format.xml
+@@ -22,6 +22,13 @@
+                 android:text="@string/show_chords"
+                 android:layout_marginBottom="16dp"/>
+ 
++            <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
++                android:id="@+id/customChordPopup"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:text="@string/custom_chord_popup"
++                android:layout_marginBottom="16dp"/>
++
+             <com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView
+                 android:layout_width="match_parent"
+                 android:layout_height="wrap_content"
+diff --git a/app/src/main/res/values-ru/custom_chord_popup.xml b/app/src/main/res/values-ru/custom_chord_popup.xml
+new file mode 100644
+index 0000000..ddd109d
+--- /dev/null
++++ b/app/src/main/res/values-ru/custom_chord_popup.xml
+@@ -0,0 +1,7 @@
++<resources>
++    <string name="custom_chord_popup">Аппликатура при нажатии на аккорд</string>
++    <string name="custom_chord_listen">Прослушать аккорд</string>
++    <string name="custom_chord_previous">Предыдущая аппликатура</string>
++    <string name="custom_chord_next">Следующая аппликатура</string>
++    <string name="custom_chord_unavailable">Нет поддерживаемой аппликатуры</string>
++</resources>
 diff --git a/app/src/main/res/values-ru/strings.xml b/app/src/main/res/values-ru/strings.xml
 index 8a0619e..cc6acf9 100644
 --- a/app/src/main/res/values-ru/strings.xml
@@ -128,6 +539,19 @@ index 8a0619e..cc6acf9 100644
      <string name="zoom_level">Уровень масштабирования</string>
 +    <string name="toggle_filter_show">Показать / скрыть отфильтрованные разделы</string>
  </resources>
+diff --git a/app/src/main/res/values-uk/custom_chord_popup.xml b/app/src/main/res/values-uk/custom_chord_popup.xml
+new file mode 100644
+index 0000000..ce34fa4
+--- /dev/null
++++ b/app/src/main/res/values-uk/custom_chord_popup.xml
+@@ -0,0 +1,7 @@
++<resources>
++    <string name="custom_chord_popup">Аплікатура при натисканні на акорд</string>
++    <string name="custom_chord_listen">Прослухати акорд</string>
++    <string name="custom_chord_previous">Попередня аплікатура</string>
++    <string name="custom_chord_next">Наступна аплікатура</string>
++    <string name="custom_chord_unavailable">Немає підтримуваної аплікатури</string>
++</resources>
 diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk/strings.xml
 index a90e42f..ac431cf 100644
 --- a/app/src/main/res/values-uk/strings.xml
@@ -138,6 +562,20 @@ index a90e42f..ac431cf 100644
      <string name="zoom_level">Рівень масштабування</string>
 +    <string name="toggle_filter_show">Показати / приховати відфільтровані секції</string>
  </resources>
+diff --git a/app/src/main/res/values/custom_chord_popup.xml b/app/src/main/res/values/custom_chord_popup.xml
+new file mode 100644
+index 0000000..492aa10
+--- /dev/null
++++ b/app/src/main/res/values/custom_chord_popup.xml
+@@ -0,0 +1,8 @@
++<resources>
++    <item name="custom_chord_popup_target" type="id"/>
++    <string name="custom_chord_popup">Chord popup on tap</string>
++    <string name="custom_chord_listen">Listen to chord</string>
++    <string name="custom_chord_previous">Previous fingering</string>
++    <string name="custom_chord_next">Next fingering</string>
++    <string name="custom_chord_unavailable">No supported fingering</string>
++</resources>
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
 index 08a720c..477c699 100644
 --- a/app/src/main/res/values/strings.xml
@@ -157,16 +595,3 @@ index 08a720c..477c699 100644
      <string name="zoom_level">Zoom level</string>
 +    <string name="toggle_filter_show">Show / hide filtered sections</string>
  </resources>
-diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index 1f5f42f..8545f00 100644
---- a/app/src/main/AndroidManifest.xml
-+++ b/app/src/main/AndroidManifest.xml
-@@ -336,7 +336,7 @@
- 
-         <!-- Used to advertise share recipient when getting YouTube link audio -->
-         <activity-alias
--            android:name=".YouTubeShareAlias"
-+            android:name="${applicationId}.YouTubeShareAlias"
-             android:targetActivity=".MainActivity"
-             android:label="@string/app_name"
-             android:icon="@mipmap/ic_launcher"
