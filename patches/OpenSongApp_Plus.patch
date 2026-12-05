@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3a1768b..9f56394 100644
+index 3a1768b..a3a1380 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3a1768b..9f56394 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 510     // Also change in wear if we need to update that as well
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionCode = 519     // Plus build
-+        versionName = '7.0.5-plus.9' // Plus build
++        versionCode = 520     // Plus build
++        versionName = '7.0.5-plus.10' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -78,6 +78,18 @@ index ef4478a..e8425fb 100644
                  darkPref = darkPref + "1";
              } else {
                  darkPref = darkPref + "0";
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java
+index 14bf0b4..d1ea76e 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java
+@@ -92,6 +92,7 @@ public class AboutAppFragment extends Fragment {
+             informationBottomSheet.show(mainActivityInterface.getMyFragmentManager(),"Forum");
+         });
+         myView.rateButton.setOnClickListener(v -> mainActivityInterface.openDocument(website_rate+packageName));
++        myView.plusGithubButton.setOnClickListener(v -> mainActivityInterface.openDocument(getString(R.string.plus_github_url)));
+         myView.githubButton.setOnClickListener(v -> mainActivityInterface.openDocument(website_github));
+         myView.languageButton.setOnClickListener(v -> mainActivityInterface.navigateToFragment(null,R.id.languageFragment));
+         myView.logsButton.setOnClickListener(v -> mainActivityInterface.navigateToFragment(deeplink_logs,0));
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
 index 13f65c4..b6abfc0 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
@@ -1452,7 +1464,7 @@ index e7eeb26..c10a2ee 100644
          android:textSize="12sp"
          app:layout_constraintBottom_toBottomOf="parent"
 diff --git a/app/src/main/res/layout/settings_about.xml b/app/src/main/res/layout/settings_about.xml
-index 6d22bd8..654c8bf 100644
+index 6d22bd8..455c9d0 100644
 --- a/app/src/main/res/layout/settings_about.xml
 +++ b/app/src/main/res/layout/settings_about.xml
 @@ -16,6 +16,14 @@
@@ -1469,6 +1481,23 @@ index 6d22bd8..654c8bf 100644
 +
              <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
                  android:id="@+id/visitWebsite"
+                 android:layout_width="match_parent"
+@@ -66,6 +74,16 @@
+             <com.garethevans.church.opensongtablet.customviews.MyDivider
+                 style="@style/MyDividerLine"/>
+ 
++            <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
++                android:id="@+id/plusGithubButton"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:text="@string/plus_github_title"
++                android:hint="@string/plus_github_url"
++                app:size="large"/>
++            <com.garethevans.church.opensongtablet.customviews.MyDivider
++                style="@style/MyDividerLine"/>
++
+             <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
+                 android:id="@+id/githubButton"
                  android:layout_width="match_parent"
 diff --git a/app/src/main/res/layout/settings_chords_format.xml b/app/src/main/res/layout/settings_chords_format.xml
 index 70bfcf3..6c85940 100644
@@ -1528,10 +1557,10 @@ index 0000000..a82bc9e
 +    <string name="theme_charcoal_sage">Уголь и шалфей</string>
 +</resources>
 diff --git a/app/src/main/res/values-ru/strings.xml b/app/src/main/res/values-ru/strings.xml
-index 8a0619e..846664b 100644
+index 8a0619e..0d21bb7 100644
 --- a/app/src/main/res/values-ru/strings.xml
 +++ b/app/src/main/res/values-ru/strings.xml
-@@ -1558,4 +1558,10 @@
+@@ -1558,4 +1558,11 @@
      <string name="worship">Поклонение</string>
      <string name="zone">Зона</string>
      <string name="zoom_level">Уровень масштабирования</string>
@@ -1541,6 +1570,7 @@ index 8a0619e..846664b 100644
 +    <string name="midi_board_page_2">Страница 2</string>
 +    <string name="midi_board_page_3">Страница 3</string>
 +    <string name="plus_about_notice">Неофициальная модификация OpenSongApp, оригинальное приложение разработано Gareth Evans. Не связана с оригинальным разработчиком и не одобрена им официально. Лицензия GNU GPL v3.0.</string>
++    <string name="plus_github_title">GitHub — OpenSongApp Plus</string>
  </resources>
 diff --git a/app/src/main/res/values-uk/custom_chord_popup.xml b/app/src/main/res/values-uk/custom_chord_popup.xml
 new file mode 100644
@@ -1567,7 +1597,7 @@ index 0000000..407f5d9
 +    <string name="theme_charcoal_sage">Вугілля й шавлія</string>
 +</resources>
 diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk/strings.xml
-index a90e42f..8f9ad73 100644
+index a90e42f..1df139d 100644
 --- a/app/src/main/res/values-uk/strings.xml
 +++ b/app/src/main/res/values-uk/strings.xml
 @@ -1,152 +1,152 @@
@@ -4019,7 +4049,7 @@ index a90e42f..8f9ad73 100644
      <string name="welcome">Ласкаво просимо до OpenSongApp</string>
      <string name="where">Де</string>
      <string name="width">Ширина</string>
-@@ -1558,4 +1558,10 @@
+@@ -1558,4 +1558,11 @@
      <string name="worship">Богослужіння</string>
      <string name="zone">Зона</string>
      <string name="zoom_level">Рівень масштабування</string>
@@ -4029,6 +4059,7 @@ index a90e42f..8f9ad73 100644
 +    <string name="midi_board_page_2">Сторінка 2</string>
 +    <string name="midi_board_page_3">Сторінка 3</string>
 +    <string name="plus_about_notice">Неофіційна модифікація OpenSongApp, оригінальний застосунок створив Gareth Evans. Не пов’язана з оригінальним розробником і не має його офіційного схвалення. Ліцензія GNU GPL v3.0.</string>
++    <string name="plus_github_title">GitHub — OpenSongApp Plus</string>
  </resources>
 diff --git a/app/src/main/res/values/custom_chord_popup.xml b/app/src/main/res/values/custom_chord_popup.xml
 new file mode 100644
@@ -4056,7 +4087,7 @@ index 0000000..5dcbf91
 +    <string name="theme_charcoal_sage">Charcoal &amp; Sage</string>
 +</resources>
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index 08a720c..70a781a 100644
+index 08a720c..6d24db9 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
 @@ -69,7 +69,7 @@
@@ -4076,7 +4107,7 @@ index 08a720c..70a781a 100644
          <item>(zh) 中文</item>
      </array>
      <string name="larger">Larger</string>
-@@ -1950,4 +1951,10 @@
+@@ -1950,4 +1951,12 @@
      <string name="zefania" translatable="false">Zefania</string>
      <string name="zone">Zone</string>
      <string name="zoom_level">Zoom level</string>
@@ -4086,4 +4117,6 @@ index 08a720c..70a781a 100644
 +    <string name="midi_board_page_2">Page 2</string>
 +    <string name="midi_board_page_3">Page 3</string>
 +    <string name="plus_about_notice">Unofficial modification of OpenSongApp, originally developed by Gareth Evans. Not affiliated with or endorsed by the original developer. Licensed under GNU GPL v3.0.</string>
++    <string name="plus_github_title">GitHub — OpenSongApp Plus</string>
++    <string name="plus_github_url" translatable="false">https://github.com/OlegLyt/OpenSongApp-Plus</string>
  </resources>
