@@ -67,7 +67,7 @@ index e7a59ff..0e7ddfa 100644
                      "displayChords", b);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 new file mode 100644
-index 0000000..e7db318
+index 0000000..de0bc13
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 @@ -0,0 +1,165 @@
@@ -207,12 +207,12 @@ index 0000000..e7db318
 +            super.onDraw(canvas);
 +            if(frets==null)return;
 +            float w=getWidth(),h=getHeight();
-+            float x0=w*.12f,dx=(w-x0-w*.14f)/4, y0=h*.22f,dy=h*.14f;
++            float x0=w*.22f,dx=(w-x0-w*.05f)/4, y0=h*.22f,dy=h*.14f;
 +            int start=20;for(int f:frets)if(f>0)start=Math.min(start,f);
 +            if(start==20)start=1;
 +            p.setColor(color);p.setTextSize(dp(getContext(),12));p.setTextAlign(Paint.Align.CENTER);
 +            for(int i=0;i<=4;i++){float x=x0+i*dx;canvas.drawLine(x,y0,x,y0+5*dy,p);if(i<4)canvas.drawText(""+(start+i),x+dx/2,y0-dy*.62f,p);}
-+            for(int j=0;j<6;j++){float y=y0+(5-j)*dy;p.setStrokeWidth(1+j*.25f);canvas.drawLine(x0,y,x0+4*dx,y,p);p.setTextSize(dp(getContext(),12));canvas.drawText(new String[]{"E","A","D","G","B","e"}[j],x0*.42f,y-(p.ascent()+p.descent())/2,p);}
++            for(int j=0;j<6;j++){float y=y0+(5-j)*dy;p.setStrokeWidth(1+j*.25f);canvas.drawLine(x0,y,x0+4*dx,y,p);p.setTextSize(dp(getContext(),12));canvas.drawText(new String[]{"E","A","D","G","B","e"}[j],x0*.23f,y-(p.ascent()+p.descent())/2,p);}
 +            // Draw a barre only where the intervening strings can be fretted at or above the same fret.
 +            int first=-1,last=-1;for(int j=0;j<6;j++)if(frets[j]==start){if(first<0)first=j;last=j;}
 +            boolean barre=first>=0&&last>first;
@@ -222,7 +222,7 @@ index 0000000..e7db318
 +            for(int j=0;j<6;j++){
 +                int f=frets[j];float y=y0+(5-j)*dy;
 +                if(f<=0){
-+                    float marker=x0+4*dx+w*.07f;
++                    float marker=x0*.71f;
 +                    p.setColor(color);p.setStrokeWidth(dp(getContext(),1));
 +                    if(f==0){p.setStyle(Paint.Style.STROKE);canvas.drawCircle(marker,y,radius*.68f,p);p.setStyle(Paint.Style.FILL);}
 +                    else{float r=radius*.55f;canvas.drawLine(marker-r,y-r,marker+r,y+r,p);canvas.drawLine(marker-r,y+r,marker+r,y-r,p);}
@@ -238,10 +238,10 @@ index 0000000..e7db318
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java
 new file mode 100644
-index 0000000..0c22181
+index 0000000..9320e73
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,130 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import java.util.ArrayList;
@@ -317,7 +317,18 @@ index 0000000..0c22181
 +        if(mask==0 && original!=null)for(int i=0;i<6;i++) if(original[i]>=0)mask|=1<<((OPEN[i]+original[i])%12);
 +        if(mask==0) return out;
 +        if(bass>=0) mask|=1<<bass;
-+        if(original!=null && valid(original,mask,bass)) out.add(original);
++        if(original!=null) {
++            int[] rootPosition=original.clone();
++            int preferredBass=bass>=0?bass:(chord.matches()?pitch(chord.group(1)):-1);
++            if(preferredBass>=0) {
++                for(int i=0;i<6;i++) if(rootPosition[i]>=0) {
++                    if((OPEN[i]+rootPosition[i])%12==preferredBass)break;
++                    rootPosition[i]=-1;
++                }
++                if(valid(rootPosition,mask,preferredBass))out.add(rootPosition);
++            }
++            if(valid(original,mask,bass) && (out.isEmpty()||!Arrays.equals(original,out.get(0))))out.add(original);
++        }
 +        for(int start=1;start<=12 && out.size()<12;start++) {
 +            int[] candidate=new int[6];
 +            find(out,candidate,0,start,mask,bass);
