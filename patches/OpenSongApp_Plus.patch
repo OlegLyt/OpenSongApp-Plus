@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3a1768b..cde288d 100644
+index 3a1768b..3c29333 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3a1768b..cde288d 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 510     // Also change in wear if we need to update that as well
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionCode = 516     // Plus build
-+        versionName = '7.0.5-plus.6' // Plus build
++        versionCode = 517     // Plus build
++        versionName = '7.0.5-plus.7' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -42,7 +42,7 @@ index 1f5f42f..8545f00 100644
              android:label="@string/app_name"
              android:icon="@mipmap/ic_launcher"
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java b/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
-index 0563d18..c0fe172 100644
+index 0563d18..3332bc5 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
 @@ -1294,6 +1294,9 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
@@ -55,6 +55,15 @@ index 0563d18..c0fe172 100644
          } else if ((storedThemePref.equals("dark") || storedThemePref.equals("custom1")) &&
                  !initialBasicTheme.equals("dark")) {
              // We have a dark style colour preference but the basic theme is wrong.  Update it
+@@ -3494,7 +3497,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+     // Capo
+     @Override
+     public void dealWithCapo() {
+-        // This checks for song capo and if capo chords are shown
++        // Show the song capo reminder independently of chord display mode
+         myView.onScreenInfo.dealWithCapo(this, this);
+     }
+ 
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java b/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java
 index ef4478a..e8425fb 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java
@@ -577,6 +586,87 @@ index 075a075..f42781e 100644
      @Override
      protected void dispatchDraw(@NonNull Canvas canvas) {
          canvas.save();
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java
+index 3b0932c..5d6c158 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java
+@@ -28,7 +28,7 @@ public class OnScreenInfo extends LinearLayout {
+     private final MyImageView padIcon;
+     private final MyMaterialSimpleTextView padTime;
+     private final MyMaterialSimpleTextView padTotalTime;
+-    private boolean capoInfoNeeded, capoPulsing, autoHideCapo, autoHidePad, autoHideAutoscroll;
++    private boolean capoInfoNeeded, autoHideCapo, autoHidePad, autoHideAutoscroll;
+     // IV - Needs to be longer to be seen after song load
+     private final int delayTime = 5000;
+     private boolean finishedAutoscrollPreDelay = false;
+@@ -37,9 +37,9 @@ public class OnScreenInfo extends LinearLayout {
+     private final Runnable hideCapoRunnable = new Runnable() {
+         @Override
+         public void run() {
+-            if (!capoPulsing && capoInfoNeeded) {
++            capo.clearAnimation();
++            if (autoHideCapo && capoInfoNeeded) {
+                 capo.setVisibility(View.GONE);
+-                capo.clearAnimation();
+             }
+         }
+     };
+@@ -47,10 +47,8 @@ public class OnScreenInfo extends LinearLayout {
+         @Override
+         public void run() {
+             if (capoInfoNeeded) {
+-                capoInfo.post(() -> {
+-                    capo.setVisibility(View.VISIBLE);
+-                    capo.clearAnimation();
+-                });
++                capo.setVisibility(View.VISIBLE);
++                capo.clearAnimation();
+                 capoInfo.removeCallbacks(hideCapoRunnable);
+                 capoInfo.postDelayed(hideCapoRunnable,delayTime);
+             }
+@@ -139,26 +137,26 @@ public class OnScreenInfo extends LinearLayout {
+     }
+ 
+     public void dealWithCapo(Context c, MainActivityInterface mainActivityInterface) {
+-        capoInfoNeeded = !mainActivityInterface.getMode().equals(c.getString(R.string.mode_presenter)) &&
+-                mainActivityInterface.getProcessSong().showingCapo(mainActivityInterface.getSong().getCapo());
++        capoInfo.removeCallbacks(hideCapoRunnable);
++        capoInfo.removeCallbacks(showCapoRunnable);
++        capo.clearAnimation();
++        String capoPosition = mainActivityInterface.getSong().getCapo();
++        boolean hasCapo = false;
++        try {
++            hasCapo = capoPosition != null && Integer.parseInt(capoPosition.trim()) > 0;
++        } catch (NumberFormatException ignored) {
++            // Invalid or empty capo positions do not need a reminder.
++        }
++        capoInfoNeeded = !mainActivityInterface.getMode().equals(c.getString(R.string.mode_presenter))
++                && hasCapo;
+         if (capoInfoNeeded) {
+             capoInfo.setText(mainActivityInterface.getToolbar().getCapoString());
+             capo.setVisibility(View.VISIBLE);
+-            capoInfo.post(() -> {
+-                capoInfo.setPivotX(capoInfo.getWidth() / 2f);
+-                capoInfo.setPivotY(capoInfo.getHeight() / 2f);
+-                capoPulsing = true;
+-                mainActivityInterface.getCustomAnimation().pulse(c, capo);
+-            });
+-            capoInfo.postDelayed(() -> {
+-                capo.clearAnimation();
+-                if (autoHideCapo) {
+-                    capo.setVisibility(View.GONE);
+-                }
+-                capoPulsing = false;
+-            }, delayTime);
++            capoInfo.setPivotX(capoInfo.getWidth() / 2f);
++            capoInfo.setPivotY(capoInfo.getHeight() / 2f);
++            mainActivityInterface.getCustomAnimation().pulse(c, capo);
++            capoInfo.postDelayed(hideCapoRunnable, delayTime);
+         } else {
+-            capoPulsing = false;
+             capoInfo.setText("");
+             capo.clearAnimation();
+             capo.setVisibility(View.GONE);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java
 index 09861a1..2d9e129 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java
