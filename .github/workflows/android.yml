@@ -26,6 +26,8 @@ jobs:
           git -C upstream apply "$GITHUB_WORKSPACE/patches/OpenSongApp_Custom.patch"
           sed -i '/^org.gradle.java.home=/d' upstream/gradle.properties
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
       - name: Install Android SDK
         run: |
           yes | sdkmanager --licenses >/dev/null || true
