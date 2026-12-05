@@ -4,6 +4,7 @@ All listed changes are modifications of OpenSongApp, originally developed by Gar
 
 | Version | Build | Date | Changes |
 |---|---:|---|---|
+| 7.0.5-plus.10 | 520 | 2026-12-05 | Dedicated link to the OpenSongApp Plus GitHub repository in About, preserving the original project link. |
 | 7.0.5-plus.9 | 519 | 2026-12-05 | Unofficial fork and GPL attribution in About; complete source-archive workflow. |
 | 7.0.5-plus.8 | 518 | 2026-12-05 | Ukrainian localization editorial revision; preserve legacy Ukrainian set labels; localize remaining drummer controls. |
 | 7.0.5-plus.7 | 517 | 2026-12-05 | Capo reminder independent of chord-display mode; cancel stale auto-hide callbacks. |
