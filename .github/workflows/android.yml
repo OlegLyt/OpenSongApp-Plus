@@ -57,8 +57,10 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE"
           APKSIGNER="${ANDROID_HOME}/build-tools/37.0.0/apksigner"
           "$APKSIGNER" sign --ks "$KEYSTORE" --ks-type PKCS12 --ks-key-alias opensong-custom --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out upstream/app/build/outputs/apk/debug/OpenSongApp-Custom.apk upstream/app/build/outputs/apk/debug/app-debug.apk
-          "$APKSIGNER" verify --verbose --print-certs upstream/app/build/outputs/apk/debug/OpenSongApp-Custom.apk
-          "${ANDROID_HOME}/build-tools/37.0.0/aapt" dump badging upstream/app/build/outputs/apk/debug/OpenSongApp-Custom.apk | head -n 1
+          CERT_INFO=$("$APKSIGNER" verify --verbose --print-certs upstream/app/build/outputs/apk/debug/OpenSongApp-Custom.apk)
+          printf '%s\n' "$CERT_INFO"
+          printf '%s\n' "$CERT_INFO" | grep -iF 'Signer #1 certificate SHA-256 digest: 3620478c7b3767fd2064142a8d3238aecb6a50aad06c975583a3b64bec1106c6'
+          "${ANDROID_HOME}/build-tools/37.0.0/aapt" dump badging upstream/app/build/outputs/apk/debug/OpenSongApp-Custom.apk | sed -n '1p'
       - uses: actions/upload-artifact@v4
         with:
           name: OpenSongApp-Custom-apk
