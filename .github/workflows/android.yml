@@ -34,6 +34,15 @@ jobs:
           git -C upstream apply --check "$GITHUB_WORKSPACE/patches/OpenSongApp_Plus.patch"
           git -C upstream apply "$GITHUB_WORKSPACE/patches/OpenSongApp_Plus.patch"
           sed -i '/^org.gradle.java.home=/d' upstream/gradle.properties
+      - name: Archive exact modified source
+        run: |
+          cp README.md upstream/PLUS-README.md
+          cp CHANGELOG.md upstream/PLUS-CHANGELOG.md
+          cp THIRD_PARTY.md upstream/PLUS-THIRD-PARTY.md
+          cp .github/workflows/android.yml upstream/PLUS-BUILD.yml
+          git -C upstream add -A
+          tree=$(git -C upstream write-tree)
+          git -C upstream archive --format=zip --prefix=OpenSongApp-Plus/ "$tree" > OpenSongApp-Plus-source.zip
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'
@@ -79,13 +88,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: OpenSongApp-Plus-source
-          path: |
-            upstream/app/src
-            upstream/app/build.gradle
-            upstream/wear
-            upstream/build.gradle
-            upstream/settings.gradle
-            upstream/gradle.properties
-            upstream/gradle
-            upstream/gradlew*
-            upstream/LICENSE.md
+          path: OpenSongApp-Plus-source.zip
+          if-no-files-found: error
