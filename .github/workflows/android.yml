@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -25,9 +25,11 @@ jobs:
           git -C upstream apply --check "$GITHUB_WORKSPACE/patches/OpenSongApp_Custom.patch"
           git -C upstream apply "$GITHUB_WORKSPACE/patches/OpenSongApp_Custom.patch"
           sed -i '/^org.gradle.java.home=/d' upstream/gradle.properties
+      - uses: android-actions/setup-android@v3
       - name: Install Android SDK
         run: |
           yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --list_installed
           sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
       - name: Build APK
         working-directory: upstream
