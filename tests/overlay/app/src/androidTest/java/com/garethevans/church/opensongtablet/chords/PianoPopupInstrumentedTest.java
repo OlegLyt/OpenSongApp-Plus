@@ -180,6 +180,25 @@ public class PianoPopupInstrumentedTest {
         return value.get();
     }
 
+    private static void assertSampledFrettedPlayback(int[] notes) throws Exception {
+        ChordPianoAudio audio = BoundedMainActivity.onMain(() -> {
+            View root = popupRoot();
+            WebView player = pianoPlayer(root);
+            assertNotNull("Sampled instrument must have a player", player);
+            ChordPianoAudio preview = (ChordPianoAudio)player.getTag();
+            player.getSettings().setBlockNetworkLoads(true);
+            String listen = player.getContext().getString(R.string.custom_chord_listen);
+            View button = find(root, view -> listen.contentEquals(
+                    view.getContentDescription() == null ? "" : view.getContentDescription()));
+            assertNotNull(button);
+            button.performClick();
+            assertArrayEquals(notes, preview.lastRequestedPitches());
+            return preview;
+        });
+        BoundedMainActivity.clickDescription(R.string.custom_chord_next);
+        assertNull(BoundedMainActivity.onMain(audio::lastRequestedPitches));
+    }
+
     private static void awaitPianoReady(ChordPianoAudio audio) throws Exception {
         long deadline = SystemClock.uptimeMillis()+15000;
         while (SystemClock.uptimeMillis()<deadline) {
@@ -276,10 +295,12 @@ public class PianoPopupInstrumentedTest {
                 int[] ukulele = {67, 60, 64, 69};
                 openPopup(scenario, chordRef.get(), "g");
                 assertFrettedAlternatives(guitar, "x 0 2 2 1 0");
+                assertSampledFrettedPlayback(new int[]{45,52,57,60,64});
                 BoundedMainActivity.dismissPopup();
 
                 openPopup(scenario, chordRef.get(), "u");
                 assertFrettedAlternatives(ukulele, "2 0 0 0");
+                assertSampledFrettedPlayback(new int[]{69,60,64,69});
                 BoundedMainActivity.dismissPopup();
 
                 // "Use default" is stored as an empty song preference in the app.

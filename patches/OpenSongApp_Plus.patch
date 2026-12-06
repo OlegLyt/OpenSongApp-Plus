@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3a1768b..1276093 100644
+index 3a1768b..7f354bf 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3a1768b..1276093 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 510     // Also change in wear if we need to update that as well
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionCode = 526     // Plus build
-+        versionName = '7.0.5-plus.16' // Plus build
++        versionCode = 527     // Plus build
++        versionName = '7.0.5-plus.17' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -125,10 +125,10 @@ index e7a59ff..0e7ddfa 100644
                      "displayChords", b);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 new file mode 100644
-index 0000000..ace038f
+index 0000000..985ecfc
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
-@@ -0,0 +1,263 @@
+@@ -0,0 +1,269 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import android.content.Context;
@@ -263,16 +263,22 @@ index 0000000..ace038f
 +        TextView counter=new TextView(c);counter.setTextColor(textColor);counter.setGravity(Gravity.CENTER);
 +        AppCompatImageButton listen=new AppCompatImageButton(c);listen.setImageResource(android.R.drawable.ic_lock_silent_mode_off);listen.setContentDescription(c.getString(R.string.custom_chord_listen));
 +        listen.setBackgroundColor(android.graphics.Color.TRANSPARENT);listen.setColorFilter(textColor);
-+        final ChordPianoAudio pianoAudio = piano && !variants.isEmpty() ? new ChordPianoAudio(c,panel) : null;
++        final boolean sampled = piano || "g".equals(instrument) || "b".equals(instrument)
++                || "B".equals(instrument) || "u".equals(instrument);
++        final ChordPianoAudio pianoAudio = sampled && !variants.isEmpty() ? new ChordPianoAudio(c,panel) : null;
 +        if(!piano && !variants.isEmpty()){
 +            Fretboard board=new Fretboard(c,textColor,anchor.getCurrentTextColor(),instrument);
 +            board.frets=variants.get(0);panel.addView(board,new LinearLayout.LayoutParams(-1,dp(c,172)));
 +            Runnable refresh=()->{board.frets=variants.get(index[0]);board.invalidate();counter.setText((index[0]+1)+" / "+variants.size());StringBuilder fingering=new StringBuilder();for(int f:board.frets)fingering.append(f<0?"x":f+" ").append(f<0?" ":"");title.setText(chord+"   "+fingering.toString().trim());};
 +            AppCompatImageButton prev=arrow(c,textColor,R.drawable.custom_chord_prev,R.string.custom_chord_previous);
 +            AppCompatImageButton next=arrow(c,textColor,R.drawable.custom_chord_next,R.string.custom_chord_next);
-+            prev.setOnClickListener(v->{ChordInstrumentAudio.stop();index[0]=(index[0]+variants.size()-1)%variants.size();refresh.run();});
-+            next.setOnClickListener(v->{ChordInstrumentAudio.stop();index[0]=(index[0]+1)%variants.size();refresh.run();});
-+            listen.setOnClickListener(v->ChordInstrumentAudio.play(c,instrument,FrettedVoicings.pitches(instrument,variants.get(index[0]))));
++            prev.setOnClickListener(v->{if(pianoAudio!=null)pianoAudio.stop();else ChordInstrumentAudio.stop();index[0]=(index[0]+variants.size()-1)%variants.size();refresh.run();});
++            next.setOnClickListener(v->{if(pianoAudio!=null)pianoAudio.stop();else ChordInstrumentAudio.stop();index[0]=(index[0]+1)%variants.size();refresh.run();});
++            listen.setOnClickListener(v->{
++                int[] pitches=FrettedVoicings.pitches(instrument,variants.get(index[0]));
++                if(pianoAudio!=null)pianoAudio.play(instrument,pitches);
++                else ChordInstrumentAudio.play(c,instrument,pitches);
++            });
 +            controls.addView(listen,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
 +            controls.addView(prev,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
 +            controls.addView(counter,new LinearLayout.LayoutParams(0,-2,1));
@@ -5951,16 +5957,16 @@ index 0000000..8dc2856
 +}
 diff --git a/app/src/main/assets/ABC/chord-piano.html b/app/src/main/assets/ABC/chord-piano.html
 new file mode 100644
-index 0000000..c8314c3
+index 0000000..9db49a3
 --- /dev/null
 +++ b/app/src/main/assets/ABC/chord-piano.html
-@@ -0,0 +1,261 @@
+@@ -0,0 +1,408 @@
 +<!doctype html>
 +<html lang="en">
 +<head>
 +    <meta charset="utf-8">
 +    <meta name="viewport" content="width=device-width,initial-scale=1">
-+    <title>OpenSongApp Plus piano chord audio</title>
++    <title>OpenSongApp Plus instrument chord audio</title>
 +    <!-- Use the actual score player's original abcjs build and already-bundled piano samples. -->
 +    <script src="abcjs-basic-min.patched.js"></script>
 +    <script src="acoustic_grand_piano-mp3.min.js"></script>
@@ -5978,11 +5984,35 @@ index 0000000..c8314c3
 +    var ONLINE_DEADLINE_MS = 4000;
 +    var OFFLINE_DEADLINE_MS = 2500;
 +    var PITCH_NAMES = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
++    var GM = {
++        p: { program: 0, name: "acoustic_grand_piano" },
++        g: { program: 25, name: "acoustic_guitar_steel" },
++        b: { program: 105, name: "banjo" },
++        B: { program: 105, name: "banjo" }
++    };
++    // CC0 FreePats ukulele recordings. Pin the repository revision; no remote
++    // JavaScript is executed. The SFZ tuning corrections are expressed in cents.
++    var RECORDED = {
++        u: {
++            base: "https://raw.githubusercontent.com/freepats/ukulele1/86d345f6f7b79a106ace98eca0da19b087786dba/samples/",
++            extension: ".flac",
++            roots: [60,62,64,66,67,69,71,73,75,77,79,81,84],
++            names: ["C4","D4","E4","F#4","G4","A4","B4","C#5","D#5","F5","G5","A5","C6"],
++            cents: [-5,-8,-2,-11,-1,0,0,0,3,4,6,8,4],
++            strum: 0.010
++        }
++    };
 +    var generation = 0;
++    var requestId = null;
++    var requestStatus = 0;
++    var activeFetch = null;
 +    var audio = null;
 +    var activeSynth = null;
 +    var localVoices = [];
 +    var decodedLocal = Object.create(null);
++    var decodedRemote = new Map();
++    var MAX_REMOTE_CACHE = 24;
++    var MAX_SAMPLE_BYTES = 8 * 1024 * 1024;
 +
 +    function normalizePitches(values) {
 +        if (!Array.isArray(values) || values.length > 24) return [];
@@ -6025,6 +6055,11 @@ index 0000000..c8314c3
 +
 +    function stopChord() {
 +        ++generation;
++        requestStatus = 0;
++        if (activeFetch) {
++            try { activeFetch.abort(); } catch (ignored) {}
++            activeFetch = null;
++        }
 +        stopSynth(activeSynth);
 +        activeSynth = null;
 +        localVoices.forEach(stopVoice);
@@ -6036,7 +6071,7 @@ index 0000000..c8314c3
 +        return Promise.race([
 +            promise,
 +            new Promise(function (_, reject) {
-+                timer = setTimeout(function () { reject(new Error("Piano audio timeout")); }, ms);
++                timer = setTimeout(function () { reject(new Error("Chord audio timeout")); }, ms);
 +            })
 +        ]).then(function (value) {
 +            clearTimeout(timer);
@@ -6053,25 +6088,26 @@ index 0000000..c8314c3
 +            if (!AudioContextClass) throw new Error("Web Audio unavailable");
 +            audio = new AudioContextClass();
 +            decodedLocal = Object.create(null);
++            decodedRemote.clear();
 +        }
 +        return audio;
 +    }
 +
-+    function trackSequence(pitches) {
++    function trackSequence(pitches, program) {
 +        var sequence = new ABCJS.synth.SynthSequence();
 +        // Separate tracks are necessary: notes appended to one track start sequentially.
 +        pitches.forEach(function (pitch) {
 +            var track = sequence.addTrack();
-+            sequence.setInstrument(track, 0);
++            sequence.setInstrument(track, program);
 +            sequence.appendNote(track, pitch, 1, SCORE_VOLUME);
 +        });
 +        return sequence;
 +    }
 +
-+    async function prepareScoreSynth(ctx, pitches, id) {
++    async function prepareScoreSynth(ctx, pitches, id, profile) {
 +        // The FluidR3 source covers A0..C8. The local sample path handles other pitches.
 +        if (pitches.some(function (pitch) { return pitch < 21 || pitch > 108; })) {
-+            throw new Error("Pitch outside sampled piano range");
++            throw new Error("Pitch outside sampled range");
 +        }
 +        if (navigator.onLine === false) throw new Error("Offline");
 +        var synth = new ABCJS.synth.CreateSynth();
@@ -6080,7 +6116,7 @@ index 0000000..c8314c3
 +            await deadline((async function () {
 +                var result = await synth.init({
 +                    audioContext: ctx,
-+                    sequence: trackSequence(pitches),
++                    sequence: trackSequence(pitches, profile.program),
 +                    millisecondsPerMeasure: CHORD_MS,
 +                    options: {
 +                        soundFontUrl: SCORE_BANK,
@@ -6097,7 +6133,7 @@ index 0000000..c8314c3
 +                // each requested pitch was loaded or came from its sample cache.
 +                var loaded = result.loaded.concat(result.cached);
 +                if (!pitches.every(function (pitch) {
-+                    return loaded.indexOf("acoustic_grand_piano:" + noteName(pitch)) !== -1;
++                    return loaded.indexOf(profile.name + ":" + noteName(pitch)) !== -1;
 +                })) throw new Error("Missing score soundfont sample");
 +                await synth.prime();
 +                if (id !== generation || !synth.getAudioBuffer()) {
@@ -6143,6 +6179,79 @@ index 0000000..c8314c3
 +        return promise;
 +    }
 +
++    // Decode only fixed, trusted sample URL paths; apply the sample's SFZ tune
++    // (positive cents raise playback pitch, negative cents lower it).
++    function recordedSample(profile, pitch) {
++        var best = 0;
++        for (var i = 1; i < profile.roots.length; i++) {
++            if (Math.abs(pitch - profile.roots[i]) < Math.abs(pitch - profile.roots[best])) best = i;
++        }
++        return {
++            url: profile.base + encodeURIComponent(profile.names[best]) + profile.extension,
++            rate: Math.pow(2, (pitch - profile.roots[best]) / 12 + profile.cents[best] / 1200)
++        };
++    }
++
++    function decodeBuffer(ctx, bytes) {
++        return new Promise(function (resolve, reject) {
++            var decoding = ctx.decodeAudioData(bytes, resolve, reject);
++            if (decoding && typeof decoding.then === "function") decoding.then(resolve, reject);
++        });
++    }
++
++    function fetchSample(ctx, url, controller) {
++        if (decodedRemote.has(url)) {
++            var cached = decodedRemote.get(url);
++            // LRU: keep the most recently used decoded recordings.
++            decodedRemote.delete(url);
++            decodedRemote.set(url, cached);
++            return Promise.resolve(cached);
++        }
++        if (navigator.onLine === false) return Promise.reject(new Error("Offline"));
++        return fetch(url, {
++            signal: controller ? controller.signal : undefined,
++            credentials: "omit",
++            cache: "force-cache"
++        }).then(function (response) {
++            if (!response.ok) throw new Error("Sample unavailable");
++            var declared = response.headers && Number(response.headers.get("Content-Length"));
++            if (declared > MAX_SAMPLE_BYTES) throw new Error("Sample too large");
++            return response.arrayBuffer();
++        }).then(function (bytes) {
++            if (!bytes.byteLength || bytes.byteLength > MAX_SAMPLE_BYTES) throw new Error("Invalid sample size");
++            return decodeBuffer(ctx, bytes);
++        }).then(function (buffer) {
++            if (audio === ctx && ctx.state !== "closed") {
++                decodedRemote.set(url, buffer);
++                if (decodedRemote.size > MAX_REMOTE_CACHE) decodedRemote.delete(decodedRemote.keys().next().value);
++            }
++            return buffer;
++        });
++    }
++
++    async function prepareRecorded(ctx, pitches, id, profile) {
++        var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
++        activeFetch = controller;
++        var inProgress = Object.create(null);
++        try {
++            var samples = await deadline(Promise.all(pitches.map(function (pitch) {
++                var sample = recordedSample(profile, pitch);
++                // Notes sharing their nearest root share one download/decode promise.
++                if (!inProgress[sample.url]) inProgress[sample.url] = fetchSample(ctx, sample.url, controller);
++                return inProgress[sample.url].then(function (buffer) {
++                    return { buffer: buffer, rate: sample.rate };
++                });
++            })), ONLINE_DEADLINE_MS);
++            if (id !== generation) return false;
++            return playBuffers(ctx, samples, profile.strum || 0);
++        } catch (error) {
++            if (controller) controller.abort();
++            throw error;
++        } finally {
++            if (activeFetch === controller) activeFetch = null;
++        }
++    }
++
 +    async function playLocal(ctx, pitches, id) {
 +        var samples = await deadline(Promise.all(pitches.map(function (pitch) {
 +            var sample = localSample(pitch);
@@ -6151,58 +6260,101 @@ index 0000000..c8314c3
 +            });
 +        })), OFFLINE_DEADLINE_MS);
 +        if (id !== generation) return false;
-+        // Keep headroom for simultaneously sounding voices and don't simply
-+        // replay the previous generic MIDI/program voice.
++        return playBuffers(ctx, samples, 0);
++    }
++
++    function playBuffers(ctx, samples, strum) {
++        // Keep headroom for simultaneously sounding voices.
 +        var amplitude = Math.min(1, 1.4 / Math.sqrt(samples.length));
 +        var start = ctx.currentTime + 0.015;
-+        var noteEnd = start + CHORD_MS / 1000;
-+        var tail = noteEnd + FADE_MS / 1000;
-+        samples.forEach(function (sample) {
++        samples.forEach(function (sample, index) {
++            var noteStart = start + index * strum;
++            var noteEnd = noteStart + CHORD_MS / 1000;
++            var tail = noteEnd + FADE_MS / 1000;
 +            var source = ctx.createBufferSource(), gain = ctx.createGain();
 +            var voice = { source: source, gain: gain };
 +            source.buffer = sample.buffer;
 +            source.playbackRate.value = sample.rate;
 +            source.connect(gain);
 +            gain.connect(ctx.destination);
-+            gain.gain.setValueAtTime(amplitude, start);
++            gain.gain.setValueAtTime(amplitude, noteStart);
 +            gain.gain.linearRampToValueAtTime(amplitude, noteEnd);
 +            gain.gain.linearRampToValueAtTime(0.0, tail);
 +            localVoices.push(voice);
 +            source.onended = function () { removeVoice(voice); };
-+            source.start(start);
++            source.start(noteStart);
 +            source.stop(tail);
 +        });
 +        return true;
 +    }
 +
-+    async function playChord(values) {
-+        stopChord();
-+        var id = generation;
++    async function executePreview(id, instrument, values) {
 +        var pitches = normalizePitches(values);
-+        if (!pitches.length) return false;
++        // Invalid / unsupported instruments must fall back to native string audio.
++        if (!pitches.length || (!Object.prototype.hasOwnProperty.call(GM, instrument) &&
++                !Object.prototype.hasOwnProperty.call(RECORDED, instrument))) return false;
 +        try {
 +            var ctx = context();
-+            if (ctx.state !== "running") {
-+                await deadline(ctx.resume(), 1000);
-+            }
++            if (ctx.state !== "running") await deadline(ctx.resume(), 1000);
 +            if (id !== generation) return false;
++            if (Object.prototype.hasOwnProperty.call(RECORDED, instrument)) {
++                return await prepareRecorded(ctx, pitches, id, RECORDED[instrument]);
++            }
 +            try {
-+                return await prepareScoreSynth(ctx, pitches, id);
++                return await prepareScoreSynth(ctx, pitches, id, GM[instrument]);
 +            } catch (error) {
 +                if (id !== generation) return false;
++                // Only piano may use the existing local grand-piano samples.
++                // Strings report failure so the caller's native string model plays instead.
++                if (instrument !== "p") return false;
 +                console.warn("Score piano unavailable; using existing local samples");
 +                return await playLocal(ctx, pitches, id);
 +            }
 +        } catch (error) {
 +            if (id === generation) {
-+                stopChord();
-+                console.warn("Piano chord playback unavailable");
++                // Leave the request id observable; stop any partially started voices.
++                stopSynth(activeSynth);
++                activeSynth = null;
++                localVoices.forEach(stopVoice);
++                localVoices = [];
++                if (activeFetch) {
++                    try { activeFetch.abort(); } catch (ignored) {}
++                    activeFetch = null;
++                }
++                console.warn("Chord sample playback unavailable");
 +            }
 +            return false;
 +        }
 +    }
 +
++    // Backwards-compatible piano-only entry point used by the existing tests.
++    async function playChord(values) {
++        stopChord();
++        return await executePreview(generation, "p", values);
++    }
++
++    // Native preview polls this non-blocking status; only the newest request may
++    // report scheduled playback. IDs are opaque scalar values supplied by Android.
++    function playChordRequest(id, instrument, values) {
++        stopChord();
++        requestId = id;
++        requestStatus = -1;
++        var serial = generation;
++        executePreview(serial, instrument, values).then(function (played) {
++            if (serial === generation && id === requestId) requestStatus = played ? 1 : 0;
++        }, function () {
++            if (serial === generation && id === requestId) requestStatus = 0;
++        });
++        return -1;
++    }
++
++    function previewResult(id) {
++        return id === requestId ? requestStatus : 0;
++    }
++
 +    window.playChord = playChord;
++    window.playChordRequest = playChordRequest;
++    window.previewResult = previewResult;
 +    window.stopChord = stopChord;
 +    window.addEventListener("pagehide", function () {
 +        stopChord();
@@ -6211,6 +6363,7 @@ index 0000000..c8314c3
 +        }
 +        audio = null;
 +        decodedLocal = Object.create(null);
++        decodedRemote.clear();
 +    });
 +})();
 +</script>
@@ -6218,15 +6371,17 @@ index 0000000..c8314c3
 +</html>
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPianoAudio.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPianoAudio.java
 new file mode 100644
-index 0000000..ad2756a
+index 0000000..86fc282
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPianoAudio.java
-@@ -0,0 +1,178 @@
+@@ -0,0 +1,284 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import android.annotation.SuppressLint;
 +import android.annotation.TargetApi;
 +import android.content.Context;
++import android.os.Handler;
++import android.os.Looper;
 +import android.util.Log;
 +import android.view.View;
 +import android.view.ViewGroup;
@@ -6238,31 +6393,51 @@ index 0000000..ad2756a
 +import android.webkit.WebViewClient;
 +import android.widget.LinearLayout;
 +
-+/** A private, popup-scoped player using the same ABCJS piano sound as the score. */
++/** Popup-scoped trusted score/sample player, with offline string-synthesis fallback. */
 +final class ChordPianoAudio implements AutoCloseable {
 +    private static final String TAG = "ChordPianoAudio";
 +    static final String PAGE_URL = "file:///android_asset/ABC/chord-piano.html";
++    private static final long SAMPLE_DEADLINE_MS = 7000;
++    private static final long POLL_MS = 100;
++    private final Handler handler = new Handler(Looper.getMainLooper());
++    private final Context applicationContext;
 +    private WebView webView;
 +    private boolean ready;
 +    private boolean closed;
 +    private String pendingPlay;
 +    private int[] lastRequested;
++    private long nextRequestId;
++    private SampleRequest currentSample;
++
++    private static final class SampleRequest {
++        final long id;
++        final String instrument;
++        final int[] notes;
++
++        SampleRequest(long id, String instrument, int[] notes) {
++            this.id = id;
++            this.instrument = instrument;
++            this.notes = notes.clone();
++        }
++    }
 +
 +    /** Construct, play, stop and close on the UI thread. */
 +    @SuppressLint("SetJavaScriptEnabled")
 +    @SuppressWarnings("deprecation")
 +    ChordPianoAudio(Context context, LinearLayout panel) {
++        applicationContext = context.getApplicationContext();
 +        try {
 +            WebView player = new WebView(context);
 +            webView = player;
-+            player.setTag(this); // Allows popup-scoped instrumentation of the selected pitches.
++            player.setTag(this); // Allows popup-scoped instrumentation of selected pitches.
 +            player.setAlpha(0f);
 +            player.setClickable(false);
 +            player.setFocusable(false);
 +            player.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
 +            WebSettings settings = player.getSettings();
 +            settings.setJavaScriptEnabled(true);
-+            // Only our trusted asset runs here. No JavaScript-to-Java bridge or file permissions.
++            // The trusted asset loads the score library and sound samples only.
++            // No JavaScript-to-Java bridge or broad file permissions are needed.
 +            settings.setAllowFileAccess(false);
 +            settings.setAllowContentAccess(false);
 +            settings.setAllowFileAccessFromFileURLs(false);
@@ -6277,38 +6452,35 @@ index 0000000..ad2756a
 +                    return !PAGE_URL.equals(request.getUrl().toString());
 +                }
 +                @Override public void onPageFinished(WebView view, String url) {
-+                    if (closed || webView != view || !PAGE_URL.equals(url)) return;
-+                    // Confirm the local page and scripts are actually initialized.
++                    if (closed || ready || webView != view || !PAGE_URL.equals(url)) return;
 +                    try {
-+                        view.evaluateJavascript("typeof playChord==='function' && typeof stopChord==='function' && typeof ABCJS==='object' && typeof MIDI==='object' && !!MIDI.Soundfont.acoustic_grand_piano", result -> {
-+                            if (closed || webView != view) return;
++                        view.evaluateJavascript("typeof playChord==='function' && typeof stopChord==='function' && typeof playChordRequest==='function' && typeof previewResult==='function' && typeof ABCJS==='object' && typeof MIDI==='object' && !!MIDI.Soundfont.acoustic_grand_piano", result -> {
++                            if (closed || ready || webView != view) return;
 +                            if (!"true".equals(result)) {
-+                                fail("Piano preview functions not loaded");
++                                fail("Sample preview functions not loaded", true);
 +                                return;
 +                            }
 +                            ready = true;
 +                            String queued = pendingPlay;
 +                            pendingPlay = null;
 +                            if (queued != null) evaluate(queued);
++                            else if (currentSample != null) dispatch(currentSample);
 +                        });
 +                    } catch (RuntimeException e) {
-+                        Log.w(TAG, "Could not validate piano preview page", e);
-+                        destroy(true);
++                        Log.w(TAG, "Could not validate sample preview page", e);
++                        fail("Sample preview validation failed", true);
 +                    }
 +                }
 +                @Override public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
-+                    if (webView == view && PAGE_URL.equals(failingUrl)) fail("Piano preview page failed: " + errorCode);
++                    if (webView == view && PAGE_URL.equals(failingUrl)) fail("Sample preview page failed: " + errorCode, true);
 +                }
 +                @TargetApi(23)
 +                @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-+                    if (webView == view && request.isForMainFrame()) fail("Piano preview page failed: " + error.getErrorCode());
++                    if (webView == view && request.isForMainFrame()) fail("Sample preview page failed: " + error.getErrorCode(), true);
 +                }
 +                @TargetApi(26)
 +                @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-+                    if (webView == view) {
-+                        Log.w(TAG, "Piano preview WebView renderer exited");
-+                        destroy(false);
-+                    }
++                    if (webView == view) fail("Sample preview WebView renderer exited", false);
 +                    return true;
 +                }
 +            });
@@ -6316,30 +6488,111 @@ index 0000000..ad2756a
 +            panel.addView(player, new LinearLayout.LayoutParams(1, 1));
 +            player.loadUrl(PAGE_URL);
 +        } catch (RuntimeException e) {
-+            Log.w(TAG, "Could not initialize piano preview", e);
-+            destroy(true);
++            Log.w(TAG, "Could not initialize sample preview", e);
++            fail("Sample preview unavailable", true);
 +        }
 +    }
 +
++    /** Preserve the original piano API and its bundled sample fallback. */
 +    void play(int[] notes) {
 +        if (closed || webView == null) return;
 +        String command = playCommand(notes);
 +        if (command == null) return;
++        stop();
 +        lastRequested = notes.clone();
 +        if (ready) evaluate(command);
-+        else pendingPlay = command; // Replace stale requests while the page loads.
++        else pendingPlay = command;
++    }
++
++    /** Prefer instrument samples, but retain native synthesis for network/sample failures. */
++    void play(String instrument, int[] notes) {
++        if ("p".equals(instrument)) {
++            play(notes);
++            return;
++        }
++        if (closed || !isStringInstrument(instrument) || notesJson(notes) == null) return;
++        stop();
++        lastRequested = notes.clone();
++        SampleRequest request = new SampleRequest(++nextRequestId, instrument, notes);
++        currentSample = request;
++        if (webView == null) {
++            fallback(request);
++            return;
++        }
++        // Covers both initial page readiness and a stalled renderer/remote request.
++        handler.postDelayed(() -> {
++            if (!isCurrent(request)) return;
++            Log.w(TAG, "Sample preview timed out; using native string synthesis");
++            // Destroy the stalled player before fallback to prevent overlapping playback.
++            destroyWebView(true);
++            fallback(request);
++        }, SAMPLE_DEADLINE_MS);
++        if (ready) dispatch(request);
++    }
++
++    private static boolean isStringInstrument(String instrument) {
++        return "g".equals(instrument) || "b".equals(instrument) || "B".equals(instrument)
++                || "u".equals(instrument) || "m".equals(instrument) || "c".equals(instrument);
++    }
++
++    private boolean isCurrent(SampleRequest request) {
++        return !closed && currentSample == request;
++    }
++
++    private void dispatch(SampleRequest request) {
++        if (!isCurrent(request) || !ready || webView == null) return;
++        // Instrument is from our fixed whitelist; only numeric pitches enter this JS call.
++        evaluate("playChordRequest(" + request.id + ",'" + request.instrument + "',"
++                + notesJson(request.notes) + ");");
++        if (isCurrent(request)) handler.postDelayed(() -> poll(request), POLL_MS);
++    }
++
++    private void poll(SampleRequest request) {
++        if (!isCurrent(request) || !ready || webView == null) return;
++        WebView player = webView;
++        try {
++            player.evaluateJavascript("previewResult(" + request.id + ");", result -> {
++                if (!isCurrent(request) || webView != player) return;
++                if ("1".equals(result)) {
++                    // The sample voices were scheduled. No native fallback may start.
++                    currentSample = null;
++                    handler.removeCallbacksAndMessages(null);
++                } else if ("0".equals(result)) {
++                    evaluate("stopChord();");
++                    fallback(request);
++                } else {
++                    // Promise still pending; the independent watchdog bounds this loop.
++                    handler.postDelayed(() -> poll(request), POLL_MS);
++                }
++            });
++        } catch (RuntimeException e) {
++            Log.w(TAG, "Could not check sample playback", e);
++            fail("Sample preview status failed", true);
++        }
++    }
++
++    private void fallback(SampleRequest request) {
++        if (!isCurrent(request)) return;
++        currentSample = null;
++        handler.removeCallbacksAndMessages(null);
++        ChordInstrumentAudio.play(applicationContext, request.instrument, request.notes);
 +    }
 +
 +    /** Keep the displayed MIDI pitches unchanged; only integral JSON data enters JS. */
 +    static String playCommand(int[] notes) {
++        String json = notesJson(notes);
++        return json == null ? null : "playChord(" + json + ");";
++    }
++
++    private static String notesJson(int[] notes) {
 +        if (notes == null || notes.length == 0 || notes.length > 24) return null;
-+        StringBuilder js = new StringBuilder("playChord([");
++        StringBuilder json = new StringBuilder("[");
 +        for (int i = 0; i < notes.length; i++) {
 +            if (notes[i] < 0 || notes[i] > 127) return null;
-+            if (i != 0) js.append(',');
-+            js.append(notes[i]);
++            if (i != 0) json.append(',');
++            json.append(notes[i]);
 +        }
-+        return js.append("]);").toString();
++        return json.append(']').toString();
 +    }
 +
 +    int[] lastRequestedPitches() {
@@ -6353,6 +6606,9 @@ index 0000000..ad2756a
 +    void stop() {
 +        pendingPlay = null;
 +        lastRequested = null;
++        currentSample = null;
++        handler.removeCallbacksAndMessages(null);
++        ChordInstrumentAudio.stop();
 +        if (ready) evaluate("stopChord();");
 +    }
 +
@@ -6361,42 +6617,45 @@ index 0000000..ad2756a
 +        try {
 +            webView.evaluateJavascript(command, null);
 +        } catch (RuntimeException e) {
-+            Log.w(TAG, "Could not play/stop piano preview", e);
-+            destroy(true);
++            Log.w(TAG, "Could not play/stop sample preview", e);
++            fail("Sample preview command failed", true);
 +        }
 +    }
 +
-+    private void fail(String reason) {
++    private void fail(String reason, boolean rendererAlive) {
 +        Log.w(TAG, reason);
-+        destroy(true);
++        SampleRequest request = currentSample;
++        destroyWebView(rendererAlive);
++        if (request != null) fallback(request);
 +    }
 +
 +    @Override public void close() {
-+        destroy(true);
++        if (closed) return;
++        stop();
++        closed = true;
++        destroyWebView(true);
 +    }
 +
-+    private void destroy(boolean rendererAlive) {
-+        if (closed) return;
-+        closed = true;
++    /** Release an unavailable renderer without disabling subsequent native string fallback. */
++    private void destroyWebView(boolean rendererAlive) {
 +        ready = false;
 +        pendingPlay = null;
-+        lastRequested = null;
 +        WebView player = webView;
 +        webView = null;
 +        if (player == null) return;
 +        if (rendererAlive) {
 +            try { player.evaluateJavascript("if(typeof stopChord==='function')stopChord();", null); }
-+            catch (RuntimeException e) { Log.w(TAG, "Could not stop piano page during cleanup", e); }
++            catch (RuntimeException e) { Log.w(TAG, "Could not stop sample page during cleanup", e); }
 +            try { player.stopLoading(); }
-+            catch (RuntimeException e) { Log.w(TAG, "Could not stop piano page load", e); }
++            catch (RuntimeException e) { Log.w(TAG, "Could not stop sample page load", e); }
 +        }
 +        try {
 +            player.setTag(null);
 +            if (player.getParent() instanceof ViewGroup) ((ViewGroup) player.getParent()).removeView(player);
 +        } catch (RuntimeException e) {
-+            Log.w(TAG, "Could not detach piano preview", e);
++            Log.w(TAG, "Could not detach sample preview", e);
 +        }
 +        try { player.destroy(); }
-+        catch (RuntimeException e) { Log.w(TAG, "Could not destroy piano preview", e); }
++        catch (RuntimeException e) { Log.w(TAG, "Could not destroy sample preview", e); }
 +    }
 +}

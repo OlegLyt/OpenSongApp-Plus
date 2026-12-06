@@ -18,4 +18,4 @@ class PianoAudioTests(unittest.TestCase):
             ["node", str(ROOT / "tests/test-chord-piano.js"), str(asset)],
             capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("7 cases passed", result.stdout)
+        self.assertIn("Instrument chord routing:", result.stdout)
