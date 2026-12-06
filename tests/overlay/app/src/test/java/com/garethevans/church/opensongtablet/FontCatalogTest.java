@@ -31,6 +31,7 @@ public class FontCatalogTest {
     private AlertChecks alerts;
     private StorageAccess storage;
     private HttpURLConnection connection;
+    private final ArrayList<URL> catalogUrls = new ArrayList<>();
 
     @Before public void setup() {
         context = mock(Context.class, withSettings().extraInterfaces(MainActivityInterface.class));
@@ -44,26 +45,43 @@ public class FontCatalogTest {
         fonts = new MyFonts(context);
     }
 
+    // URL construction mocking also sees URLs created internally by the JVM,
+    // Mockito and classloaders. Count only the production catalog request.
+    private MockedConstruction<URL> mockCatalogUrls() {
+        String expected = "https://www.googleapis.com/webfonts/v1/webfonts?key="
+                + BuildConfig.GOOGLE_FONTS_KEY + "&sort=alpha";
+        return mockConstruction(URL.class, (url, construction) -> {
+            if (construction.arguments().size() == 1
+                    && expected.equals(construction.arguments().get(0))) {
+                catalogUrls.add(url);
+                when(url.openConnection()).thenReturn(connection);
+            }
+        });
+    }
+
+    private void verifyCatalogRequest() throws IOException {
+        assertEquals("Exactly one Google Fonts catalog request", 1, catalogUrls.size());
+        verify(catalogUrls.get(0)).openConnection();
+        verify(connection).getInputStream();
+        verify(connection).disconnect();
+    }
+
     @Test public void offlineUsesBundledFontsAndClosesConnection() throws Exception {
         when(connection.getInputStream()).thenThrow(new IOException("offline fixture"));
-        try (MockedConstruction<URL> urls = mockConstruction(URL.class,
-                (url, construction) -> when(url.openConnection()).thenReturn(connection))) {
+        try (MockedConstruction<URL> urls = mockCatalogUrls()) {
             assertEquals(Arrays.asList("Lato"), fonts.getFontsFromGoogle());
-            assertEquals(1, urls.constructed().size());
+            verifyCatalogRequest();
         }
-        verify(connection).disconnect();
     }
 
     @Test public void missingPlayServicesUsesBundledAndLocalFonts() throws Exception {
         when(alerts.getIgnorePlayServicesWarning()).thenReturn(true);
         when(storage.listFilesInFolder("Fonts", "")).thenReturn(new ArrayList<>(Arrays.asList("Z.ttf", "A.ttf")));
         when(connection.getInputStream()).thenReturn(new ByteArrayInputStream("{}".getBytes(StandardCharsets.UTF_8)));
-        try (MockedConstruction<URL> urls = mockConstruction(URL.class,
-                (url, construction) -> when(url.openConnection()).thenReturn(connection))) {
+        try (MockedConstruction<URL> urls = mockCatalogUrls()) {
             assertEquals(Arrays.asList("Fonts/A.ttf", "Fonts/Z.ttf", "Lato"), fonts.getFontsFromGoogle());
-            assertEquals(1, urls.constructed().size());
+            verifyCatalogRequest();
         }
-        verify(connection).disconnect();
     }
 
     @Test public void malformedCatalogReturnsLocalFontsWithoutCrash() throws Exception {
@@ -76,14 +94,13 @@ public class FontCatalogTest {
                  assertEquals("invalid JSON" + "\n", call.arguments().get(0));
                  when(obj.getJSONArray("items")).thenThrow(new org.json.JSONException("malformed fixture"));
              });
-             MockedConstruction<URL> urls = mockConstruction(URL.class,
-                 (url, construction) -> when(url.openConnection()).thenReturn(connection))) {
+             MockedConstruction<URL> urls = mockCatalogUrls()) {
             gms.when(GoogleApiAvailability::getInstance).thenReturn(availability);
             assertEquals(Arrays.asList("Fonts/Local.ttf"), fonts.getFontsFromGoogle());
             assertTrue(fonts.getMonoFontsFromGoogle().isEmpty());
             assertEquals(1, json.constructed().size());
+            verifyCatalogRequest();
         }
-        verify(connection).disconnect();
     }
 
     @Test public void catalogFiltersBlockedFamiliesAndUntrustedMonospace() throws Exception {
@@ -107,14 +124,12 @@ public class FontCatalogTest {
                  assertEquals(fixture + "\n", call.arguments().get(0));
                  when(obj.getJSONArray("items")).thenReturn(items);
              });
-             MockedConstruction<URL> urls = mockConstruction(URL.class,
-                 (url, construction) -> when(url.openConnection()).thenReturn(connection))) {
+             MockedConstruction<URL> urls = mockCatalogUrls()) {
             gms.when(GoogleApiAvailability::getInstance).thenReturn(availability);
             assertEquals(Arrays.asList("Roboto Mono", "Example Mono"), fonts.getFontsFromGoogle());
             assertEquals(Arrays.asList("Roboto Mono"), fonts.getMonoFontsFromGoogle());
             assertEquals(1, json.constructed().size());
-            assertEquals(1, urls.constructed().size());
+            verifyCatalogRequest();
         }
-        verify(connection).disconnect();
     }
 }

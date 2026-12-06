@@ -75,6 +75,7 @@ jobs:
         working-directory: upstream
         run: bash gradlew :app:testDebugUnitTest --no-daemon --no-configuration-cache --console=plain
       - name: Require executed test results
+        if: always()
         run: python tests/require_results.py upstream/app/build/test-results/testDebugUnitTest
       - uses: actions/upload-artifact@v4
         if: always()
@@ -123,6 +124,7 @@ jobs:
           disable-animations: true
           script: cd upstream && bash gradlew :app:connectedDebugAndroidTest --no-daemon --no-configuration-cache --console=plain
       - name: Require executed test results
+        if: always()
         run: python tests/require_results.py upstream/app/build/outputs/androidTest-results/connected
       - uses: actions/upload-artifact@v4
         if: always()
