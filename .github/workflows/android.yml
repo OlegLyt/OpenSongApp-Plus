@@ -1,12 +1,21 @@
 name: Build OpenSongApp Plus APK
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'patches/**'
 permissions:
   contents: read
 jobs:
   build:
-    # Do not compile or upload binaries from this public source repository.
-    if: ${{ github.event.repository.private == true }}
+    # Only the owner's main branch may sign. Public binaries require documented clearance.
+    if: ${{ github.repository == 'OlegLyt/OpenSongApp-Plus' && github.ref == 'refs/heads/main' && (github.event.repository.private == true || vars.PUBLIC_RELEASES_ENABLED == 'true') }}
+    permissions:
+      contents: write
+    concurrency:
+      group: opensong-plus-release
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -87,3 +96,24 @@ jobs:
           name: OpenSongApp-Plus-source
           path: OpenSongApp-Plus-source.zip
           if-no-files-found: error
+      - name: Publish verified APK and matching source
+        if: ${{ github.event.repository.private == false && vars.PUBLIC_RELEASES_ENABLED == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=upstream/app/build/outputs/apk/release/OpenSongApp-Plus.apk
+          version=$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$apk" | sed -n "1s/.*versionName='\([^']*\)'.*/\1/p")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-plus\.[0-9]+$ ]]
+          tag="v$version"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; not overwriting."
+            exit 0
+          fi
+          mkdir -p release
+          cp "$apk" "release/OpenSongApp-Plus-$version.apk"
+          cp OpenSongApp-Plus-source.zip "release/OpenSongApp-Plus-$version-source.zip"
+          (cd release && sha256sum *.apk *.zip > SHA256SUMS.txt)
+          printf 'OpenSongApp Plus %s - unofficial GPL-3.0 modification.\n\nSee CHANGELOG.md for changes. The modified source archive and checksums accompany the signed APK.\n' "$version" > release-notes.md
+          gh release create "$tag" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OpenSongApp Plus $version" --notes-file release-notes.md --draft
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
