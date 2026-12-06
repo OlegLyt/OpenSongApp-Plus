@@ -4,6 +4,7 @@ All listed changes are modifications of OpenSongApp, originally developed by Gar
 
 | Version | Build | Date | Changes |
 |---|---:|---|---|
+| 7.0.5-plus.12 | 522 | 2026-12-06 | Restore dynamic Google Fonts catalog via Developer API when configured, otherwise public website metadata; cache successful catalog for 24 hours and retain offline fallback. |
 | 7.0.5-plus.11 | 521 | 2026-12-06 | Restore font browsing without a developer API key using a curated downloadable-font catalog; select first available letter; new Graphite & Amber Plus launcher icon. |
 | 7.0.5-plus.10 | 520 | 2026-12-05 | Dedicated link to the OpenSongApp Plus GitHub repository in About, preserving the original project link. |
 | 7.0.5-plus.9 | 519 | 2026-12-05 | Unofficial fork and GPL attribution in About; complete source-archive workflow. |
