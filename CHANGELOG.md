@@ -4,6 +4,7 @@ All listed changes are modifications of OpenSongApp, originally developed by Gar
 
 | Version | Build | Date | Changes |
 |---|---:|---|---|
+| 7.0.5-plus.20 | 530 | 2026-12-06 | Left-align the instrument icon and bold chord title in the existing diagram accent color; center unchanged fingering and piano-note labels in the remaining header area; outline variant arrows and bound native touch feedback to their rounded contours. |
 | 7.0.5-plus.19 | 529 | 2026-12-06 | Show a compact theme-tinted instrument icon beside the chord title for all seven instrument selections, with a localized accessibility label. |
 | 7.0.5-plus.18 | 528 | 2026-12-06 | Add approximate steel-string sample playback profiles for mandolin and cavaquinho with native instrument-specific fallback; preserve exact voicing pitches. |
 | 7.0.5-plus.17 | 527 | 2026-12-06 | Add online sampled guitar, four- and five-string banjo and recorded FreePats tenor ukulele chord previews with instrument-specific offline synthesis fallback; preserve piano, mandolin and cavaquinho behavior. |

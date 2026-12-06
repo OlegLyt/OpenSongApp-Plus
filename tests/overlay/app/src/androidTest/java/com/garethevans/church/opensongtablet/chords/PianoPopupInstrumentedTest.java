@@ -106,11 +106,14 @@ public class PianoPopupInstrumentedTest {
                     view -> view.getClass().getSimpleName().equals("Fretboard")));
             assertNull("A fretted instrument must not display a piano keyboard",
                     find(root, view -> view instanceof PianoKeyboard));
-            View title = find(root, view -> text(view).startsWith("Am   "));
+            View title = find(root, view -> text(view).equals("Am"));
+            View summary = find(root, view -> text(view).matches("[x0-9]+(?:\\s+[x0-9]+)+"));
             View counter = find(root, view -> text(view).matches("[0-9]+ / [0-9]+"));
             assertNotNull("Actual chord title", title);
             assertNotNull("Actual variant counter", counter);
-            FrettedState result = new FrettedState(text(title).substring("Am   ".length()), text(counter));
+            assertNotNull("Fingering summary", summary);
+            assertHeaderLayout((TextView) title, (TextView) summary);
+            FrettedState result = new FrettedState(text(summary), text(counter));
             assertEquals(index, result.index);
             assertTrue("There must be multiple playable Am fingerings", result.count >= 2);
             String[] strings = result.shape.trim().split("\\s+");
@@ -126,6 +129,19 @@ public class PianoPopupInstrumentedTest {
             assertEquals("Displayed fingering must sound the actual Am notes", expectedMask, actualMask);
             return result;
         });
+    }
+
+    private static void assertHeaderLayout(TextView title, TextView summary) {
+        assertTrue("Chord name is bold", title.getTypeface().isBold());
+        assertTrue("Summary retains regular typeface", summary.getTypeface() == null || !summary.getTypeface().isBold());
+        assertSame("Title and summary share the header row", title.getParent(), summary.getParent());
+        android.widget.LinearLayout row = (android.widget.LinearLayout) title.getParent();
+        android.widget.LinearLayout.LayoutParams params =
+                (android.widget.LinearLayout.LayoutParams) summary.getLayoutParams();
+        assertEquals(1f, params.weight, 0f);
+        assertEquals(Gravity.CENTER, summary.getGravity());
+        assertTrue("Summary follows chord name", summary.getLeft() >= title.getRight());
+        assertEquals("Summary fills remaining header width", row.getWidth() - row.getPaddingRight(), summary.getRight());
     }
 
     private static void assertFrettedAlternatives(int[] tuning, String firstShape) throws Exception {
@@ -164,6 +180,11 @@ public class PianoPopupInstrumentedTest {
         BoundedMainActivity.assertDescription("A 3, C 4, E 4");
         BoundedMainActivity.onMain(() -> {
             View root = popupRoot();
+            View title=find(root, view -> text(view).equals("Am"));
+            View summary=find(root, view -> text(view).equals("A C E"));
+            assertNotNull(title);
+            assertNotNull(summary);
+            assertHeaderLayout((TextView) title, (TextView) summary);
             assertNotNull("A piano keyboard must be displayed", find(root, view -> view instanceof PianoKeyboard));
             assertNull("Piano must not display a fretboard", find(root,
                     view -> view.getClass().getSimpleName().equals("Fretboard")));

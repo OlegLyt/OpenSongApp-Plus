@@ -14,8 +14,8 @@ index 3a1768b..63788b1 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 510     // Also change in wear if we need to update that as well
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionCode = 529     // Plus build
-+        versionName = '7.0.5-plus.19' // Plus build
++        versionCode = 530     // Plus build
++        versionName = '7.0.5-plus.20' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -125,10 +125,10 @@ index e7a59ff..0e7ddfa 100644
                      "displayChords", b);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 new file mode 100644
-index 0000000..688259d
+index 0000000..f5f4fed
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
-@@ -0,0 +1,301 @@
+@@ -0,0 +1,329 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import android.content.Context;
@@ -278,32 +278,39 @@ index 0000000..688259d
 +        panel.setPadding(dp(c,12),dp(c,8),dp(c,12),dp(c,8));
 +        GradientDrawable background=new GradientDrawable();background.setColor(bg);background.setCornerRadius(dp(c,12));
 +        background.setStroke(dp(c,1),main.getPalette().borderColor==0?textColor:main.getPalette().borderColor);panel.setBackground(background);
-+        TextView title=new TextView(c);title.setText(chord);title.setTextSize(23);title.setTextColor(textColor);title.setGravity(Gravity.CENTER);
-+        LinearLayout titleRow=new LinearLayout(c);titleRow.setGravity(Gravity.CENTER);
++        int chordColor=anchor.getCurrentTextColor();
++        int borderColor=main.getPalette().borderColor==0?textColor:main.getPalette().borderColor;
++        AppCompatImageButton listen=new AppCompatImageButton(c);listen.setImageResource(android.R.drawable.ic_lock_silent_mode_off);listen.setContentDescription(c.getString(R.string.custom_chord_listen));
++        listen.setBackgroundColor(android.graphics.Color.TRANSPARENT);listen.setColorFilter(textColor);
++        TextView title=new TextView(c);title.setText(chord);title.setTextSize(23);title.setTextColor(chordColor);title.setGravity(Gravity.CENTER);
++        title.setTypeface(title.getTypeface(),android.graphics.Typeface.BOLD);
++        TextView summary=new TextView(c);summary.setTextSize(23);summary.setTextColor(textColor);summary.setGravity(Gravity.CENTER);
++        LinearLayout titleRow=new LinearLayout(c);titleRow.setOrientation(LinearLayout.HORIZONTAL);titleRow.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
 +        AppCompatImageView instrumentImage=new AppCompatImageView(c);
 +        instrumentImage.setImageResource(instrumentIcon(instrument));
-+        instrumentImage.setColorFilter(textColor);
++        instrumentImage.setColorFilter(chordColor);
 +        instrumentImage.setContentDescription(c.getString(instrumentName(instrument)));
 +        instrumentImage.setScaleType(ImageView.ScaleType.FIT_CENTER);
-+        LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(dp(c,24),dp(c,24));
++        int iconWidth=listen.getDrawable()!=null?listen.getDrawable().getIntrinsicWidth():0;
++        int iconHeight=listen.getDrawable()!=null?listen.getDrawable().getIntrinsicHeight():0;
++        LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(iconWidth>0?iconWidth:dp(c,24),iconHeight>0?iconHeight:dp(c,24));
 +        iconParams.setMarginEnd(dp(c,6));
 +        titleRow.addView(instrumentImage,iconParams);
 +        titleRow.addView(title,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT));
-+        panel.addView(titleRow);
++        titleRow.addView(summary,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f));
++        panel.addView(titleRow,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
 +        final List<int[]> variants=piano?PianoVoicings.variants(format,chord,code):
 +                FrettedVoicings.variants(format,instrument,chord,code);
 +        int[] index={0};
 +        LinearLayout controls=new LinearLayout(c);controls.setGravity(Gravity.CENTER);
 +        TextView counter=new TextView(c);counter.setTextColor(textColor);counter.setGravity(Gravity.CENTER);
-+        AppCompatImageButton listen=new AppCompatImageButton(c);listen.setImageResource(android.R.drawable.ic_lock_silent_mode_off);listen.setContentDescription(c.getString(R.string.custom_chord_listen));
-+        listen.setBackgroundColor(android.graphics.Color.TRANSPARENT);listen.setColorFilter(textColor);
 +        final ChordPianoAudio pianoAudio = !variants.isEmpty() ? new ChordPianoAudio(c,panel) : null;
 +        if(!piano && !variants.isEmpty()){
 +            Fretboard board=new Fretboard(c,textColor,anchor.getCurrentTextColor(),instrument);
 +            board.frets=variants.get(0);panel.addView(board,new LinearLayout.LayoutParams(-1,dp(c,172)));
-+            Runnable refresh=()->{board.frets=variants.get(index[0]);board.invalidate();counter.setText((index[0]+1)+" / "+variants.size());StringBuilder fingering=new StringBuilder();for(int f:board.frets)fingering.append(f<0?"x":f+" ").append(f<0?" ":"");title.setText(chord+"   "+fingering.toString().trim());};
-+            AppCompatImageButton prev=arrow(c,textColor,R.drawable.custom_chord_prev,R.string.custom_chord_previous);
-+            AppCompatImageButton next=arrow(c,textColor,R.drawable.custom_chord_next,R.string.custom_chord_next);
++            Runnable refresh=()->{board.frets=variants.get(index[0]);board.invalidate();counter.setText((index[0]+1)+" / "+variants.size());StringBuilder fingering=new StringBuilder();for(int f:board.frets)fingering.append(f<0?"x":f+" ").append(f<0?" ":"");summary.setText(fingering.toString().trim());};
++            AppCompatImageButton prev=arrow(c,textColor,borderColor,R.drawable.custom_chord_prev,R.string.custom_chord_previous);
++            AppCompatImageButton next=arrow(c,textColor,borderColor,R.drawable.custom_chord_next,R.string.custom_chord_next);
 +            prev.setOnClickListener(v->{if(pianoAudio!=null)pianoAudio.stop();else ChordInstrumentAudio.stop();index[0]=(index[0]+variants.size()-1)%variants.size();refresh.run();});
 +            next.setOnClickListener(v->{if(pianoAudio!=null)pianoAudio.stop();else ChordInstrumentAudio.stop();index[0]=(index[0]+1)%variants.size();refresh.run();});
 +            listen.setOnClickListener(v->{
@@ -326,10 +333,10 @@ index 0000000..688259d
 +                String[] labels=PianoVoicings.labels(format,notes);
 +                keyboard.setNotes(notes,labels);
 +                counter.setText((index[0]+1)+" / "+variants.size());
-+                title.setText(chord+"   "+android.text.TextUtils.join(" ",labels));
++                summary.setText(android.text.TextUtils.join(" ",labels));
 +            };
-+            AppCompatImageButton prev=arrow(c,textColor,R.drawable.custom_chord_prev,R.string.custom_chord_previous);
-+            AppCompatImageButton next=arrow(c,textColor,R.drawable.custom_chord_next,R.string.custom_chord_next);
++            AppCompatImageButton prev=arrow(c,textColor,borderColor,R.drawable.custom_chord_prev,R.string.custom_chord_previous);
++            AppCompatImageButton next=arrow(c,textColor,borderColor,R.drawable.custom_chord_next,R.string.custom_chord_next);
 +            prev.setOnClickListener(v->{pianoAudio.stop();index[0]=(index[0]+variants.size()-1)%variants.size();refresh.run();});
 +            next.setOnClickListener(v->{pianoAudio.stop();index[0]=(index[0]+1)%variants.size();refresh.run();});
 +            listen.setOnClickListener(v->pianoAudio.play(variants.get(index[0])));
@@ -352,16 +359,37 @@ index 0000000..688259d
 +        else if(!piano)popup.setOnDismissListener(ChordInstrumentAudio::stop);
 +        popup.showAsDropDown(anchor,0,0);
 +    }
-+    private static AppCompatImageButton arrow(Context c,int color,int drawable,int description){
++    private static AppCompatImageButton arrow(Context c,int color,int borderColor,int drawable,int description){
 +        AppCompatImageButton b=new AppCompatImageButton(c);
 +        b.setImageResource(drawable);b.setColorFilter(color);
 +        b.setContentDescription(c.getString(description));
 +        b.setScaleType(android.widget.ImageView.ScaleType.CENTER);
-+        android.util.TypedValue selectable=new android.util.TypedValue();
-+        if(c.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless,selectable,true))
-+            b.setBackgroundResource(selectable.resourceId);
-+        else b.setBackgroundColor(android.graphics.Color.TRANSPARENT);
++        GradientDrawable outline=arrowShape(c,android.graphics.Color.TRANSPARENT,borderColor);
++        int highlightAttr=android.os.Build.VERSION.SDK_INT>=21?android.R.attr.colorControlHighlight:androidx.appcompat.R.attr.colorControlHighlight;
++        android.content.res.TypedArray styled=c.obtainStyledAttributes(new int[]{highlightAttr});
++        android.content.res.ColorStateList highlight=styled.getColorStateList(0);
++        styled.recycle();
++        if(highlight==null)highlight=android.content.res.ColorStateList.valueOf((color&0x00ffffff)|0x33000000);
++        android.graphics.drawable.Drawable feedback;
++        if(android.os.Build.VERSION.SDK_INT>=21){
++            GradientDrawable mask=arrowShape(c,android.graphics.Color.WHITE,0);
++            feedback=new android.graphics.drawable.RippleDrawable(highlight,outline,mask);
++        }else{
++            android.graphics.drawable.StateListDrawable states=new android.graphics.drawable.StateListDrawable();
++            int pressed=highlight.getColorForState(new int[]{android.R.attr.state_pressed},highlight.getDefaultColor());
++            states.addState(new int[]{android.R.attr.state_pressed},arrowShape(c,pressed,borderColor));
++            states.addState(new int[0],outline);
++            states.setExitFadeDuration(150);
++            feedback=states;
++        }
++        b.setBackground(new android.graphics.drawable.InsetDrawable(feedback,dp(c,1),dp(c,7),dp(c,1),dp(c,7)));
 +        return b;
++    }
++    private static GradientDrawable arrowShape(Context c,int fill,int stroke){
++        GradientDrawable shape=new GradientDrawable();
++        shape.setColor(fill);shape.setCornerRadius(dp(c,17));
++        if(stroke!=0)shape.setStroke(dp(c,1),stroke);
++        return shape;
 +    }
 +    private static final class Fretboard extends View{
 +        int[] frets;
