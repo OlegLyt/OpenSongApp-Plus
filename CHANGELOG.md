@@ -19,3 +19,5 @@ All listed changes are modifications of OpenSongApp, originally developed by Gar
 | 7.0.5-custom.1 | 511 | 2026-12-05 | Section filter toggle, separate application ID and YouTube sharing startup fix. |
 
 See the Git history for complete changes. Historical Custom builds used a different application ID.
+
+The catalog mechanisms described in the .11 and .12 entries are historical. Plus .13 restores the original dynamic Developer API mechanism and supersedes those earlier catalog approaches. Documentation-only corrections do not constitute a new APK version.
