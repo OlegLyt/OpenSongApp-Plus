@@ -1,5 +1,4 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3a1768b..a3a1380 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +13,8 @@ index 3a1768b..a3a1380 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 510     // Also change in wear if we need to update that as well
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionCode = 523     // Plus build
-+        versionName = '7.0.5-plus.13' // Plus build
++        versionCode = 524     // Plus build
++        versionName = '7.0.5-plus.14' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -1451,25 +1450,9 @@ index e7eeb26..c10a2ee 100644
          android:textSize="12sp"
          app:layout_constraintBottom_toBottomOf="parent"
 diff --git a/app/src/main/res/layout/settings_about.xml b/app/src/main/res/layout/settings_about.xml
-index 6d22bd8..455c9d0 100644
 --- a/app/src/main/res/layout/settings_about.xml
 +++ b/app/src/main/res/layout/settings_about.xml
-@@ -16,6 +16,14 @@
-             android:orientation="vertical"
-             android:paddingBottom="@dimen/extra_scroll_space_large">
- 
-+            <TextView
-+                android:layout_width="match_parent"
-+                android:layout_height="wrap_content"
-+                android:padding="16dp"
-+                android:text="@string/plus_about_notice"
-+                android:textColor="?android:attr/textColorPrimary"
-+                android:textSize="14sp" />
-+
-             <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
-                 android:id="@+id/visitWebsite"
-                 android:layout_width="match_parent"
-@@ -66,6 +74,16 @@
+@@ -66,6 +66,16 @@
              <com.garethevans.church.opensongtablet.customviews.MyDivider
                  style="@style/MyDividerLine"/>
  
@@ -1486,6 +1469,20 @@ index 6d22bd8..455c9d0 100644
              <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
                  android:id="@+id/githubButton"
                  android:layout_width="match_parent"
+@@ -97,6 +107,13 @@
+             <com.garethevans.church.opensongtablet.customviews.MyDivider
+                 style="@style/MyDividerLine"/>
+ 
++            <com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:padding="16dp"
++                android:text="@string/plus_about_notice"
++                android:textSize="14sp" />
++
+         </LinearLayout>
+     </ScrollView>
+ </LinearLayout>
 diff --git a/app/src/main/res/layout/settings_chords_format.xml b/app/src/main/res/layout/settings_chords_format.xml
 index 70bfcf3..6c85940 100644
 --- a/app/src/main/res/layout/settings_chords_format.xml
@@ -1584,7 +1581,6 @@ index 0000000..407f5d9
 +    <string name="theme_charcoal_sage">Вугілля й шавлія</string>
 +</resources>
 diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk/strings.xml
-index a90e42f..1df139d 100644
 --- a/app/src/main/res/values-uk/strings.xml
 +++ b/app/src/main/res/values-uk/strings.xml
 @@ -1,152 +1,152 @@
@@ -1654,16 +1650,16 @@ index a90e42f..1df139d 100644
 -    <string name="add_custom_slide">Додати слайд користувача (з вмістом)</string>
 +    <string name="actions_current_song">Дії з поточною піснею</string>
 +    <string name="add">Додати</string>
-+    <string name="add_all_songs_to_set">Додати до сет-листа всі пісні, показані в меню пісень.</string>
-+    <string name="add_custom_slide">Додати власний слайд до сет-листа</string>
++    <string name="add_all_songs_to_set">Додати до сету всі пісні, показані в меню пісень.</string>
++    <string name="add_custom_slide">Додати власний слайд до сету</string>
      <string name="add_reusable">Зберегти слайд для повторного використання</string>
 -    <string name="add_song_to_set">Додати пісню в список</string>
 -    <string name="add_songs">Додайте пісні</string>
 -    <string name="added_to_set">додана в кінець поточного списку.</string>
 -    <string name="aeros_info">Налаштування, специфічні для петлевої педалі Aeros</string>
-+    <string name="add_song_to_set">Додати поточну пісню до сет-листа</string>
++    <string name="add_song_to_set">Додати поточну пісню до сету</string>
 +    <string name="add_songs">Додати пісні</string>
-+    <string name="added_to_set">додано в кінець поточного сет-листа.</string>
++    <string name="added_to_set">додано в кінець поточного сету.</string>
 +    <string name="aeros_info">Налаштування педалі-лупера Aeros</string>
      <string name="aeros_mode">Режим Aeros</string>
 -    <string name="aeros_mode_info">Це обмежує кількість папок до 128, щоб відповідати педалі Aeros Loop Studio.  Перші 111 позначаються як папки, а решта 17 позначаються як списки відтворення</string>
@@ -1689,18 +1685,18 @@ index a90e42f..1df139d 100644
 -    <string name="analytics">Аналітика пісень</string>
 -    <string name="analytics_count">Сортувати за кількістю доданих до набору</string>
 +    <string name="analytics">Статистика пісень</string>
-+    <string name="analytics_count">Сортувати за кількістю додавань до сет-листа</string>
++    <string name="analytics_count">Сортувати за кількістю додавань до сету</string>
      <string name="analytics_info">Переглянути статистику використання пісень</string>
 -    <string name="analytics_last_added_to_set">Сортувати за датою останнього додавання до встановленої дати</string>
 -    <string name="analytics_last_cast">Сортувати за датою останнього кастингу (зовнішній дисплей)</string>
-+    <string name="analytics_last_added_to_set">Сортувати за датою останнього додавання до сет-листа</string>
++    <string name="analytics_last_added_to_set">Сортувати за датою останнього додавання до сету</string>
 +    <string name="analytics_last_cast">Сортувати за датою останньої трансляції на зовнішній екран</string>
      <string name="analytics_last_viewed">Сортувати за датою останнього перегляду</string>
      <string name="analytics_popularity">Сортувати за популярністю</string>
      <string name="analytics_reset">Скинути аналітику пісні</string>
 -    <string name="analytics_set_count">Сортувати за кількістю доданих до набору</string>
 -    <string name="app">додаток</string>
-+    <string name="analytics_set_count">Сортувати за кількістю додавань до сет-листа</string>
++    <string name="analytics_set_count">Сортувати за кількістю додавань до сету</string>
 +    <string name="app">Застосунок</string>
      <string name="app_specific_file">Спеціальний файл для OpenSongApp</string>
 -    <string name="appearance_change">Коригує зовнішній вигляд</string>
@@ -1782,7 +1778,7 @@ index a90e42f..1df139d 100644
 -    <string name="bad_songs_found">У ваших теках OpenSong/Songs/ було знайдено деякі несподівані файли пісень, підтримку яких не передбачено безпосередньо.  Їх було переміщено до вашої теки OpenSong/Import, але ви можете скористатися опцією імпортування кількох файлів, щоб спробувати перетворити їх у формат OpenSong і додати їх назад до вашої теки OpenSong/Songs/</string>
 -    <string name="band">Група</string>
 +    <string name="backup_osb">Створити резервну копію пісень OpenSongApp (*.osb)</string>
-+    <string name="backup_sets">Резервні копії сет-листів</string>
++    <string name="backup_sets">Резервні копії сетів</string>
 +    <string name="bad_songs_found">У папці OpenSong/Songs/ знайдено файли пісень у форматах, які застосунок не підтримує безпосередньо. Їх переміщено до папки OpenSong/Import. Скористайтеся пакетним імпортом, щоб спробувати перетворити їх у формат OpenSong і повернути до папки OpenSong/Songs/.</string>
 +    <string name="band">Гурт</string>
      <string name="banjo4">Банджо (4)</string>
@@ -2075,8 +2071,8 @@ index a90e42f..1df139d 100644
 -    <string name="connections_keephostsongs_info">Якщо у вашій бібліотеці ще немає пісні-господаря, програма скопіює для вас</string>
 -    <string name="connections_log">Журнал комунікації (натисніть, щоб очистити). Якщо виникли проблеми, скиньте настройки Wi-Fi і запустіть програму.</string>
 +    <string name="connections_failure">Не вдалося встановити з’єднання</string>
-+    <string name="connections_host_current_set">Отримати поточний сет-лист головного пристрою</string>
-+    <string name="connections_host_current_set_info">Замінити поточний сет-лист версією з підключеного головного пристрою.</string>
++    <string name="connections_host_current_set">Отримати поточний сет головного пристрою</string>
++    <string name="connections_host_current_set_info">Замінити поточний сет версією з підключеного головного пристрою.</string>
 +    <string name="connections_host_passthrough">Пересилання повідомлень головним пристроєм</string>
 +    <string name="connections_host_passthrough_info">Пересилати повідомлення, отримані від інших головних пристроїв, підключеним клієнтам.</string>
 +    <string name="connections_keephostsongs">Зберігати пісні головного пристрою</string>
@@ -2197,7 +2193,7 @@ index a90e42f..1df139d 100644
 -    <string name="display">Дисплей</string>
 -    <string name="display_settings">Змінити налаштування дисплея (те, що ви бачите на екрані)</string>
 +    <string name="diagram">Схема</string>
-+    <string name="display">Екран</string>
++    <string name="display">Відображення</string>
 +    <string name="display_settings">Налаштування відображення на екрані</string>
      <string name="divider">Роздільник</string>
 -    <string name="divisions">Дивізії</string>
@@ -2288,15 +2284,15 @@ index a90e42f..1df139d 100644
      <string name="edit_new_section">Вставити новий розділ</string>
 -    <string name="edit_set_item">Редагувати елемент набору</string>
 -    <string name="edit_set_item_info">Змініть елемент або ключ або зробіть варіант</string>
-+    <string name="edit_set_item">Редагувати елемент сет-листа</string>
++    <string name="edit_set_item">Редагувати елемент сету</string>
 +    <string name="edit_set_item_info">Змінити елемент, тональність або створити варіант пісні</string>
      <string name="edit_song">Редагувати пісню</string>
 -    <string name="edit_song_aka">Також відомий, як</string>
 -    <string name="edit_song_variation">Ви редагуєте пісню, яка є варіантом набору. Будь-які зміни зберігаються лише у варіації в наборі.</string>
 -    <string name="edit_song_variation_temp">Цей елемент транспонується в наборі. Ви перейшли до оригінальної пісні для редагування.</string>
 +    <string name="edit_song_aka">Альтернативна назва</string>
-+    <string name="edit_song_variation">Ви редагуєте варіант пісні в сет-листі. Зміни буде збережено лише для цього варіанта.</string>
-+    <string name="edit_song_variation_temp">Цю пісню транспоновано в сет-листі. Для редагування відкрито оригінал.</string>
++    <string name="edit_song_variation">Ви редагуєте варіант пісні в сеті. Зміни буде збережено лише для цього варіанта.</string>
++    <string name="edit_song_variation_temp">Цю пісню транспоновано в сеті. Для редагування відкрито оригінал.</string>
      <string name="edit_temporary">Тимчасове редагування</string>
 -    <string name="edit_text_size">Редагувати розмір тексту</string>
 +    <string name="edit_text_size">Змінити розмір тексту</string>
@@ -2320,7 +2316,7 @@ index a90e42f..1df139d 100644
 -    <string name="export_current_set">Поділіться поточним набором</string>
 -    <string name="export_current_song">Поділиться поточної піснею</string>
 -    <string name="export_desktop">Файл настільної версії Open Song (без розширення)</string>
-+    <string name="export_current_set">Поділитися поточним сет-листом</string>
++    <string name="export_current_set">Поділитися поточним сетом</string>
 +    <string name="export_current_song">Поділитися поточною піснею</string>
 +    <string name="export_desktop">Файл настільної версії OpenSong (без розширення)</string>
      <string name="export_image">Зображення (.png)</string>
@@ -2329,11 +2325,11 @@ index a90e42f..1df139d 100644
 -    <string name="export_onsong">Файл в форматі OnSong (.ongong)</string>
 -    <string name="export_ost">Файл в форматі OpenSongApp (.ost)</string>
 -    <string name="export_set">Список OpenSongApp (.osts)</string>
-+    <string name="export_include_set_songs">Додавати пісні із сет-листа</string>
++    <string name="export_include_set_songs">Додавати пісні із сету</string>
 +    <string name="export_include_set_songs_info">Дозволяє включати пісні до матеріалів для експорту й друку.</string>
 +    <string name="export_onsong">Файл у форматі OnSong (.onsong)</string>
 +    <string name="export_ost">Файл у форматі OpenSongApp (.ost)</string>
-+    <string name="export_set">Сет-лист OpenSongApp (.osts)</string>
++    <string name="export_set">Сет OpenSongApp (.osts)</string>
      <string name="export_song_directory">Експортувати список пісень</string>
 -    <string name="export_song_directory_info">Створіть список пісень у своїй бібліотеці</string>
 +    <string name="export_song_directory_info">Створити список пісень із вашого пісенника.</string>
@@ -2606,7 +2602,7 @@ index a90e42f..1df139d 100644
 -    <string name="inline_search_info">Шукайте та витягуйте контент безпосередньо в додатку</string>
 -    <string name="inline_set_move_to_next">Перехід до наступного елемента в наборі за допомогою пісні</string>
 +    <string name="inline_search_info">Шукайте та витягуйте вміст безпосередньо в застосунку</string>
-+    <string name="inline_set_move_to_next">Перейти до наступного елемента сет-листа</string>
++    <string name="inline_set_move_to_next">Перейти до наступного елемента сету</string>
      <string name="inline_set_scroll_to_item">Прокрутити до поточного елемента</string>
 -    <string name="insert_guitar_tab">Вставити вкладку «Гітара».</string>
 +    <string name="insert_guitar_tab">Вставити гітарну табулатуру</string>
@@ -2760,10 +2756,10 @@ index a90e42f..1df139d 100644
 -    <string name="menu_showcase_info">Відкрийте меню, щоб переглядати та керувати своїми піснями та сетами</string>
 -    <string name="menu_song_info">Використовуйте цю кнопку для перегляду та керування своїми піснями</string>
 -    <string name="menu_song_order">Як пісні мають бути перераховані в меню?</string>
-+    <string name="menu_set_info">Відкрити меню перегляду й керування сет-листами.</string>
++    <string name="menu_set_info">Відкрити меню перегляду й керування сетами.</string>
 +    <string name="menu_settings">Налаштування меню</string>
-+    <string name="menu_settings_description">Налаштування меню пісень і сет-листів</string>
-+    <string name="menu_showcase_info">Відкрийте меню, щоб переглядати пісні й сет-листи та керувати ними.</string>
++    <string name="menu_settings_description">Налаштування меню пісень і сетів</string>
++    <string name="menu_showcase_info">Відкрийте меню, щоб переглядати пісні й сети та керувати ними.</string>
 +    <string name="menu_song_info">Відкрити меню перегляду й керування піснями.</string>
 +    <string name="menu_song_order">У якому порядку показувати пісні в меню?</string>
      <string name="merged_text_file">Об’єднаний текстовий файл</string>
@@ -2941,7 +2937,8 @@ index a90e42f..1df139d 100644
 +    <string name="nearby_files_skipped">Пропущено файлів:</string>
 +    <string name="nearby_found_files">На головному пристрої знайдено наведені нижче файли. Виберіть файли для завантаження. Якщо завантаження зупинилося або зависло, спробуйте ще раз.</string>
      <string name="nearby_get_profiles">Отримати профілі</string>
-     <string name="nearby_get_setlist">Отримати сет-лист</string>
+-    <string name="nearby_get_setlist">Отримати сет-лист</string>
++    <string name="nearby_get_setlist">Отримати сет</string>
      <string name="nearby_get_songs">Отримати пісні</string>
 -    <string name="nearby_host_menu_only">Слухайте тільки нових клієнтів, коли ця сторінка видно</string>
 +    <string name="nearby_host_menu_only">Приймати запити від нових клієнтів лише на цій сторінці</string>
@@ -3265,7 +3262,7 @@ index a90e42f..1df139d 100644
 +    <string name="refresh_song">Оновити поточну пісню</string>
 +    <string name="remove">Вилучити</string>
 +    <string name="rename">Перейменувати</string>
-+    <string name="rename_info">Перейменувати збережений сет-лист або змінити його категорію.</string>
++    <string name="rename_info">Перейменувати збережений сет або змінити його категорію.</string>
      <string name="repair_songs">Автоматичне відновлення пісень</string>
      <string name="repair_songs_found">Пісні, які потрібно виправити</string>
 -    <string name="repair_songs_info">У вашому сховищі знайдено деякі пісні з незначними проблемами (зазвичай це прості проблеми з форматуванням XML). Ці файли потрібно буде виправити, щоб індексація працювала належним чином.</string>
@@ -3300,7 +3297,7 @@ index a90e42f..1df139d 100644
 -    <string name="restore_sets">Відновлення наборів</string>
 -    <string name="resume">Резюме</string>
 +    <string name="restore">Відновити</string>
-+    <string name="restore_sets">Відновити сет-листи</string>
++    <string name="restore_sets">Відновити сети</string>
 +    <string name="resume">Продовжити</string>
      <string name="reverb">Реверберація</string>
 -    <string name="review">огляд</string>
@@ -3392,36 +3389,38 @@ index a90e42f..1df139d 100644
 -    <string name="set_item_info">Ви можете змінити папку/ім\'я файлу пісні, завантаженої з набору, а також змінити клавішу відображення пісні (це виконує тимчасову транспозицію пісні на вашому пристрої, якщо потрібно)</string>
 -    <string name="set_item_removed">Предмет вилучено з набору</string>
 -    <string name="set_items_not_found">Деякі елементи набору не знайдено на вашому пристрої (можливо, вони мають іншу назву файлу, інше написання тощо).  Ви можете вручну редагувати ці пункти (позначені *) у встановленому меню після імпортування.</string>
-+    <string name="set">Сет-лист</string>
-+    <string name="set_add">Додати до сет-листа</string>
-+    <string name="set_bundle_justchords">Пакет сет-листа JustChords</string>
-+    <string name="set_bundle_opensongapp">Пакет сет-листа OpenSongApp</string>
-+    <string name="set_bundle_opensongapp_import">Імпортувати пакет сет-листа (.ossb)</string>
-+    <string name="set_bundle_opensongapp_info">Рекомендований спосіб обміну сет-листами з іншими користувачами OpenSongApp. Пакет містить сет-лист і всі необхідні файли, тому додаткові параметри нижче не потрібні.</string>
-+    <string name="set_current">Поточний сет-лист</string>
-+    <string name="set_delete_info">Видалити старі сет-листи</string>
-+    <string name="set_help">Перетягуйте пісні, щоб змінити порядок у сет-листі.</string>
-+    <string name="set_import">Імпортувати сет-лист</string>
-+    <string name="set_inline">Сет-лист поруч із піснею</string>
-+    <string name="set_inline_info">Показувати сет-лист поруч із текстом пісні.</string>
-+    <string name="set_inline_showcase">Ця панель дає змогу переглядати сет-лист під час виконання. Її можна налаштувати в меню \"Налаштування / Екран / Сет-лист поруч із піснею\".</string>
-+    <string name="set_is_empty">Сет-лист порожній.</string>
-+    <string name="set_item_info">Можна змінити папку й назву файлу пісні, а також тональність для відображення в сет-листі. За потреби пісню буде тимчасово транспоновано на цьому пристрої.</string>
-+    <string name="set_item_removed">Елемент вилучено із сет-листа.</string>
-+    <string name="set_items_not_found">Деякі елементи сет-листа не знайдено на пристрої. Можливо, вони мають інші назви файлів. Після імпорту можна вручну виправити ці елементи (позначені *) у меню сет-листа.</string>
-     <string name="set_list">Сет-лист</string>
++    <string name="set">Сет</string>
++    <string name="set_add">Додати до сету</string>
++    <string name="set_bundle_justchords">Пакет сету JustChords</string>
++    <string name="set_bundle_opensongapp">Пакет сету OpenSongApp</string>
++    <string name="set_bundle_opensongapp_import">Імпортувати пакет сету (.ossb)</string>
++    <string name="set_bundle_opensongapp_info">Рекомендований спосіб обміну сетами з іншими користувачами OpenSongApp. Пакет містить сет і всі необхідні файли, тому додаткові параметри нижче не потрібні.</string>
++    <string name="set_current">Поточний сет</string>
++    <string name="set_delete_info">Видалити старі сети</string>
++    <string name="set_help">Перетягуйте пісні, щоб змінити порядок у сеті.</string>
++    <string name="set_import">Імпортувати сет</string>
++    <string name="set_inline">Сет поруч із піснею</string>
++    <string name="set_inline_info">Показувати сет поруч із текстом пісні.</string>
++    <string name="set_inline_showcase">Ця панель дає змогу переглядати сет під час виконання. Її можна налаштувати в меню \"Налаштування / Відображення / Сет поруч із піснею\".</string>
++    <string name="set_is_empty">Сет порожній.</string>
++    <string name="set_item_info">Можна змінити папку й назву файлу пісні, а також тональність для відображення в сеті. За потреби пісню буде тимчасово транспоновано на цьому пристрої.</string>
++    <string name="set_item_removed">Елемент вилучено із сету.</string>
++    <string name="set_items_not_found">Деякі елементи сету не знайдено на пристрої. Можливо, вони мають інші назви файлів. Після імпорту можна вручну виправити ці елементи (позначені *) у меню сету.</string>
+-    <string name="set_list">Сет-лист</string>
++    <string name="set_list">Сет</string>
 -    <string name="set_list_separate">Встановити файли списку</string>
-+    <string name="set_list_separate">Файли сет-листів</string>
-     <string name="set_lists">Сет-листи</string>
++    <string name="set_list_separate">Файли сетів</string>
+-    <string name="set_lists">Сет-листи</string>
++    <string name="set_lists">Сети</string>
 -    <string name="set_load_first">Відкрийте завантажений набір при першому пункті</string>
 -    <string name="set_load_first_info">Завжди відкривайте перший пункт набору.  Якщо вимкнути цю функцію, набір спробує відкритися в поточній завантаженій пісні, якщо вона є в наборі.</string>
 -    <string name="set_load_info">Завантажте раніше збережений набір</string>
-+    <string name="set_load_first">Відкривати першу пісню завантаженого сет-листа</string>
-+    <string name="set_load_first_info">Завжди відкривати перший елемент сет-листа. Якщо вимкнено, застосунок спробує відкрити поточну пісню, якщо вона є в сет-листі.</string>
-+    <string name="set_load_info">Завантажити раніше збережений сет-лист</string>
++    <string name="set_load_first">Відкривати першу пісню завантаженого сету</string>
++    <string name="set_load_first_info">Завжди відкривати перший елемент сету. Якщо вимкнено, застосунок спробує відкрити поточну пісню, якщо вона є в сеті.</string>
++    <string name="set_load_info">Завантажити раніше збережений сет</string>
      <string name="set_load_merge">Якщо вибрати декілька, вони об’єднаються у вибраному порядку.</string>
 -    <string name="set_manage">Керуйте своїми наборами</string>
-+    <string name="set_manage">Керування сет-листами</string>
++    <string name="set_manage">Керування сетами</string>
      <string name="set_manage_click">Натисніть на пункт списку, для перегляду</string>
 -    <string name="set_manage_info">Збереження, завантаження, експорт, видалення, імпорт і резервне копіювання наборів</string>
 -    <string name="set_manage_swipe">Проведіть, щоб видалити елемент з вашого списку</string>
@@ -3440,28 +3439,28 @@ index a90e42f..1df139d 100644
 -    <string name="set_shuffle">Набір для перемішування</string>
 -    <string name="set_shuffle_info">Визначте у випадковому порядку порядок пісень у наборі</string>
 -    <string name="set_sort">Набір сортів</string>
-+    <string name="set_manage_info">Збереження, завантаження, експорт, видалення, імпорт і резервне копіювання сет-листів</string>
-+    <string name="set_manage_swipe">Змахніть елемент, щоб вилучити його із сет-листа.</string>
-+    <string name="set_name">Назва сет-листа</string>
-+    <string name="set_new">Створити новий сет-лист</string>
-+    <string name="set_new_info">Вилучити всі пісні з поточного сет-листа</string>
-+    <string name="set_packaged_opensongapp">Архів сет-листа OpenSongApp</string>
-+    <string name="set_packaged_opensongapp_info">Створює ZIP-архів із сет-листом та всіма пов’язаними файлами OpenSong, PDF і зображеннями. Архівом можна поділитися з іншими користувачами OpenSongApp.</string>
-+    <string name="set_packages">Повні пакети сет-листів</string>
-+    <string name="set_rebuild">Відновити сет-лист</string>
-+    <string name="set_rebuild_info">Відновити сет-лист до останньої успішної зміни, якщо виникла проблема.</string>
-+    <string name="set_save_info">Зберегти поточний сет-лист для подальшого використання</string>
-+    <string name="set_saved_not_current">Виберіть збережений сет-лист. Поточний сет-лист перед експортом потрібно зберегти.</string>
-+    <string name="set_selected">Вибрано елементи сет-листа</string>
-+    <string name="set_share_info">Поділитися сет-листом або експортувати його</string>
-+    <string name="set_shuffle">Перемішати сет-лист</string>
-+    <string name="set_shuffle_info">Розташувати пісні в сет-листі у випадковому порядку.</string>
-+    <string name="set_sort">Сортувати сет-лист</string>
++    <string name="set_manage_info">Збереження, завантаження, експорт, видалення, імпорт і резервне копіювання сетів</string>
++    <string name="set_manage_swipe">Змахніть елемент, щоб вилучити його із сету.</string>
++    <string name="set_name">Назва сету</string>
++    <string name="set_new">Створити новий сет</string>
++    <string name="set_new_info">Вилучити всі пісні з поточного сету</string>
++    <string name="set_packaged_opensongapp">Архів сету OpenSongApp</string>
++    <string name="set_packaged_opensongapp_info">Створює ZIP-архів із сетом та всіма пов’язаними файлами OpenSong, PDF і зображеннями. Архівом можна поділитися з іншими користувачами OpenSongApp.</string>
++    <string name="set_packages">Повні пакети сетів</string>
++    <string name="set_rebuild">Відновити сет</string>
++    <string name="set_rebuild_info">Відновити сет до останньої успішної зміни, якщо виникла проблема.</string>
++    <string name="set_save_info">Зберегти поточний сет для подальшого використання</string>
++    <string name="set_saved_not_current">Виберіть збережений сет. Поточний сет перед експортом потрібно зберегти.</string>
++    <string name="set_selected">Вибрано елементи сету</string>
++    <string name="set_share_info">Поділитися сетом або експортувати його</string>
++    <string name="set_shuffle">Перемішати сет</string>
++    <string name="set_shuffle_info">Розташувати пісні в сеті у випадковому порядку.</string>
++    <string name="set_sort">Сортувати сет</string>
      <string name="set_x_margin">Горизонтальний відступ</string>
      <string name="set_y_margin">Вертикальний відступ</string>
 -    <string name="sets">Набори</string>
 -    <string name="settings">Налаштування OpenSong</string>
-+    <string name="sets">Сет-листи</string>
++    <string name="sets">Сети</string>
 +    <string name="settings">Налаштування</string>
      <string name="shape">Форма</string>
 -    <string name="share">Поділіться</string>
@@ -3478,13 +3477,13 @@ index a90e42f..1df139d 100644
      <string name="show_lyrics_info">Показати текст пісні</string>
 -    <string name="show_next_in_set">Показати наступну пісню в списку</string>
 -    <string name="show_next_line_preview">Показати попередній перегляд наступного рядка</string>
-+    <string name="show_next_in_set">Показати наступну пісню в сет-листі</string>
++    <string name="show_next_in_set">Показати наступну пісню в сеті</string>
 +    <string name="show_next_line_preview">Показувати наступний рядок</string>
      <string name="show_next_line_preview_hint">Показати перший рядок наступного розділу внизу екрана</string>
 -    <string name="show_next_prev_in_song_menu">Також показувати попередню/наступну для пісень, яких немає у наборі (за допомогою меню пісень)</string>
 -    <string name="show_prev_song">Показати попередню пісню в наборі</string>
-+    <string name="show_next_prev_in_song_menu">Показувати кнопки переходу до попередньої та наступної пісні також поза сет-листом.</string>
-+    <string name="show_prev_song">Показати попередню пісню в сет-листі</string>
++    <string name="show_next_prev_in_song_menu">Показувати кнопки переходу до попередньої та наступної пісні також поза сетом.</string>
++    <string name="show_prev_song">Показати попередню пісню в сеті</string>
      <string name="show_songs">Показати пісні</string>
 -    <string name="show_tempo">Покажіть темп у заголовку</string>
 +    <string name="show_tempo">Показувати темп у заголовку</string>
@@ -3541,8 +3540,8 @@ index a90e42f..1df139d 100644
 -    <string name="song_sticky_positions">Використовуйте конкретні для пісні фіксовані позиції</string>
 -    <string name="song_swipe_toggle">Вкл./Викл. Перегортання для зміни пісень</string>
 +    <string name="song_list_filter_reset">Скидати фільтри пісень під час завантаження</string>
-+    <string name="song_list_filter_reset_info">Якщо пісню відкрито із сет-листа або отримано з підключеного пристрою, вибрані фільтри списку пісень можуть їй не відповідати. Вимкніть цей параметр, щоб зберігати вибрані фільтри.</string>
-+    <string name="song_menu_checkboxes">Показувати прапорці додавання до сет-листа в меню пісень</string>
++    <string name="song_list_filter_reset_info">Якщо пісню відкрито із сету або отримано з підключеного пристрою, вибрані фільтри списку пісень можуть їй не відповідати. Вимкніть цей параметр, щоб зберігати вибрані фільтри.</string>
++    <string name="song_menu_checkboxes">Показувати прапорці додавання до сету в меню пісень</string>
 +    <string name="song_menu_subtitle_size">Розмір підзаголовків у меню пісень</string>
 +    <string name="song_menu_title_size">Розмір заголовків у меню пісень</string>
 +    <string name="song_name_already_taken">Така назва пісні або файлу вже використовується. Можна додати номер версії.</string>
@@ -3619,7 +3618,7 @@ index a90e42f..1df139d 100644
 -    <string name="storage_help">Будь ласка, виберіть місце для вашої папки OpenSong. Це місце зберігання файлів OpenSong за замовчуванням. Ви можете змінити це в будь-який час в меню «Параметри». Рекомендується карту пам\'яті. \n\n Для поновлення або переустановлення: \n Ви можете використовувати жовту кнопку нижче, щоб знайти будь-яку попередню папку OpenSong.</string>
 +    <string name="storage_ext">Зовнішнє сховище</string>
 +    <string name="storage_graph_overview_info">Нижче наведено поточну структуру папки OpenSong/Songs.\nНатисніть папку OpenSong (ROOT), щоб змінити місце зберігання.\nНатисніть папку Songs (MAIN), щоб створити резервну копію або вкладену папку.\nНатисніть наявні вкладені папки, щоб відкрити додаткові параметри.</string>
-+    <string name="storage_help">Виберіть папку OpenSong, у якій зберігаються пісні, сет-листи та інші файли. Щоб створити нову папку, виберіть її розташування. Його можна змінити в меню налаштувань. Рекомендовано внутрішнє сховище.\nПід час оновлення або повторного встановлення можна знайти попередню папку OpenSong за допомогою жовтої кнопки (недоступна на Android 11 і новіших).</string>
++    <string name="storage_help">Виберіть папку OpenSong, у якій зберігаються пісні, сети та інші файли. Щоб створити нову папку, виберіть її розташування. Його можна змінити в меню налаштувань. Рекомендовано внутрішнє сховище.\nПід час оновлення або повторного встановлення можна знайти попередню папку OpenSong за допомогою жовтої кнопки (недоступна на Android 11 і новіших).</string>
      <string name="storage_local">Локальне сховище</string>
 -    <string name="storage_main">Тут зазвичай зберігаються ваші пісні (часто називається ОСНОВНА папка). Ви можете додатково налаштувати підкаталоги, щоб краще керувати своєю бібліотекою пісень.</string>
 -    <string name="storage_manage">Вибір місця зберігання</string>
@@ -3656,7 +3655,7 @@ index a90e42f..1df139d 100644
 -    <string name="sync_check_for_updates_info">Знову запитайте віддалену папку та перевірте наявність відмінностей із локальними елементами</string>
 -    <string name="sync_checking_local_item">Перевірка місцевого товару</string>
 -    <string name="sync_choose_device">Пристрій для синхронізації</string>
-+    <string name="sync_allow_info">Підключені пристрої зможуть переглядати ваші пісні й сет-листи та завантажувати їх на свої пристрої.</string>
++    <string name="sync_allow_info">Підключені пристрої зможуть переглядати ваші пісні й сети та завантажувати їх на свої пристрої.</string>
 +    <string name="sync_check_for_updates">Перевірити наявність оновлень</string>
 +    <string name="sync_check_for_updates_info">Повторно перевірити віддалену папку та порівняти її вміст із локальним.</string>
 +    <string name="sync_checking_local_item">Перевірка локального елемента</string>
@@ -3696,7 +3695,7 @@ index a90e42f..1df139d 100644
 +    <string name="sync_force_general_info2">Після вибору одного з цих варіантів ви побачите відомості про можливі проблеми та зможете підтвердити свій вибір.</string>
 +    <string name="sync_force_pull_info">Вміст локальної папки буде замінено вмістом віддаленої папки.</string>
 +    <string name="sync_force_push_info">Вміст віддаленої папки буде замінено вмістом локальної папки.</string>
-+    <string name="sync_info">Порівняти пісні й сет-листи на підключених пристроях і завантажити нові або оновлені файли.</string>
++    <string name="sync_info">Порівняти пісні й сети на підключених пристроях і завантажити нові або оновлені файли.</string>
      <string name="sync_items_deleted_local">Елементи, які буде видалено з локальної папки, якщо ви продовжите</string>
      <string name="sync_items_deleted_remote">Елементи, які буде видалено з віддаленої папки, якщо ви продовжите</string>
      <string name="sync_items_not_on_local">Нові елементи, яких немає в локальній папці</string>
@@ -3712,13 +3711,13 @@ index a90e42f..1df139d 100644
 -    <string name="sync_last_force_download">Останній раз було запущено примусове витягування/завантаження</string>
 -    <string name="sync_last_force_upload">Останній раз було запущено примусове надсилання/завантаження</string>
 -    <string name="sync_last_force_uploaded">Пісню примусово надіслано/завантажено</string>
-+    <string name="sync_last_delete_local_sets">Останнє видалення локальних сет-листів, відсутніх у віддаленій папці</string>
++    <string name="sync_last_delete_local_sets">Останнє видалення локальних сетів, відсутніх у віддаленій папці</string>
 +    <string name="sync_last_delete_local_songs">Останнє видалення локальних пісень, відсутніх у віддаленій папці</string>
-+    <string name="sync_last_delete_remote_sets">Останнє видалення віддалених сет-листів, відсутніх у локальній папці</string>
++    <string name="sync_last_delete_remote_sets">Останнє видалення віддалених сетів, відсутніх у локальній папці</string>
 +    <string name="sync_last_delete_remote_songs">Останнє видалення віддалених пісень, відсутніх у локальній папці</string>
-+    <string name="sync_last_download_new_sets">Останнє завантаження нових сет-листів із сервера</string>
++    <string name="sync_last_download_new_sets">Останнє завантаження нових сетів із сервера</string>
 +    <string name="sync_last_download_new_songs">Останнє завантаження нових пісень із сервера</string>
-+    <string name="sync_last_download_update_sets">Останнє завантаження оновлених сет-листів із сервера</string>
++    <string name="sync_last_download_update_sets">Останнє завантаження оновлених сетів із сервера</string>
 +    <string name="sync_last_download_update_songs">Останнє завантаження оновлених пісень із сервера</string>
 +    <string name="sync_last_force_download">Останнє примусове завантаження із сервера</string>
 +    <string name="sync_last_force_upload">Останнє примусове надсилання на сервер</string>
@@ -3728,9 +3727,9 @@ index a90e42f..1df139d 100644
 -    <string name="sync_last_upload_new_songs">Останній раз, коли було надіслано/завантажено нові пісні</string>
 -    <string name="sync_last_upload_update_sets">Останній раз надсилання/завантаження оновлень списку</string>
 -    <string name="sync_last_upload_update_songs">Останній раз надсилання/завантаження оновлень пісень</string>
-+    <string name="sync_last_upload_new_sets">Останнє надсилання нових сет-листів на сервер</string>
++    <string name="sync_last_upload_new_sets">Останнє надсилання нових сетів на сервер</string>
 +    <string name="sync_last_upload_new_songs">Останнє надсилання нових пісень на сервер</string>
-+    <string name="sync_last_upload_update_sets">Останнє надсилання оновлених сет-листів на сервер</string>
++    <string name="sync_last_upload_update_sets">Останнє надсилання оновлених сетів на сервер</string>
 +    <string name="sync_last_upload_update_songs">Останнє надсилання оновлених пісень на сервер</string>
      <string name="sync_local_folder_name">Назва локальної папки</string>
      <string name="sync_local_items_older">Локальні елементи, які потребують оновлення</string>
@@ -3741,7 +3740,7 @@ index a90e42f..1df139d 100644
 -    <string name="sync_new_local_folder_info">Нова локальна папка буде створена, коли ви витягнете елементи з віддаленої папки</string>
 -    <string name="sync_new_remote_folder">Створіть нову віддалену папку</string>
 -    <string name="sync_new_remote_folder_info">Це створить нову віддалену папку, коли ви надішлете елементи до віддаленої папки.  Вам потрібно буде поділитися новим посиланням з іншими користувачами</string>
-+    <string name="sync_local_set_deleted">Локальний сет-лист видалено</string>
++    <string name="sync_local_set_deleted">Локальний сет видалено</string>
 +    <string name="sync_local_song_deleted">Локальну пісню видалено</string>
 +    <string name="sync_missing">Новий елемент</string>
 +    <string name="sync_new_local_folder">Створити нову локальну папку</string>
@@ -3776,7 +3775,7 @@ index a90e42f..1df139d 100644
 -    <string name="sync_remote_replace_item">Віддалений пристрій бажає замінити існуючий елемент.</string>
 -    <string name="sync_remote_set_deleted">Віддалений набір видалено</string>
 +    <string name="sync_remote_replace_item">З віддаленого пристрою надійшов запит на заміну наявного елемента.</string>
-+    <string name="sync_remote_set_deleted">Віддалений сет-лист видалено</string>
++    <string name="sync_remote_set_deleted">Віддалений сет видалено</string>
      <string name="sync_remote_song_deleted">Віддалену пісню видалено</string>
      <string name="sync_remote_update_item">Елемент оновлено на віддаленому пристрої.</string>
      <string name="sync_same">Актуальний</string>
@@ -3790,16 +3789,16 @@ index a90e42f..1df139d 100644
 -    <string name="sync_set_update_downloaded">Оновлений сет-лист вилучено/завантажено</string>
 -    <string name="sync_set_update_uploaded">Оновлений сет-лист надіслано/завантажено</string>
 -    <string name="sync_set_uploaded">Новий сет-лист надіслано/завантажено</string>
-+    <string name="sync_set_downloaded">Новий сет-лист завантажено із сервера</string>
-+    <string name="sync_set_force_downloaded">Сет-лист примусово завантажено із сервера</string>
-+    <string name="sync_set_force_uploaded">Сет-лист примусово надіслано на сервер</string>
-+    <string name="sync_set_update_downloaded">Оновлений сет-лист завантажено із сервера</string>
-+    <string name="sync_set_update_uploaded">Оновлений сет-лист надіслано на сервер</string>
-+    <string name="sync_set_uploaded">Новий сет-лист надіслано на сервер</string>
++    <string name="sync_set_downloaded">Новий сет завантажено із сервера</string>
++    <string name="sync_set_force_downloaded">Сет примусово завантажено із сервера</string>
++    <string name="sync_set_force_uploaded">Сет примусово надіслано на сервер</string>
++    <string name="sync_set_update_downloaded">Оновлений сет завантажено із сервера</string>
++    <string name="sync_set_update_uploaded">Оновлений сет надіслано на сервер</string>
++    <string name="sync_set_uploaded">Новий сет надіслано на сервер</string>
      <string name="sync_sets_other_songs_title">Пісні поза спільною папкою</string>
 -    <string name="sync_sets_other_songs_warning">Ці набори використовують пісні, яких немає у спільній папці (кількість пісень вказана в дужках). OpenSongApp все одно знайде їх на пристроях, на яких вони є, але інші програми, такі як JustChords, покажуть їх як відсутні.</string>
 -    <string name="sync_show_new_updated_info">Приховати всі елементи, які вже оновлені</string>
-+    <string name="sync_sets_other_songs_warning">Ці сет-листи містять пісні, відсутні в спільній папці (їхню кількість зазначено в дужках). OpenSongApp знайде їх на пристроях, де вони є, але інші застосунки, зокрема JustChords, позначать їх як відсутні.</string>
++    <string name="sync_sets_other_songs_warning">Ці сети містять пісні, відсутні в спільній папці (їхню кількість зазначено в дужках). OpenSongApp знайде їх на пристроях, де вони є, але інші застосунки, зокрема JustChords, позначать їх як відсутні.</string>
 +    <string name="sync_show_new_updated_info">Приховати всі актуальні елементи.</string>
      <string name="sync_show_new_updated_only">Показати лише нові/оновлені</string>
 -    <string name="sync_song_downloaded">Нова пісня витягнута/завантажена</string>
@@ -3928,8 +3927,8 @@ index a90e42f..1df139d 100644
      <string name="transpose_info">Змініть акорди в поточній пісні</string>
 -    <string name="transpose_set_item">Транспонувати лише в наборі</string>
 -    <string name="transpose_set_item_info">Під час перегляду цієї пісні в поточному наборі її буде тимчасово транспоновано. Оригінальна пісня залишиться без змін.</string>
-+    <string name="transpose_set_item">Транспонувати лише в сет-листі</string>
-+    <string name="transpose_set_item_info">Під час перегляду в поточному сет-листі пісню буде тимчасово транспоновано. Оригінал залишиться без змін.</string>
++    <string name="transpose_set_item">Транспонувати лише в сеті</string>
++    <string name="transpose_set_item_info">Під час перегляду в поточному сеті пісню буде тимчасово транспоновано. Оригінал залишиться без змін.</string>
      <string name="trigger">Тригер</string>
      <string name="trim">Обрізка</string>
 -    <string name="trim_sections">Обрізка секцій</string>
@@ -3971,8 +3970,8 @@ index a90e42f..1df139d 100644
 -    <string name="verse">Kуплет</string>
 -    <string name="verse_background">Фон куплета</string>
 +    <string name="variation">Варіант</string>
-+    <string name="variation_info">Створити редаговану копію пісні. Її можна зберегти в сет-листі й відкрити повторно, але вона зникне при очищенні незбереженого сет-листа.</string>
-+    <string name="variation_make">Створити варіант пісні в сет-листі</string>
++    <string name="variation_info">Створити редаговану копію пісні. Її можна зберегти в сеті й відкрити повторно, але вона зникне при очищенні незбереженого сету.</string>
++    <string name="variation_make">Створити варіант пісні в сеті</string>
 +    <string name="verse">Куплет</string>
 +    <string name="verse_background">Фон куплету</string>
      <string name="verse_from">Вірш із:</string>
@@ -4020,7 +4019,7 @@ index a90e42f..1df139d 100644
 +    <string name="web_server_listen_api_info">Дозволити пристроям, підключеним до вебсервера (зокрема через SongEditorWeb), перемикати пісні на цьому пристрої.</string>
      <string name="web_server_navigation">Ручна навігація</string>
 -    <string name="web_server_navigation_info">Коли ввімкнено, користувачі можуть вручну вибрати будь-яку пісню, яка відображається у вашому списку пісень або поточному наборі.  Коли вимкнено, користувачі зможуть переглядати лише вашу поточну завантажену пісню</string>
-+    <string name="web_server_navigation_info">Якщо параметр увімкнено, користувачі можуть вручну вибирати будь-яку пісню зі списку пісень або поточного сет-листа. Якщо вимкнено, вони можуть переглядати лише відкриту на вашому пристрої пісню.</string>
++    <string name="web_server_navigation_info">Якщо параметр увімкнено, користувачі можуть вручну вибирати будь-яку пісню зі списку пісень або поточного сету. Якщо вимкнено, вони можуть переглядати лише відкриту на вашому пристрої пісню.</string>
      <string name="web_server_port">Номер порту</string>
 -    <string name="web_server_port_info">Деякі браузери та маршрутизатори Wi-Fi блокують певні номери портів. Якщо ви або інші користувачі не можуть переглянути веб-сторінку за посиланням нижче, спробуйте змінити номер порту.</string>
 -    <string name="web_view_desktop">Запит на десктопний сайт</string>
