@@ -4,6 +4,7 @@ All listed changes are modifications of OpenSongApp, originally developed by Gar
 
 | Version | Build | Date | Changes |
 |---|---:|---|---|
+| 7.0.5-plus.23 | 533 | 2026-12-06 | Independent chord and section heading formatting buttons; contextual Ukrainian song header, navigation hints and settings punctuation corrections. |
 | 7.0.5-plus.22 | 532 | 2026-12-06 | Refine Ukrainian set terminology and Display menu; move About attribution below menu links without changing instrument features. |
 | 7.0.5-plus.21 | 531 | 2026-12-06 | Match the instrument icon tint exactly to the speaker icon; strum all fretted instruments in physical string order at 20 ms intervals online and offline, with paired mandolin attacks 8 ms apart; piano remains simultaneous. |
 | 7.0.5-plus.20 | 530 | 2026-12-06 | Left-align the instrument icon and bold chord title in the existing diagram accent color; center unchanged fingering and piano-note labels in the remaining header area; outline variant arrows and bound native touch feedback to their rounded contours. |
