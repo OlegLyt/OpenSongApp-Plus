@@ -14,7 +14,6 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import androidx.lifecycle.Lifecycle;
-import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -33,12 +32,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.Espresso.pressBack;
-import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.assertion.ViewAssertions.matches;
-import static androidx.test.espresso.matcher.ViewMatchers.*;
-import static org.hamcrest.CoreMatchers.startsWith;
 import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
@@ -47,25 +40,11 @@ public class JavaInstrumentedTest {
         return InstrumentationRegistry.getInstrumentation().getTargetContext();
     }
 
-    private void awaitReady(ActivityScenario<MainActivity> scenario) {
-        // MainActivity posts setupHelpers/setupViews asynchronously during onCreate.
-        // Await the real app readiness flag; the timeout is an assertion, not a skipped test.
-        AtomicReference<Boolean> ready = new AtomicReference<>(false);
-        long deadline = SystemClock.uptimeMillis() + 30000;
-        while (!ready.get() && SystemClock.uptimeMillis() < deadline) {
-            scenario.onActivity(activity -> ready.set(activity.getWaitingOnBootUpFragment()));
-            if (!ready.get()) SystemClock.sleep(100);
-        }
-        assertTrue("Activity setup did not complete within 30 seconds", ready.get());
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-    }
-
-    @Test public void useAppContextAndLaunchMainActivity() {
+    @Test public void useAppContextAndLaunchMainActivity() throws Exception {
         assertEquals("com.garethevans.church.opensongtablet.plus", context().getPackageName());
-        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-            awaitReady(scenario);
-            assertEquals(Lifecycle.State.RESUMED, scenario.getState());
+        try (BoundedMainActivity scenario = BoundedMainActivity.launch()) {
             scenario.onActivity(activity -> {
+                assertEquals(Lifecycle.State.RESUMED, activity.getLifecycle().getCurrentState());
                 assertNotNull(activity.getWindow().getDecorView());
                 assertNotNull(activity.getPreferences());
             });
@@ -209,8 +188,7 @@ public class JavaInstrumentedTest {
         try (FileOutputStream out = new FileOutputStream(fixture)) {
             out.write(xml.getBytes(StandardCharsets.UTF_8));
         }
-        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-            awaitReady(scenario);
+        try (BoundedMainActivity scenario = BoundedMainActivity.launch()) {
             scenario.onActivity(activity -> {
                 Song song = new Song();
                 song.setFilename(fixture.getName());
@@ -228,9 +206,8 @@ public class JavaInstrumentedTest {
         }
     }
 
-    @Test public void tappingChordOpensPopupAndArrowsChangeVoicing() {
-        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-            awaitReady(scenario);
+    @Test public void tappingChordOpensPopupAndArrowsChangeVoicing() throws Exception {
+        try (BoundedMainActivity scenario = BoundedMainActivity.launch()) {
             AtomicReference<TextView> target = new AtomicReference<>();
             AtomicReference<Dialog> dialogRef = new AtomicReference<>();
             AtomicReference<Song> oldSong = new AtomicReference<>();
@@ -261,7 +238,7 @@ public class JavaInstrumentedTest {
                     dialogRef.set(dialog);
                     target.set(chord);
                 });
-                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                BoundedMainActivity.awaitLayout(target.get());
                 scenario.onActivity(activity -> {
                     TextView chord = target.get();
                     assertNotNull(chord.getLayout());
@@ -275,12 +252,12 @@ public class JavaInstrumentedTest {
                         assertTrue(ChordTapPopup.tryOpen(chord,event,activity));
                     } finally { event.recycle(); }
                 });
-                onView(withText(startsWith("1 / "))).check(matches(isDisplayed()));
-                onView(withContentDescription(R.string.custom_chord_next)).perform(click());
-                onView(withText(startsWith("2 / "))).check(matches(isDisplayed()));
-                onView(withContentDescription(R.string.custom_chord_previous)).perform(click());
-                onView(withText(startsWith("1 / "))).check(matches(isDisplayed()));
-                pressBack();
+                BoundedMainActivity.assertText("1 / ", true);
+                BoundedMainActivity.clickDescription(R.string.custom_chord_next);
+                BoundedMainActivity.assertText("2 / ", true);
+                BoundedMainActivity.clickDescription(R.string.custom_chord_previous);
+                BoundedMainActivity.assertText("1 / ", true);
+                BoundedMainActivity.dismissPopup();
             } finally {
                 scenario.onActivity(activity -> {
                     activity.setSong(oldSong.get());
@@ -294,9 +271,8 @@ public class JavaInstrumentedTest {
         }
     }
 
-    @Test public void capoReminderIndependentOfChordDisplayAndAutoHides() {
-        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-            awaitReady(scenario);
+    @Test public void capoReminderIndependentOfChordDisplayAndAutoHides() throws Exception {
+        try (BoundedMainActivity scenario = BoundedMainActivity.launch()) {
             AtomicReference<OnScreenInfo> infoRef = new AtomicReference<>();
             AtomicReference<Song> oldSong = new AtomicReference<>();
             AtomicReference<String> oldMode = new AtomicReference<>();

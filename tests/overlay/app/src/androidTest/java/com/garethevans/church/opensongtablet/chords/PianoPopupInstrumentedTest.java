@@ -9,11 +9,10 @@ import android.view.MotionEvent;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
-import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import com.garethevans.church.opensongtablet.MainActivity;
+import com.garethevans.church.opensongtablet.BoundedMainActivity;
 import com.garethevans.church.opensongtablet.R;
 import com.garethevans.church.opensongtablet.songprocessing.Song;
 
@@ -22,27 +21,11 @@ import org.junit.runner.RunWith;
 
 import java.util.concurrent.atomic.AtomicReference;
 
-import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.Espresso.pressBack;
-import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.assertion.ViewAssertions.matches;
-import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class PianoPopupInstrumentedTest {
-    private void awaitReady(ActivityScenario<MainActivity> scenario) {
-        AtomicReference<Boolean> ready = new AtomicReference<>(false);
-        long deadline = SystemClock.uptimeMillis() + 30000;
-        while (!ready.get() && SystemClock.uptimeMillis() < deadline) {
-            scenario.onActivity(activity -> ready.set(activity.getWaitingOnBootUpFragment()));
-            if (!ready.get()) SystemClock.sleep(100);
-        }
-        assertTrue("Activity setup did not complete within 30 seconds", ready.get());
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-    }
-
-    private void openPopup(ActivityScenario<MainActivity> scenario, TextView chord, String instrument) {
+    private void openPopup(BoundedMainActivity scenario, TextView chord, String instrument) throws Exception {
         scenario.onActivity(activity -> {
             activity.getSong().setPreferredInstrument(instrument);
             assertNotNull(chord.getLayout());
@@ -60,7 +43,7 @@ public class PianoPopupInstrumentedTest {
         });
     }
 
-    @Test public void pianoAndNonGuitarInstrumentUseSamePianoInversions() {
+    @Test public void pianoAndNonGuitarInstrumentUseSamePianoInversions() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         SharedPreferences raw = context.getSharedPreferences("CurrentPreferences", Context.MODE_PRIVATE);
         boolean hadPopup = raw.contains("customChordPopup");
@@ -68,8 +51,7 @@ public class PianoPopupInstrumentedTest {
         boolean hadFormat = raw.contains("chordFormatUsePreferred");
         boolean savedFormat = raw.getBoolean("chordFormatUsePreferred", true);
 
-        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-            awaitReady(scenario);
+        try (BoundedMainActivity scenario = BoundedMainActivity.launch()) {
             AtomicReference<TextView> chordRef = new AtomicReference<>();
             AtomicReference<Dialog> dialogRef = new AtomicReference<>();
             AtomicReference<Song> oldSong = new AtomicReference<>();
@@ -95,30 +77,30 @@ public class PianoPopupInstrumentedTest {
                     dialogRef.set(dialog);
                     chordRef.set(chord);
                 });
-                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                BoundedMainActivity.awaitLayout(chordRef.get());
 
                 openPopup(scenario, chordRef.get(), "p");
-                onView(withText("1 / 3")).check(matches(isDisplayed()));
-                onView(withContentDescription("A 3, C 4, E 4")).check(matches(isDisplayed()));
-                onView(withContentDescription(R.string.custom_chord_next)).perform(click());
-                onView(withText("2 / 3")).check(matches(isDisplayed()));
-                onView(withContentDescription("C 3, E 3, A 3")).check(matches(isDisplayed()));
-                onView(withContentDescription(R.string.custom_chord_next)).perform(click());
-                onView(withText("3 / 3")).check(matches(isDisplayed()));
-                onView(withContentDescription("E 3, A 3, C 4")).check(matches(isDisplayed()));
-                onView(withContentDescription(R.string.custom_chord_next)).perform(click());
-                onView(withText("1 / 3")).check(matches(isDisplayed()));
-                onView(withContentDescription(R.string.custom_chord_previous)).perform(click());
-                onView(withText("3 / 3")).check(matches(isDisplayed()));
-                onView(withContentDescription(R.string.custom_chord_listen)).check(matches(isDisplayed()));
-                pressBack();
+                BoundedMainActivity.assertText("1 / 3", false);
+                BoundedMainActivity.assertDescription("A 3, C 4, E 4");
+                BoundedMainActivity.clickDescription(R.string.custom_chord_next);
+                BoundedMainActivity.assertText("2 / 3", false);
+                BoundedMainActivity.assertDescription("C 3, E 3, A 3");
+                BoundedMainActivity.clickDescription(R.string.custom_chord_next);
+                BoundedMainActivity.assertText("3 / 3", false);
+                BoundedMainActivity.assertDescription("E 3, A 3, C 4");
+                BoundedMainActivity.clickDescription(R.string.custom_chord_next);
+                BoundedMainActivity.assertText("1 / 3", false);
+                BoundedMainActivity.clickDescription(R.string.custom_chord_previous);
+                BoundedMainActivity.assertText("3 / 3", false);
+                BoundedMainActivity.assertDescription(R.string.custom_chord_listen);
+                BoundedMainActivity.dismissPopup();
 
                 openPopup(scenario, chordRef.get(), "u");
-                onView(withText("1 / 3")).check(matches(isDisplayed()));
-                onView(withContentDescription("A 3, C 4, E 4")).check(matches(isDisplayed()));
-                onView(withContentDescription(R.string.custom_chord_next)).perform(click());
-                onView(withContentDescription("C 3, E 3, A 3")).check(matches(isDisplayed()));
-                pressBack();
+                BoundedMainActivity.assertText("1 / 3", false);
+                BoundedMainActivity.assertDescription("A 3, C 4, E 4");
+                BoundedMainActivity.clickDescription(R.string.custom_chord_next);
+                BoundedMainActivity.assertDescription("C 3, E 3, A 3");
+                BoundedMainActivity.dismissPopup();
             } finally {
                 scenario.onActivity(activity -> {
                     activity.setSong(oldSong.get());
