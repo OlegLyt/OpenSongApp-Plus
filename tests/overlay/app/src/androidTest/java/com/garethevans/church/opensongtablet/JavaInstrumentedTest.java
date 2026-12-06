@@ -114,20 +114,87 @@ public class JavaInstrumentedTest {
         }
     }
 
-    @Test public void preferencesPersistAfterActivityRecreation() {
-        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-            awaitReady(scenario);
-            SharedPreferences raw = context().getSharedPreferences("CurrentPreferences", Context.MODE_PRIVATE);
-            boolean exists = raw.contains("filterSections");
-            boolean savedFilter = raw.getBoolean("filterSections", false);
+    // ActivityScenario.recreate() waits for the entire UI queue to become idle.
+    // The app can continuously schedule draw/setup callbacks after RESUMED.
+    // Observe the actual recreated instance and its readiness instead.
+    private static <T> T onMainBounded(java.util.concurrent.Callable<T> action) throws Exception {
+        java.util.concurrent.FutureTask<T> task = new java.util.concurrent.FutureTask<>(action);
+        if (!new android.os.Handler(android.os.Looper.getMainLooper()).post(task)) {
+            throw new AssertionError("Main thread rejected test action");
+        }
+        return task.get(10, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
+    private static MainActivity awaitResumedReady(
+            AtomicReference<MainActivity> resumed, MainActivity previous) throws Exception {
+        long deadline = SystemClock.uptimeMillis() + 30000;
+        do {
+            MainActivity candidate = onMainBounded(() -> {
+                MainActivity activity = resumed.get();
+                return activity != null && activity != previous && !activity.isDestroyed()
+                        && activity.getWaitingOnBootUpFragment() ? activity : null;
+            });
+            if (candidate != null) return candidate;
+            SystemClock.sleep(100);
+        } while (SystemClock.uptimeMillis() < deadline);
+        throw new AssertionError("MainActivity did not reach RESUMED and helper readiness");
+    }
+
+    @Test public void preferencesPersistAfterActivityRecreation() throws Exception {
+        android.app.Application application = (android.app.Application) context().getApplicationContext();
+        SharedPreferences raw = context().getSharedPreferences("CurrentPreferences", Context.MODE_PRIVATE);
+        boolean exists = raw.contains("filterSections");
+        boolean savedFilter = raw.getBoolean("filterSections", false);
+        AtomicReference<MainActivity> resumed = new AtomicReference<>();
+        android.app.Application.ActivityLifecycleCallbacks observer =
+                new android.app.Application.ActivityLifecycleCallbacks() {
+            @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) {}
+            @Override public void onActivityStarted(android.app.Activity a) {}
+            @Override public void onActivityResumed(android.app.Activity a) {
+                if (a instanceof MainActivity) resumed.set((MainActivity) a);
+            }
+            @Override public void onActivityPaused(android.app.Activity a) {}
+            @Override public void onActivityStopped(android.app.Activity a) {}
+            @Override public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) {}
+            @Override public void onActivityDestroyed(android.app.Activity a) {
+                if (a instanceof MainActivity) resumed.compareAndSet((MainActivity) a, null);
+            }
+        };
+        try {
+            onMainBounded(() -> {
+                application.registerActivityLifecycleCallbacks(observer);
+                android.content.Intent intent = new android.content.Intent(application, MainActivity.class);
+                intent.setAction(android.content.Intent.ACTION_MAIN);
+                intent.addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+                intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK |
+                        android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                application.startActivity(intent);
+                return null;
+            });
+            MainActivity original = awaitResumedReady(resumed, null);
+            onMainBounded(() -> {
+                original.getPreferences().setMyPreferenceBoolean("filterSections", !savedFilter);
+                original.recreate();
+                return null;
+            });
+            MainActivity recreated = awaitResumedReady(resumed, original);
+            onMainBounded(() -> {
+                assertNotSame("Must use a genuinely recreated Activity", original, recreated);
+                assertTrue("Original Activity must be destroyed", original.isDestroyed());
+                assertEquals(!savedFilter,
+                        recreated.getPreferences().getMyPreferenceBoolean("filterSections", savedFilter));
+                return null;
+            });
+        } finally {
             try {
-                scenario.onActivity(activity -> activity.getPreferences().setMyPreferenceBoolean("filterSections", !savedFilter));
-                scenario.recreate();
-                awaitReady(scenario);
-                scenario.onActivity(activity -> assertEquals(!savedFilter,
-                        activity.getPreferences().getMyPreferenceBoolean("filterSections", savedFilter)));
+                onMainBounded(() -> {
+                    application.unregisterActivityLifecycleCallbacks(observer);
+                    MainActivity activity = resumed.get();
+                    if (activity != null && !activity.isDestroyed()) activity.finish();
+                    return null;
+                });
             } finally {
-                if (exists) raw.edit().putBoolean("filterSections",savedFilter).commit();
+                if (exists) raw.edit().putBoolean("filterSections", savedFilter).commit();
                 else raw.edit().remove("filterSections").commit();
             }
         }
