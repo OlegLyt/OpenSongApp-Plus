@@ -53,21 +53,15 @@ Without private signing configuration, the Release APK is unsigned. Sign your lo
 
 ## Distribution and verification
 
-The [Actions workflow](.github/workflows/android.yml) runs on changes to patches on main or manual dispatch. Documentation-only pushes do not trigger APK assembly. The entire signing/build job is gated to the owner's main branch and requires a private repository or `PUBLIC_RELEASES_ENABLED=true`. In a public repository that flag also enables automatic GitHub Releases. Existing release tags are not overwritten.
+The [Actions workflow](.github/workflows/android.yml) runs on changes to patches on main or manual dispatch. Manual dispatch defaults to tests only; select publish_release to request a release build. Documentation-only pushes do not trigger APK assembly. Test-infrastructure changes trigger the standalone testing workflow without release assembly. The entire signing/build job is gated to the owner's main branch and requires a private repository or `PUBLIC_RELEASES_ENABLED=true`. In a public repository that flag also enables automatic GitHub Releases. Existing release tags are not overwritten.
 
 Public APKs have already been released, including [Plus 13](https://github.com/OlegLyt/OpenSongApp-Plus/releases/tag/v7.0.5-plus.13). The flag and successful CI are technical controls, not evidence of redistribution clearance. The outstanding legal conditions and recommended next actions are recorded in [THIRD_PARTY.md](THIRD_PARTY.md); public binary distribution is not established to be fully cleared. Further public binary releases should be deferred pending resolution and maintainer approval of the appropriate remediation.
 
-The workflow archives the patched source before inserting the Google Fonts API key, assembles Release, signs with the permanent maintainer key, verifies signature/certificate fingerprint, application ID and the absence of the debuggable flag, and uploads APK and source artifacts. A new public release includes the signed APK, modified source ZIP and SHA256SUMS.txt. It validates the versionName format but does not assert the expected numeric versionCode. It does not run a separate functional test stage. See [GPL-3.0 section 6](https://www.gnu.org/licenses/gpl-3.0.html) for corresponding-source obligations; packaging a source ZIP alone does not establish complete compliance.
+The workflow archives the patched source before inserting the Google Fonts API key, assembles Release, signs with the permanent maintainer key, verifies signature/certificate fingerprint, application ID and the absence of the debuggable flag, and uploads APK and source artifacts. A new public release includes the signed APK, modified source ZIP and SHA256SUMS.txt. The release job requires the static, JVM and Android emulator test jobs to succeed and verifies the exact versionName and numeric versionCode against the patched configuration. See [GPL-3.0 section 6](https://www.gnu.org/licenses/gpl-3.0.html) for corresponding-source obligations; packaging a source ZIP alone does not establish complete compliance.
 
-## Testing status and proposed next steps
+## Automated testing
 
-The latest application build passed CI ([run 20](https://github.com/OlegLyt/OpenSongApp-Plus/actions/runs/47615076002)); this does not establish functional correctness. Separate automated tests are proposed, not implemented:
-
-1. In a separate unsigned CI job without release secrets, run Android lint and JVM unit tests (`:app:lintDebug`, `:app:testDebugUnitTest`). Cover chord/note mapping, section navigation, XML and localization resources, capo timing and font catalog parsing with mocked responses.
-2. Add an Android emulator instrumentation job (`:app:connectedDebugAndroidTest`) for song import, chord popup, UI themes, language changes and offline/error paths. Keep live API smoke checks separate from deterministic tests.
-3. Make successful checks a prerequisite to future release signing and publication after the tests are implemented; verify migration, update, audio, gestures/pedals and font download manually on real devices.
-
-See [Android command-line testing](https://developer.android.com/studio/test/command-line). No new tests or workflow changes are made by this documentation revision.
+See [TESTING.md](TESTING.md) for test architecture, commands, implemented checks and known limits. The [testing workflow](.github/workflows/testing.yml) runs without permanent signing secrets or the live Fonts key. It checks the pinned patch and resources, compares Android Lint against the pinned original, runs JVM tests and Android instrumentation on an emulator. Successful automation is not proof of complete physical-device compatibility.
 
 ## Installing, updating and migration
 

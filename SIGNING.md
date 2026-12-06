@@ -8,7 +8,7 @@ Keep the encrypted PKCS#12 backup and password separately. The existing key alia
 
 `3620478c7b3767fd2064142a8d3238aecb6a50aad06c975583a3b64bec1106c6`
 
-CI verifies the APK signature, expected certificate SHA-256 fingerprint, application ID and absence of the debuggable flag before uploading the signed Release artifact. It checks the versionName pattern when publishing a new release, but does not assert the expected numeric versionCode or run functional tests. To restore existing secrets on a trusted computer, use the original encrypted backup and GitHub CLI with the repository `OlegLyt/OpenSongApp-Plus`.
+CI verifies the APK signature, expected certificate SHA-256 fingerprint, application ID and absence of the debuggable flag before uploading the signed Release artifact. It checks exact versionName and versionCode against the patched Gradle configuration. The release job requires the standalone static, JVM, and emulator test stages to pass before signing; see TESTING.md. To restore existing secrets on a trusted computer, use the original encrypted backup and GitHub CLI with the repository `OlegLyt/OpenSongApp-Plus`.
 
 ## Application ID migration
 

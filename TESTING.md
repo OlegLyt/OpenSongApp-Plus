@@ -1,0 +1,62 @@
+# Testing OpenSongApp Plus
+
+## Scope and architecture
+
+The application is built from the pinned upstream revision and the cumulative Plus patch. Tests must never change the upstream revision, application ID, version or permanent signing key. Test-only changes belong outside the production patch. CI uses unsigned/debug builds for tests and must not receive the permanent signing secrets or live Fonts API key. Release signing and publication remain separate and require successful mandatory checks.
+
+## References
+
+- [Android test command line](https://developer.android.com/studio/test/command-line)
+- [Android Lint](https://developer.android.com/studio/write/lint)
+- [Android instrumentation testing](https://developer.android.com/training/testing/instrumented-tests)
+- [GitHub Actions workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
+- [GitHub-hosted runners](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job)
+
+## Physical device checks
+
+Verify migration and same-signature upgrade with a backed-up real profile; storage access and song library permissions; actual Google Play Services font download, live catalog, offline recovery; Bluetooth MIDI and pedal connection, mappings, latency and reconnection; audio preview with speaker/headphones and external equipment. Test multiple Android versions, portrait/landscape, and performance mode before declaring broad compatibility. Emulator success does not establish these outcomes.
+
+## Implemented checks
+
+| Layer | Checks |
+| --- | --- |
+| Static | Exact pinned SHA, patch applicability, XML parsing, Ukrainian translation key completeness and formatting/escape consistency, app ID and version relationship (510 + Plus revision), known secret patterns; compare findings with upstream. |
+| Lint | Generate Debug lint XML for the baseline and patched trees; classify inherited, removed and new findings. New error/fatal findings and infrastructure errors block release; warnings are reported. |
+| JVM | 23 test methods: 9 guitar voicings/note/position/encoding cases; 10 transposition, song XML serialization, section filters, Ukrainian legacy labels and themes cases; 4 controlled font catalog/fallback/error cases. The JSON model is mocked, so this verifies catalog selection and error handling, not the Android JSON parser itself. |
+| Instrumentation | 7 Java test methods: launch, Ukrainian resources, palette and preferences persistence, read a local OpenSong XML fixture, tap-to-popup and arrow navigation, capo reminder and auto-hide. The original Kotlin package assertion is corrected for Plus; execution depends on Kotlin source-set support. |
+| Test infrastructure | 23 Python unit cases covering static validation and CI result/lint gates. |
+
+The upstream Java unit example did not contain test methods. Its device test was misplaced in the JVM source set and checked the original application ID. The overlay replaces it with device tests and corrects the Kotlin example. The production patch is unchanged.
+
+## Local execution
+
+From a fresh clone of the Plus repository, install the JDK and Android SDK described in README, Python 3, and for instrumented testing an API 35 Android emulator (or an authorized Android device). Do not configure permanent signing secrets for these tests.
+
+```sh
+python -m unittest discover -s tests -p 'test_*.py' -v
+bash tests/prepare.sh baseline
+python tests/check_static.py --upstream upstream --baseline baseline --repo . --report reports/static.json
+bash tests/run_lint.sh
+bash tests/install_overlay.sh
+cd upstream
+bash gradlew :app:testDebugUnitTest --no-daemon --console=plain
+bash gradlew :app:connectedDebugAndroidTest --no-daemon --console=plain
+```
+
+The preparation script requires a fresh checkout with no existing upstream or baseline directory. Test results are in app/build/test-results and app/build/outputs/androidTest-results; lint and static comparison reports are in the Plus repository's reports directory. Do not commit generated files.
+
+## CI and success criteria
+
+The standalone "Test OpenSongApp Plus" workflow runs for relevant pull requests and test infrastructure pushes to main, and can be dispatched manually. The existing release workflow calls the same test workflow for patch changes and when manually dispatched; the manual release input defaults to false. A documentation-only push does not assemble APKs. Debug test assemblies use no permanent signing secrets or live API key. Release signing is not attempted unless all mandatory jobs succeed. A result gate requires nonempty reports with no test failures, errors or skips. The release APK is additionally checked against the exact Gradle version and application ID, certificate fingerprint and non-debuggable status.
+
+Gradle dependencies are cached by the test jobs; reports are retained for 14 days. The historical release-only run took about five minutes; estimated test cost varies with runner load/cache and emulator startup, roughly 17–38 standard Linux runner-minutes before release assembly (estimate, not measured). Consult GitHub's runner documentation and current account storage limits. The public repository uses standard hosted runners.
+
+## Known limitations and new tests
+
+The local static comparison found 538 XML files and translations for 1573 of 1573 translatable resources. An inherited formatting escape discrepancy and an inherited key-shaped literal are reported separately; no new static findings in the assessed tree. Format checks cannot establish linguistic quality. The secret scanner recognizes selected credential formats and can check exact configured values in the release build log; it is not exhaustive and does not establish that arbitrary secrets are absent from all logs or binary files. Never expose secrets in failure messages or fixtures.
+
+The emulator exercises actual production classes, but the local song reader and constructed chord text view do not verify the complete import or display UI flows. Full settings screens (including font preview), real restart/upgrade from a signed APK, external storage, MIDI, Bluetooth, pedals, gestures, audio and live font downloads are not fully covered. Record actual physical-device results separately. For new features, add deterministic tests under tests/overlay/app/src/test or tests/overlay/app/src/androidTest, use synthetic songs and controlled network responses, avoid release keys, and run the complete workflow. Document new tests and known limitations instead of treating unexecuted cases as passed.
+
+## Current verification status
+
+The static and CI helper validation is executable locally. Android Lint, JVM and emulator execution must be confirmed from actual GitHub Actions runs; source review alone does not establish a pass.

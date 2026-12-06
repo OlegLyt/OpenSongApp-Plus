@@ -1,0 +1,10 @@
+// Lint results are evaluated by compare_lint.py against the pristine pinned
+// upstream reports. Infrastructure failures must still fail Gradle immediately.
+gradle.beforeProject { project ->
+    project.pluginManager.withPlugin("com.android.application") {
+        project.androidComponents.finalizeDsl { android ->
+            android.lint.abortOnError = false
+            android.lint.xmlReport = true
+        }
+    }
+}

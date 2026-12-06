@@ -21,3 +21,8 @@ All listed changes are modifications of OpenSongApp, originally developed by Gar
 See the Git history for complete changes. Historical Custom builds used a different application ID.
 
 The catalog mechanisms described in the .11 and .12 entries are historical. Plus .13 restores the original dynamic Developer API mechanism and supersedes those earlier catalog approaches. Documentation-only corrections do not constitute a new APK version.
+
+## Testing infrastructure (unreleased, no APK version change)
+
+- Add repeatable static validation, Android Lint comparison, JVM tests and Android emulator tests.
+- Require successful test stages before future release builds; enable tests-only execution without permanent signing secrets.

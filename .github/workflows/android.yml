@@ -1,6 +1,11 @@
 name: Build OpenSongApp Plus APK
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Build and publish a release (false = tests only)"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -8,9 +13,12 @@ on:
 permissions:
   contents: read
 jobs:
+  tests:
+    uses: ./.github/workflows/testing.yml
   build:
+    needs: tests
     # Only the owner's main branch may sign. Public binaries require documented clearance.
-    if: ${{ github.repository == 'OlegLyt/OpenSongApp-Plus' && github.ref == 'refs/heads/main' && (github.event.repository.private == true || vars.PUBLIC_RELEASES_ENABLED == 'true') }}
+    if: ${{ github.repository == 'OlegLyt/OpenSongApp-Plus' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish_release == true) && (github.event.repository.private == true || vars.PUBLIC_RELEASES_ENABLED == 'true') }}
     permissions:
       contents: write
     concurrency:
@@ -34,21 +42,25 @@ jobs:
             exit 1
           fi
       - name: Checkout pinned upstream
-        run: |
-          git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
-          git -C upstream checkout 5fb7890cdb6c198be08c17f89951db63a29b9687
-          git -C upstream apply --check "$GITHUB_WORKSPACE/patches/OpenSongApp_Plus.patch"
-          git -C upstream apply "$GITHUB_WORKSPACE/patches/OpenSongApp_Plus.patch"
-          sed -i '/^org.gradle.java.home=/d' upstream/gradle.properties
+        run: bash tests/prepare.sh baseline
       - name: Archive exact modified source
         run: |
           cp README.md upstream/PLUS-README.md
           cp CHANGELOG.md upstream/PLUS-CHANGELOG.md
           cp THIRD_PARTY.md upstream/PLUS-THIRD-PARTY.md
           cp .github/workflows/android.yml upstream/PLUS-BUILD.yml
+          cp .github/workflows/testing.yml upstream/PLUS-TESTING.yml
+          cp TESTING.md upstream/PLUS-TESTING.md
+          cp -a tests upstream/PLUS-tests
           git -C upstream add -A
           tree=$(git -C upstream write-tree)
           git -C upstream archive --format=zip --prefix=OpenSongApp-Plus/ "$tree" > OpenSongApp-Plus-source.zip
+      - name: Check source archive before injecting secrets
+        env:
+          GOOGLE_FONTS_API_KEY: ${{ secrets.GOOGLE_FONTS_API_KEY }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: python tests/check_static.py --upstream upstream --baseline baseline --repo . --report reports/release-static.json --archive OpenSongApp-Plus-source.zip --sensitive-env GOOGLE_FONTS_API_KEY --sensitive-env KEYSTORE_B64 --sensitive-env KEYSTORE_PASSWORD
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'
@@ -83,7 +95,19 @@ jobs:
           printf '\nGOOGLE_FONTS_API_KEY=%s\n' "$GOOGLE_FONTS_API_KEY" >> local.properties
       - name: Build APK
         working-directory: upstream
-        run: bash gradlew :app:assembleRelease --no-daemon --console=plain
+        env:
+          GOOGLE_FONTS_API_KEY: ${{ secrets.GOOGLE_FONTS_API_KEY }}
+        run: |
+          set -euo pipefail
+          status=0
+          log="$RUNNER_TEMP/gradle-release.log"
+          bash gradlew :app:assembleRelease --no-daemon --console=plain > "$log" 2>&1 || status=$?
+          # Do not emit or upload raw build output until known credential shapes
+          # have been checked. GitHub also masks configured secret values.
+          python "$GITHUB_WORKSPACE/tests/check_static.py" --logs-only --log "$log" --sensitive-env GOOGLE_FONTS_API_KEY --report "$RUNNER_TEMP/log-audit.json"
+          cat "$log"
+          rm -f "$log"
+          exit "$status"
       - name: Sign APK with permanent key
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -107,6 +131,13 @@ jobs:
           BADGING=$("${ANDROID_HOME}/build-tools/37.0.0/aapt" dump badging upstream/app/build/outputs/apk/release/OpenSongApp-Plus.apk)
           printf '%s\n' "$BADGING" | sed -n '1p'
           printf '%s\n' "$BADGING" | grep -F "package: name='com.garethevans.church.opensongtablet.plus'"
+          # Compare the actual manifest to the exact validated source version.
+          EXPECTED_NAME=$(sed -nE "s/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*'([^']+)'.*/\1/p" upstream/app/build.gradle)
+          EXPECTED_CODE=$(sed -nE "s/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p" upstream/app/build.gradle)
+          [[ "$EXPECTED_NAME" =~ ^7\.0\.5-plus\.([0-9]+)$ ]]
+          [[ "$EXPECTED_CODE" == "$((510 + BASH_REMATCH[1]))" ]]
+          printf '%s\n' "$BADGING" | sed -n '1p' | grep -F "versionName='$EXPECTED_NAME'"
+          printf '%s\n' "$BADGING" | sed -n '1p' | grep -F "versionCode='$EXPECTED_CODE'"
           if printf '%s\n' "$BADGING" | grep -q '^application-debuggable'; then
             echo "::error::Release APK is debuggable"; exit 1
           fi
@@ -120,6 +151,15 @@ jobs:
           name: OpenSongApp-Plus-source
           path: OpenSongApp-Plus-source.zip
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-audit
+          path: |
+            reports/release-static.json
+            ${{ runner.temp }}/log-audit.json
+          retention-days: 14
+          if-no-files-found: warn
       - name: Publish verified APK and matching source
         if: ${{ github.event.repository.private == false && vars.PUBLIC_RELEASES_ENABLED == 'true' }}
         env:
