@@ -57,6 +57,30 @@ jobs:
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager --list_installed
           sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - name: Configure and verify Google Fonts Developer API
+        working-directory: upstream
+        env:
+          GOOGLE_FONTS_API_KEY: ${{ secrets.GOOGLE_FONTS_API_KEY }}
+        run: |
+          set -eu
+          if [ -z "$GOOGLE_FONTS_API_KEY" ]; then
+            echo "::error::GOOGLE_FONTS_API_KEY secret is missing."
+            exit 1
+          fi
+          python - <<'PY'
+          import json, os, urllib.parse, urllib.request
+          query = urllib.parse.urlencode({"key": os.environ["GOOGLE_FONTS_API_KEY"], "sort": "alpha"})
+          try:
+              with urllib.request.urlopen("https://www.googleapis.com/webfonts/v1/webfonts?" + query, timeout=20) as response:
+                  items = json.load(response)["items"]
+              if len(items) < 100:
+                  raise ValueError("Incomplete catalog")
+              print("Google Fonts Developer API verified:", len(items), "families")
+          except Exception:
+              raise SystemExit("Google Fonts Developer API verification failed. Check API enablement and key restrictions.")
+          PY
+          umask 077
+          printf '\nGOOGLE_FONTS_API_KEY=%s\n' "$GOOGLE_FONTS_API_KEY" >> local.properties
       - name: Build APK
         working-directory: upstream
         run: bash gradlew :app:assembleRelease --no-daemon --console=plain
