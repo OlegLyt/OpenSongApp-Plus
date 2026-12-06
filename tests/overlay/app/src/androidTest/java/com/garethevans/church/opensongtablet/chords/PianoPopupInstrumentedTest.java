@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inspector.WindowInspector;
 import android.widget.TextView;
+import android.webkit.WebView;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -23,6 +24,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 import static org.junit.Assert.*;
@@ -154,6 +157,61 @@ public class PianoPopupInstrumentedTest {
         });
     }
 
+    private static WebView pianoPlayer(View view) {
+        if (view instanceof WebView && view.getTag() instanceof ChordPianoAudio) return (WebView)view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup)view;
+            for (int i=0;i<group.getChildCount();i++) {
+                WebView player = pianoPlayer(group.getChildAt(i));
+                if (player != null) return player;
+            }
+        }
+        return null;
+    }
+
+    private static String evaluate(WebView player, String script) throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> value = new AtomicReference<>();
+        BoundedMainActivity.onMain(() -> {
+            player.evaluateJavascript(script, result -> { value.set(result); done.countDown(); });
+            return null;
+        });
+        assertTrue("WebView evaluation timed out", done.await(10, TimeUnit.SECONDS));
+        return value.get();
+    }
+
+    private static void awaitPianoReady(ChordPianoAudio audio) throws Exception {
+        long deadline = SystemClock.uptimeMillis()+15000;
+        while (SystemClock.uptimeMillis()<deadline) {
+            if (BoundedMainActivity.onMain(audio::isReady)) return;
+            SystemClock.sleep(100);
+        }
+        fail("Local piano player did not initialize");
+    }
+
+    private static ChordPianoAudio assertPianoPlayback() throws Exception {
+        WebView player = BoundedMainActivity.onMain(() -> pianoPlayer(popupRoot()));
+        assertNotNull("Piano must use the score sample player", player);
+        ChordPianoAudio audio = BoundedMainActivity.onMain(() -> (ChordPianoAudio)player.getTag());
+        awaitPianoReady(audio);
+        // Exercise actual MP3 decoding and Web Audio scheduling without requiring
+        // network access or judging acoustic timbre on an emulator.
+        BoundedMainActivity.onMain(() -> { player.getSettings().setBlockNetworkLoads(true); return null; });
+        assertEquals("true", evaluate(player, "window.__testChordResult=null;"+
+                "(function(){var original=window.playChord;window.playChord=function(notes){"+
+                "return original(notes).then(function(result){window.__testChordResult=result;return result;});};})();true;"));
+        BoundedMainActivity.clickDescription(R.string.custom_chord_listen);
+        assertArrayEquals(new int[]{57,60,64}, BoundedMainActivity.onMain(audio::lastRequestedPitches));
+        long deadline=SystemClock.uptimeMillis()+15000;
+        String result="null";
+        while (SystemClock.uptimeMillis()<deadline && "null".equals(result)) {
+            result=evaluate(player,"window.__testChordResult");
+            if ("null".equals(result)) SystemClock.sleep(100);
+        }
+        assertEquals("The bundled score piano samples must decode and schedule", "true",result);
+        return audio;
+    }
+
     @Test public void preferredInstrumentControlsVoicingsAndDefaultSelection() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         SharedPreferences raw = context.getSharedPreferences("CurrentPreferences", Context.MODE_PRIVATE);
@@ -195,9 +253,13 @@ public class PianoPopupInstrumentedTest {
 
                 openPopup(scenario, chordRef.get(), "p");
                 assertPianoRoot();
+                ChordPianoAudio audio=assertPianoPlayback();
                 BoundedMainActivity.clickDescription(R.string.custom_chord_next);
+                assertNull(BoundedMainActivity.onMain(audio::lastRequestedPitches));
                 BoundedMainActivity.assertText("2 / 3", false);
                 BoundedMainActivity.assertDescription("C 3, E 3, A 3");
+                BoundedMainActivity.clickDescription(R.string.custom_chord_listen);
+                assertArrayEquals(new int[]{48,52,57},BoundedMainActivity.onMain(audio::lastRequestedPitches));
                 BoundedMainActivity.clickDescription(R.string.custom_chord_next);
                 BoundedMainActivity.assertText("3 / 3", false);
                 BoundedMainActivity.assertDescription("E 3, A 3, C 4");
@@ -207,6 +269,8 @@ public class PianoPopupInstrumentedTest {
                 BoundedMainActivity.assertText("3 / 3", false);
                 BoundedMainActivity.assertDescription(R.string.custom_chord_listen);
                 BoundedMainActivity.dismissPopup();
+                assertNull(BoundedMainActivity.onMain(audio::lastRequestedPitches));
+                assertFalse(BoundedMainActivity.onMain(audio::isReady));
 
                 int[] guitar = {40, 45, 50, 55, 59, 64};
                 int[] ukulele = {67, 60, 64, 69};

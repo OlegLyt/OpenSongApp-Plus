@@ -6,10 +6,10 @@ Licensed under [GNU General Public License version 3](LICENSE). Original copyrig
 
 ## Features
 
-Current version: **7.0.5-plus.15 (build 525)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
+Current version: **7.0.5-plus.16 (build 526)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
 
 - Toggle filtered song sections using page buttons, gestures or pedals; disable the filter when needed.
-- Tap chords to open instrument diagrams: horizontal diagrams for guitar, ukulele, mandolin, four- and five-string banjo and cavaquinho, with multiple playable fret positions, note labels, open/muted strings and distinct synthesized instrument timbres; piano keyboard diagrams, labeled notes, chord inversions, arrow navigation and audio preview.
+- Tap chords to open instrument diagrams: horizontal diagrams for guitar, ukulele, mandolin, four- and five-string banjo and cavaquinho, with multiple playable fret positions, note labels, open/muted strings and distinct synthesized instrument timbres; piano keyboard diagrams, labeled notes, chord inversions and arrow navigation. Piano chord audio uses the score player's ABCJS/FluidR3_GM acoustic grand piano samples when online, with the existing bundled piano samples as an offline fallback; string instrument timbres are unchanged.
 - Graphite & Amber (default), Midnight & Cyan and Charcoal & Sage themes; independently configurable UI theme.
 - Capo reminder independent of chord display, with optional five-second auto-hide.
 - Revised Ukrainian localization, including drummer controls and preservation of legacy Ukrainian set labels.

@@ -4,6 +4,7 @@ All listed changes are modifications of OpenSongApp, originally developed by Gar
 
 | Version | Build | Date | Changes |
 |---|---:|---|---|
+| 7.0.5-plus.16 | 526 | 2026-12-06 | Use the score player's ABCJS/FluidR3 acoustic grand piano sound for piano chord previews; decode existing bundled piano samples offline, preserve inversion pitches and stop playback on navigation. String instrument sounds unchanged. |
 | 7.0.5-plus.15 | 525 | 2026-12-06 | Instrument-aware chord popup for all seven supported instruments; alternate fretted voicings, adaptive diagrams and distinct synthesized string timbres; preserve piano inversions. |
 | 7.0.5-plus.14 | 524 | 2026-12-06 | Piano chord diagrams with labeled keys, chord inversions, navigation and synchronized piano audio for non-guitar instruments; preserve guitar voicings. |
 | 7.0.5-plus.13 | 523 | 2026-12-06 | Restore original Google Fonts Developer API catalog mechanism using the project's own restricted API key; retain font preview initial-letter fix and Plus icon. |
