@@ -6,9 +6,10 @@ Licensed under [GNU General Public License version 3](LICENSE). Original copyrig
 
 ## Features
 
-Current version: **7.0.5-plus.23 (build 533)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
+Current version: **7.0.5-plus.24 (build 534)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
 
-- Toggle filtered song sections using page buttons, gestures or pedals; disable the filter when needed.
+- Toggle filtered song sections or enable/disable filtering using page buttons, gestures or pedals; preserve the legacy Plus toggle.
+- Independent bold chords and bold, underlined, uppercase section headings; active format buttons use the theme accent and an outline, inactive buttons have no fill or outline.
 - Tap chords to open instrument diagrams with a theme-tinted icon matching the listen speaker and identifying the selected instrument: horizontal diagrams for guitar, ukulele, mandolin, four- and five-string banjo and cavaquinho, with multiple playable fret positions, note labels, open/muted strings and distinct synthesized instrument timbres; piano keyboard diagrams, labeled notes, chord inversions and arrow navigation. Piano chord audio uses the score player's ABCJS/FluidR3_GM acoustic grand piano samples when online, with the existing bundled piano samples as an offline fallback; guitar and both banjos use online FluidR3_GM samples and ukulele uses online FreePats tenor ukulele samples, with existing instrument-specific synthesis as fallback; mandolin and cavaquinho use approximated steel-string guitar sample profiles, not recordings of those instruments, with their existing synthesis as offline fallback. Fretted string chords use a downstroke in displayed string order with 20 ms between attacks (including offline synthesis); piano notes remain simultaneous.
 - Graphite & Amber (default), Midnight & Cyan and Charcoal & Sage themes; independently configurable UI theme.
 - Capo reminder independent of chord display, with optional five-second auto-hide.
@@ -23,21 +24,21 @@ Use the exact Plus release tag and pinned upstream revision. The downloadable ma
 
 The pinned upstream build configuration declares Gradle Wrapper 9.8.2, Android Gradle Plugin 9.5.3, Kotlin Gradle plugin 2.4.0 (Kotlin stdlib 2.2.10), Kotlin JVM toolchain 17, Java source/target 1.8, compileSdk/targetSdk 37 and minSdk 19 (a configured minimum, not a tested compatibility guarantee). CI uses Temurin JDK 21 and Ubuntu 24.04. Install JDK 21, provision the Java 17 toolchain as required by Gradle, and install Android SDK packages `platform-tools`, `platforms;android-37.0` and `build-tools;37.0.0`.
 
-See the pinned upstream [app build configuration](https://github.com/thebigg73/OpenSongTablet/blob/5fb7890cdb6c198be08c17f89951db63a29b9687/app/build.gradle), [root build configuration](https://github.com/thebigg73/OpenSongTablet/blob/5fb7890cdb6c198be08c17f89951db63a29b9687/build.gradle), [Gradle wrapper](https://github.com/thebigg73/OpenSongTablet/blob/5fb7890cdb6c198be08c17f89951db63a29b9687/gradle/wrapper/gradle-wrapper.properties) and [CI workflow](.github/workflows/android.yml).
+See the pinned upstream [app build configuration](https://github.com/thebigg73/OpenSongTablet/blob/4d70eb02d7210218ab3f939b557c59429ed5cb59/app/build.gradle), [root build configuration](https://github.com/thebigg73/OpenSongTablet/blob/4d70eb02d7210218ab3f939b557c59429ed5cb59/build.gradle), [Gradle wrapper](https://github.com/thebigg73/OpenSongTablet/blob/4d70eb02d7210218ab3f939b557c59429ed5cb59/gradle/wrapper/gradle-wrapper.properties) and [CI workflow](.github/workflows/android.yml).
 
 ```sh
 git clone https://github.com/OlegLyt/OpenSongApp-Plus.git
 cd OpenSongApp-Plus
-git checkout v7.0.5-plus.13
+git checkout v7.0.5-plus.24
 git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
-git -C upstream checkout 5fb7890cdb6c198be08c17f89951db63a29b9687
+git -C upstream checkout 4d70eb02d7210218ab3f939b557c59429ed5cb59
 git -C upstream apply --check "$PWD/patches/OpenSongApp_Plus.patch"
 git -C upstream apply "$PWD/patches/OpenSongApp_Plus.patch"
 cd upstream
 sed -i '/^org.gradle.java.home=/d' gradle.properties
 ```
 
-Choose another release tag if building another published version. For Plus 13, enable the [Web Fonts Developer API](https://developers.google.com/fonts/docs/developer_api) in your own Google Cloud project and restrict your own key to that API. In the upstream directory, add the following property to your private `local.properties` (replace the placeholder with your own key using a local editor):
+Choose another release tag if building another published version. Enable the [Web Fonts Developer API](https://developers.google.com/fonts/docs/developer_api) in your own Google Cloud project and restrict your own key to that API. In the upstream directory, add the following property to your private `local.properties` (replace the placeholder with your own key using a local editor):
 
 ```properties
 GOOGLE_FONTS_API_KEY=<your own API key>

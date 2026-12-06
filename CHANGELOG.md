@@ -1,9 +1,10 @@
 # Changelog
 
-All listed changes are modifications of OpenSongApp, originally developed by Gareth Evans (upstream revision `5fb7890cdb6c198be08c17f89951db63a29b9687`). Dates are UTC.
+All listed changes are modifications of OpenSongApp, originally developed by Gareth Evans (upstream revision `5fb7890cdb6c198be08c17f89951db63a29b9687`). Plus 24 uses upstream revision `4d70eb02d7210218ab3f939b557c59429ed5cb59`. Dates are UTC.
 
 | Version | Build | Date | Changes |
 |---|---:|---|---|
+| 7.0.5-plus.24 | 534 | 2026-12-06 | Rebase on upstream 4d70eb0; integrate expanded section filtering, fix action-name mismatch, preserve legacy Plus toggle and Ukrainian localization; correct active/inactive formatting button styling. |
 | 7.0.5-plus.23 | 533 | 2026-12-06 | Independent chord and section heading formatting buttons; contextual Ukrainian song header, navigation hints and settings punctuation corrections. |
 | 7.0.5-plus.22 | 532 | 2026-12-06 | Refine Ukrainian set terminology and Display menu; move About attribution below menu links without changing instrument features. |
 | 7.0.5-plus.21 | 531 | 2026-12-06 | Match the instrument icon tint exactly to the speaker icon; strum all fretted instruments in physical string order at 20 ms intervals online and offline, with paired mandolin attacks 8 ms apart; piano remains simultaneous. |

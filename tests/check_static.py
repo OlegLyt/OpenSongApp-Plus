@@ -16,7 +16,7 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
-PIN = "5fb7890cdb6c198be08c17f89951db63a29b9687"
+PIN = "4d70eb02d7210218ab3f939b557c59429ed5cb59"
 APP_ID = "com.garethevans.church.opensongtablet.plus"
 # These arrays contain capability identifiers or public certificate material,
 # rather than translatable text.
