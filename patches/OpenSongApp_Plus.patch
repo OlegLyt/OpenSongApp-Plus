@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3a1768b..e9e40a1 100644
+index 3a1768b..e90b0f3 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3a1768b..e9e40a1 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 510     // Also change in wear if we need to update that as well
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionCode = 524     // Plus build
-+        versionName = '7.0.5-plus.14' // Plus build
++        versionCode = 525     // Plus build
++        versionName = '7.0.5-plus.15' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -125,10 +125,10 @@ index e7a59ff..0e7ddfa 100644
                      "displayChords", b);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 new file mode 100644
-index 0000000..30a50c5
+index 0000000..ae54a95
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
-@@ -0,0 +1,216 @@
+@@ -0,0 +1,263 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import android.content.Context;
@@ -215,20 +215,38 @@ index 0000000..30a50c5
 +        return null;
 +    }
 +    private static int dp(Context c,int n){return (int)(n*c.getResources().getDisplayMetrics().density+.5f);}
++    private static String resolveInstrument(String preferred,String defaultInstrument){
++        String instrument=preferred==null||preferred.trim().isEmpty()?defaultInstrument:preferred;
++        if(instrument!=null)switch(instrument.trim()){
++            case "g": case "u": case "m": case "b": case "B": case "c": case "p":
++                return instrument.trim();
++        }
++        return "p";
++    }
++    private static String findFingering(ChordDirectory dir,int format,String chord,String instrument){
++        switch(instrument){
++            case "g": return dir.guitarChords(format,chord);
++            case "u": return dir.ukuleleChords(format,chord);
++            case "m": return dir.mandolinChords(format,chord);
++            case "b": return dir.banjo4stringChords(format,chord);
++            case "B": return dir.banjo5stringChords(format,chord);
++            case "c": return dir.cavaquinhoChords(format,chord);
++            default: return dir.pianoChords(format,chord);
++        }
++    }
 +    private static void show(TextView anchor,String chord,MainActivityInterface main){
 +        Context c=anchor.getContext();
-+        String instrument=main.getSong().getPreferredInstrument();
-+        if(instrument==null||instrument.isEmpty())instrument=main.getPreferences().getMyPreferenceString("chordInstrument","g");
++        final String instrument=resolveInstrument(main.getSong().getPreferredInstrument(),
++                main.getPreferences().getMyPreferenceString("chordInstrument","g"));
 +        int format=main.getPreferences().getMyPreferenceBoolean("chordFormatUsePreferred",true)?
 +                main.getPreferences().getMyPreferenceInt("chordFormat",1):main.getSong().getDetectedChordFormat();
 +        String query="$"+chord+"$";
 +        ChordDirectory dir=main.getChordDirectory();
-+        final boolean guitar = "g".equals(instrument);
-+        String code = guitar ? dir.guitarChords(format,query) : dir.pianoChords(format,query);
++        final boolean piano = "p".equals(instrument);
++        String code=findFingering(dir,format,query,instrument);
 +        String custom=main.getSong().getCustomchords();
-+        String diagramInstrument=guitar?"g":"p";
 +        if(custom!=null)for(String entry:custom.split(" ")){
-+            if(entry.endsWith("_"+diagramInstrument+"_"+chord)){code=entry;break;}
++            if(entry.endsWith("_"+instrument+"_"+chord)){code=entry;break;}
 +        }
 +        int textColor=main.getPalette().textColor;
 +        int bg=main.getPalette().surface;
@@ -238,27 +256,30 @@ index 0000000..30a50c5
 +        background.setStroke(dp(c,1),main.getPalette().borderColor==0?textColor:main.getPalette().borderColor);panel.setBackground(background);
 +        TextView title=new TextView(c);title.setText(chord);title.setTextSize(23);title.setTextColor(textColor);title.setGravity(Gravity.CENTER);
 +        panel.addView(title);
-+        final List<int[]> variants=guitar?GuitarVoicings.variants(chord,code):PianoVoicings.variants(format,chord,code);
++        final List<int[]> variants=piano?PianoVoicings.variants(format,chord,code):
++                FrettedVoicings.variants(format,instrument,chord,code);
 +        int[] index={0};
 +        LinearLayout controls=new LinearLayout(c);controls.setGravity(Gravity.CENTER);
 +        TextView counter=new TextView(c);counter.setTextColor(textColor);counter.setGravity(Gravity.CENTER);
 +        AppCompatImageButton listen=new AppCompatImageButton(c);listen.setImageResource(android.R.drawable.ic_lock_silent_mode_off);listen.setContentDescription(c.getString(R.string.custom_chord_listen));
 +        listen.setBackgroundColor(android.graphics.Color.TRANSPARENT);listen.setColorFilter(textColor);
-+        if(guitar && !variants.isEmpty()){
-+            Fretboard board=new Fretboard(c,textColor,anchor.getCurrentTextColor());
++        if(!piano && !variants.isEmpty()){
++            Fretboard board=new Fretboard(c,textColor,anchor.getCurrentTextColor(),instrument);
 +            board.frets=variants.get(0);panel.addView(board,new LinearLayout.LayoutParams(-1,dp(c,172)));
 +            Runnable refresh=()->{board.frets=variants.get(index[0]);board.invalidate();counter.setText((index[0]+1)+" / "+variants.size());StringBuilder fingering=new StringBuilder();for(int f:board.frets)fingering.append(f<0?"x":f+" ").append(f<0?" ":"");title.setText(chord+"   "+fingering.toString().trim());};
 +            AppCompatImageButton prev=arrow(c,textColor,R.drawable.custom_chord_prev,R.string.custom_chord_previous);
 +            AppCompatImageButton next=arrow(c,textColor,R.drawable.custom_chord_next,R.string.custom_chord_next);
 +            prev.setOnClickListener(v->{index[0]=(index[0]+variants.size()-1)%variants.size();refresh.run();});
 +            next.setOnClickListener(v->{index[0]=(index[0]+1)%variants.size();refresh.run();});
-+            listen.setOnClickListener(v->{main.getMidi().setMidiInstrument("g");main.getMidi().playMidiNotes(GuitarVoicings.encode(variants.get(index[0])),"standard",70,0);});
++            listen.setOnClickListener(v->ChordInstrumentAudio.play(c,instrument,FrettedVoicings.pitches(instrument,variants.get(index[0]))));
 +            controls.addView(listen,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
 +            controls.addView(prev,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
 +            controls.addView(counter,new LinearLayout.LayoutParams(0,-2,1));
 +            controls.addView(next,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
++            prev.setEnabled(variants.size()>1);
++            next.setEnabled(variants.size()>1);
 +            refresh.run();
-+        }else if(!guitar && !variants.isEmpty()){
++        }else if(piano && !variants.isEmpty()){
 +            PianoKeyboard keyboard=new PianoKeyboard(c,anchor.getCurrentTextColor());
 +            panel.addView(keyboard,new LinearLayout.LayoutParams(-1,dp(c,172)));
 +            Runnable refresh=()->{
@@ -308,39 +329,65 @@ index 0000000..30a50c5
 +        int[] frets;
 +        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
 +        final int color,accent,noteColor;
-+        Fretboard(Context c,int color,int accent){super(c);this.color=color;this.accent=accent;
++        final String instrument;
++        final String[] openLabels;
++        Fretboard(Context c,int color,int accent,String instrument){
++            super(c);this.color=color;this.accent=accent;this.instrument=instrument;
++            this.openLabels=FrettedVoicings.openLabels(instrument);
 +            double luminance=androidx.core.graphics.ColorUtils.calculateLuminance(accent | 0xff000000);
-+            this.noteColor=luminance>0.179?android.graphics.Color.BLACK:android.graphics.Color.WHITE;}
++            this.noteColor=luminance>0.179?android.graphics.Color.BLACK:android.graphics.Color.WHITE;
++        }
 +        @Override protected void onDraw(Canvas canvas){
 +            super.onDraw(canvas);
-+            if(frets==null)return;
++            if(frets==null || frets.length<2 || openLabels.length!=frets.length)return;
 +            float w=getWidth(),h=getHeight();
-+            float x0=w*.22f,dx=(w-x0-w*.05f)/4, y0=h*.22f,dy=h*.14f;
-+            int start=20;for(int f:frets)if(f>0)start=Math.min(start,f);
-+            if(start==20)start=1;
++            int count=frets.length;
++            int start=Integer.MAX_VALUE,end=0;
++            for(int f:frets)if(f>0){start=Math.min(start,f);end=Math.max(end,f);}
++            if(start==Integer.MAX_VALUE)start=1;
++            int cells=Math.max(4,end-start+1);
++            float x0=w*.22f,dx=(w-x0-w*.05f)/cells,y0=h*.22f,dy=h*.67f/(count-1);
 +            p.reset();p.setAntiAlias(true);p.setStyle(Paint.Style.FILL);p.setStrokeCap(Paint.Cap.BUTT);
 +            p.setStrokeWidth(dp(getContext(),1));p.setColor(color);p.setTextSize(dp(getContext(),12));p.setTextAlign(Paint.Align.CENTER);
-+            for(int i=0;i<=4;i++){float x=x0+i*dx;canvas.drawLine(x,y0,x,y0+5*dy,p);if(i<4)canvas.drawText(""+(start+i),x+dx/2,y0-dy*.62f,p);}
-+            for(int j=0;j<6;j++){float y=y0+(5-j)*dy;p.setStrokeWidth(1+j*.25f);canvas.drawLine(x0,y,x0+4*dx,y,p);p.setTextSize(dp(getContext(),12));canvas.drawText(new String[]{"E","A","D","G","B","e"}[j],x0*.23f,y-(p.ascent()+p.descent())/2,p);}
++            for(int i=0;i<=cells;i++){
++                float x=x0+i*dx;
++                canvas.drawLine(x,y0,x,y0+(count-1)*dy,p);
++                if(i<cells)canvas.drawText(""+(start+i),x+dx/2,y0-dp(getContext(),12),p);
++            }
++            for(int j=0;j<count;j++){
++                float y=y0+(count-1-j)*dy;
++                p.setStrokeWidth(1+j*.25f);
++                canvas.drawLine(x0,y,x0+cells*dx,y,p);
++                p.setTextSize(dp(getContext(),12));
++                canvas.drawText(openLabels[j],x0*.23f,y-(p.ascent()+p.descent())/2,p);
++            }
 +            // Draw a barre only where the intervening strings can be fretted at or above the same fret.
-+            int first=-1,last=-1;for(int j=0;j<6;j++)if(frets[j]==start){if(first<0)first=j;last=j;}
++            int first=-1,last=-1;
++            for(int j=0;j<count;j++)if(frets[j]==start){if(first<0)first=j;last=j;}
 +            boolean barre=first>=0&&last>first;
 +            if(barre)for(int j=first;j<=last;j++)if(frets[j]<start)barre=false;
-+            float radius=Math.min(dx*.29f,dy*.46f);
-+            if(barre){p.setColor(accent);p.setStrokeWidth(radius*1.35f);p.setStrokeCap(Paint.Cap.ROUND);canvas.drawLine(x0+dx/2,y0+(5-last)*dy,x0+dx/2,y0+(5-first)*dy,p);p.setStrokeCap(Paint.Cap.BUTT);}
-+            for(int j=0;j<6;j++){
-+                int f=frets[j];float y=y0+(5-j)*dy;
++            float radius=Math.min(dx*.29f,Math.min(dy*.46f,dp(getContext(),15)));
++            if(barre){
++                p.setColor(accent);p.setStrokeWidth(radius*1.35f);p.setStrokeCap(Paint.Cap.ROUND);
++                canvas.drawLine(x0+dx/2,y0+(count-1-last)*dy,x0+dx/2,y0+(count-1-first)*dy,p);
++                p.setStrokeCap(Paint.Cap.BUTT);
++            }
++            for(int j=0;j<count;j++){
++                int f=frets[j];float y=y0+(count-1-j)*dy;
 +                if(f<=0){
 +                    float marker=x0*.71f;
 +                    p.setColor(color);p.setStrokeWidth(dp(getContext(),1));
-+                    if(f==0){p.setStyle(Paint.Style.STROKE);canvas.drawCircle(marker,y,radius*.68f,p);p.setStyle(Paint.Style.FILL);}
-+                    else{float r=radius*.55f;canvas.drawLine(marker-r,y-r,marker+r,y+r,p);canvas.drawLine(marker-r,y+r,marker+r,y-r,p);}
++                    if(f==0){
++                        p.setStyle(Paint.Style.STROKE);canvas.drawCircle(marker,y,radius*.68f,p);p.setStyle(Paint.Style.FILL);
++                    }else{
++                        float r=radius*.55f;canvas.drawLine(marker-r,y-r,marker+r,y+r,p);canvas.drawLine(marker-r,y+r,marker+r,y-r,p);
++                    }
 +                    continue;
 +                }
 +                float x=x0+(f-start+.5f)*dx;
 +                p.setColor(accent);canvas.drawCircle(x,y,radius,p);
 +                p.setColor(noteColor);p.setTextSize(radius*1.05f);
-+                canvas.drawText(GuitarVoicings.note(j,f),x,y-(p.ascent()+p.descent())/2,p);
++                canvas.drawText(FrettedVoicings.note(instrument,j,f),x,y-(p.ascent()+p.descent())/2,p);
 +            }
 +        }
 +    }
@@ -5381,5 +5428,523 @@ index 0000000..b7d41d3
 +            if (accidental.equals("es") || accidental.equals("s")) return pitchClass(pc - 1);
 +        }
 +        return -1;
++    }
++}
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java
+new file mode 100644
+index 0000000..d866a99
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java
+@@ -0,0 +1,242 @@
++package com.garethevans.church.opensongtablet.chords;
++
++import android.content.Context;
++import android.media.AudioFormat;
++import android.media.AudioManager;
++import android.media.AudioTrack;
++import android.os.SystemClock;
++import android.util.Log;
++
++import java.util.Arrays;
++import java.util.Random;
++
++/**
++ * Self-contained synthesized approximation of the chord's instrument timbre.
++ *
++ * A modal string model excites damped harmonics according to a virtual pluck
++ * point, adds a short attack transient and applies instrument-specific damping.
++ * The profiles are deliberately distinct; they are not recordings of real
++ * instruments. No external samples, native instrument banks, or dependencies
++ * are needed. Absolute MIDI pitches are supplied by the displayed voicing.
++ */
++public final class ChordInstrumentAudio {
++    private static final String TAG = "ChordInstrumentAudio";
++    private static final int RATE = 44100;
++    private static final int MAX_NOTES = 12;
++    private static final Object LOCK = new Object();
++    private static volatile long serial;
++    private static Request pending;
++    private static Thread worker;
++
++    private ChordInstrumentAudio() {}
++
++    /**
++     * Start the exact displayed voicing off the UI thread. The latest request
++     * replaces earlier ones, including playback already in progress.
++     * Context is not retained. Each AudioTrack is released by the worker.
++     */
++    public static void play(Context context, String instrument, int[] midiPitches) {
++        if (midiPitches == null || midiPitches.length == 0) return;
++        int[] valid = new int[Math.min(midiPitches.length, MAX_NOTES)];
++        int count = 0;
++        for (int pitch : midiPitches) {
++            if (pitch >= 0 && pitch <= 127 && count < valid.length) {
++                valid[count++] = pitch;
++            }
++        }
++        if (count == 0) return;
++        final Profile profile = profileFor(instrument);
++        synchronized (LOCK) {
++            pending = new Request(++serial, profile, Arrays.copyOf(valid, count));
++            if (worker == null) {
++                worker = new Thread(ChordInstrumentAudio::work, TAG);
++                worker.setDaemon(true);
++                worker.start();
++            }
++        }
++    }
++
++    /** Cancel pending playback and allow the worker to release its track. */
++    public static void stop() {
++        synchronized (LOCK) {
++            ++serial;
++            pending = null;
++        }
++    }
++
++    private static final class Request {
++        final long id;
++        final Profile profile;
++        final int[] notes;
++
++        Request(long id, Profile profile, int[] notes) {
++            this.id = id;
++            this.profile = profile;
++            this.notes = notes;
++        }
++    }
++
++    private static boolean active(long id) {
++        return id == serial;
++    }
++
++    private static void work() {
++        while (true) {
++            final Request req;
++            synchronized (LOCK) {
++                req = pending;
++                pending = null;
++                if (req == null) {
++                    worker = null;
++                    return;
++                }
++            }
++            try {
++                short[] pcm = render(req);
++                if (pcm != null && active(req.id)) output(req.id, pcm);
++            } catch (RuntimeException e) {
++                Log.w(TAG, "Chord audio could not be played", e);
++            }
++        }
++    }
++
++    private static final class Profile {
++        final double duration, decay, brightness, loss, pluck, attack, noise, strum, detune;
++        final boolean struck;
++
++        Profile(double duration, double decay, double brightness, double loss,
++                double pluck, double attack, double noise, double strum,
++                double detune, boolean struck) {
++            this.duration = duration;
++            this.decay = decay;
++            this.brightness = brightness;
++            this.loss = loss;
++            this.pluck = pluck;
++            this.attack = attack;
++            this.noise = noise;
++            this.strum = strum;
++            this.detune = detune;
++            this.struck = struck;
++        }
++    }
++
++    private static Profile profileFor(String instrument) {
++        // decay: fundamental amplitude time constant (seconds)
++        // loss: additional decay rate applied to upper modes
++        // brightness: harmonic amplitude rolloff exponent
++        if ("g".equals(instrument)) return new Profile(1.75, .72, 1.25, 1.10, .21, .003, .055, .015, 0, false);
++        if ("u".equals(instrument)) return new Profile(1.40, .39, 1.70, 1.80, .25, .004, .025, .010, 0, false);
++        if ("m".equals(instrument)) return new Profile(1.70, .53, .85, 1.50, .14, .002, .060, .010, 3.5, false);
++        if ("b".equals(instrument)) return new Profile(1.35, .30, .65, 2.90, .11, .001, .100, .011, 0, false);
++        if ("B".equals(instrument)) return new Profile(1.40, .33, .75, 2.50, .16, .001, .115, .012, 0, false);
++        if ("c".equals(instrument)) return new Profile(1.35, .42, .95, 1.95, .18, .002, .050, .008, 0, false);
++        return new Profile(1.90, .80, 1.35, 1.25, .12, .006, .018, 0, 0, true);
++    }
++
++    private static short[] render(Request req) {
++        Profile p = req.profile;
++        int frames = (int) (RATE * p.duration);
++        double[] signal = new double[frames];
++        for (int i = 0; i < req.notes.length; i++) {
++            if (!active(req.id)) return null;
++            double hz = 440.0 * Math.pow(2.0, (req.notes[i] - 69) / 12.0);
++            int start = (int) (i * p.strum * RATE);
++            if (p.detune > 0) {
++                // The two strings of a mandolin course ring together.
++                double pair = Math.pow(2.0, p.detune / 1200.0);
++                addString(signal, hz / pair, start, p, .50);
++                addString(signal, hz * pair, start + 15, p, .50);
++            } else {
++                addString(signal, hz, start, p, 1.0);
++            }
++            addAttack(signal, start, p, req.notes[i] + i * 1009L);
++        }
++
++        // Fade the tail; bound the final PCM amplitude even for dense chords.
++        double peak = 1.0;
++        int fade = (int) (.09 * RATE);
++        for (int i = 0; i < frames; i++) {
++            if (i >= frames - fade) signal[i] *= (frames - 1 - i) / (double) fade;
++            peak = Math.max(peak, Math.abs(signal[i]));
++        }
++        short[] pcm = new short[frames];
++        double gain = 26500.0 / peak;
++        for (int i = 0; i < frames; i++) pcm[i] = (short) Math.round(signal[i] * gain);
++        return pcm;
++    }
++
++    private static void addString(double[] out, double hz, int start, Profile p, double gain) {
++        for (int harmonic = 1; harmonic <= 24; harmonic++) {
++            // A slightly stretched partial spectrum models piano string stiffness.
++            double partialHz = hz * harmonic * (p.struck ? Math.sqrt(1.0 + .00010 *
++                    (harmonic * harmonic - 1)) : 1.0);
++            if (partialHz >= RATE * .45) break;
++            double mode = Math.sin(Math.PI * harmonic * p.pluck) /
++                    Math.sin(Math.PI * p.pluck);
++            double amplitude = gain * mode / Math.pow(harmonic, p.brightness);
++            if (Math.abs(amplitude) < .0001) continue;
++            double damping = 1.0 / p.decay + p.loss * (harmonic - 1);
++            double phase = 2.0 * Math.PI * partialHz / RATE;
++            double decayPerSample = Math.exp(-damping / RATE);
++            double cs = Math.cos(phase) * decayPerSample;
++            double sn = Math.sin(phase) * decayPerSample;
++            // Damped quadrature recurrence; no trigonometric call per sample.
++            double x = amplitude, y = 0.0;
++            int attackFrames = Math.max(1, (int) (RATE * p.attack));
++            for (int i = start; i < out.length; i++) {
++                double a = Math.min(1.0, (i - start) / (double) attackFrames);
++                out[i] += (p.struck ? y : x) * a;
++                double nx = x * cs - y * sn;
++                y = y * cs + x * sn;
++                x = nx;
++                if ((i & 1023) == 0 && Math.abs(x) + Math.abs(y) < .00001) break;
++            }
++        }
++    }
++
++    private static void addAttack(double[] out, int start, Profile p, long seed) {
++        Random random = new Random(seed);
++        int count = Math.min(out.length - start, (int) (.025 * RATE));
++        double previous = 0.0;
++        for (int i = 0; i < count; i++) {
++            double next = random.nextDouble() * 2.0 - 1.0;
++            // A brief high-pass filtered pick/strike transient.
++            double amplitude = p.noise * Math.exp(-i / (.005 * RATE)) *
++                    Math.min(1.0, i / (.0005 * RATE));
++            out[start + i] += (next - previous) * amplitude;
++            previous = next;
++        }
++    }
++
++    @SuppressWarnings("deprecation") // AudioTrack constructor supports minSdk 19.
++    private static void output(long id, short[] pcm) {
++        AudioTrack track = null;
++        try {
++            int minBuffer = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO,
++                    AudioFormat.ENCODING_PCM_16BIT);
++            int bytes = Math.max(pcm.length * 2, minBuffer);
++            track = new AudioTrack(AudioManager.STREAM_MUSIC, RATE, AudioFormat.CHANNEL_OUT_MONO,
++                    AudioFormat.ENCODING_PCM_16BIT, bytes, AudioTrack.MODE_STATIC);
++            if (track.getState() != AudioTrack.STATE_INITIALIZED &&
++                    track.getState() != AudioTrack.STATE_NO_STATIC_DATA) return;
++            int written = track.write(pcm, 0, pcm.length);
++            if (written <= 0 || !active(id) || track.getState() != AudioTrack.STATE_INITIALIZED) return;
++            track.play();
++            long deadline = SystemClock.elapsedRealtime() + (1000L * written / RATE) + 250L;
++            while (active(id) && track.getPlaybackHeadPosition() < written &&
++                    SystemClock.elapsedRealtime() < deadline) {
++                SystemClock.sleep(12);
++            }
++        } finally {
++            if (track != null) {
++                try {
++                    track.stop();
++                } catch (IllegalStateException ignored) {
++                    // An invalid or not-yet-started track can still be released.
++                } finally {
++                    track.release();
++                }
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java
+new file mode 100644
+index 0000000..240aeec
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java
+@@ -0,0 +1,264 @@
++package com.garethevans.church.opensongtablet.chords;
++
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.List;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
++
++/** Alternative playable chord shapes for the upstream non-guitar fretted instruments. */
++public final class FrettedVoicings {
++    private static final int MAX_VARIANTS = 16;
++    private static final int MAX_POSITION = 12;
++    private static final String[] NOTES = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
++    private static final Pattern ROOT = Pattern.compile("^([A-GHa-gh](?:is|es|s(?!us)|#|b)?).*");
++    private FrettedVoicings() {}
++
++    private static int[] tuning(String instrument) {
++        if (instrument == null) return new int[0];
++        switch (instrument) {
++            case "u": return new int[]{67,60,64,69}; // high-G ukulele
++            case "m": return new int[]{55,62,69,76}; // four mandolin courses
++            case "c":
++            case "b": return new int[]{50,55,59,62};
++            case "B": return new int[]{67,50,55,59,62};
++            case "g": return new int[]{40,45,50,55,59,64};
++            default: return new int[0];
++        }
++    }
++
++    public static String[] openLabels(String instrument) {
++        int[] open = tuning(instrument);
++        String[] names = new String[open.length];
++        for (int i = 0; i < open.length; i++) names[i] = NOTES[pc(open[i])];
++        if ("B".equals(instrument)) names[0] = "g"; // short fifth drone
++        if ("g".equals(instrument)) names[5] = "e"; // preserve guitar high E label
++        return names;
++    }
++
++    public static String note(String instrument, int string, int fret) {
++        int[] open = tuning(instrument);
++        if (string < 0 || string >= open.length || fret < 0) return "";
++        return NOTES[pc(open[string] + fret)];
++    }
++
++    /** MIDI pitches of the sounding strings, in physical string order (also for reentrant tunings). */
++    public static int[] pitches(String instrument, int[] frets) {
++        int[] open = tuning(instrument);
++        if (frets == null || open.length != frets.length) return new int[0];
++        int[] pitches = new int[open.length];
++        int count = 0;
++        for (int i = 0; i < frets.length; i++) {
++            if (frets[i] >= 0 && open[i] + frets[i] <= 127) pitches[count++] = open[i] + frets[i];
++        }
++        return Arrays.copyOf(pitches, count);
++    }
++
++    public static List<int[]> variants(int format, String instrument, String name, String code) {
++        List<int[]> out = new ArrayList<>();
++        if ("g".equals(instrument)) return GuitarVoicings.variants(name, code);
++        if (instrument == null || name == null || name.trim().isEmpty()) return out;
++        int[] open = tuning(instrument);
++        if (open.length == 0) return out;
++        boolean shortDrone = "B".equals(instrument);
++        String chord = name.trim().replace('♯','#').replace('♭','b');
++        int bass = -1;
++        int slash = chord.lastIndexOf('/');
++        if (slash >= 0) {
++            bass = parsePitch(format, chord.substring(slash + 1));
++            if (bass >= 0) chord = chord.substring(0, slash);
++        }
++        Matcher rootMatcher = ROOT.matcher(chord);
++        int root = rootMatcher.matches() ? parsePitch(format, rootMatcher.group(1)) : -1;
++
++        int[] original = decode(code, open.length, shortDrone);
++        // Reuse the existing chord-quality parser rather than inventing independent interval semantics.
++        List<int[]> piano = PianoVoicings.variants(format, name, null);
++        int mask = piano.isEmpty() ? maskOf(open, original) : pitchMask(piano.get(0));
++        if (mask == 0) return out;
++        if (bass >= 0) mask |= 1 << bass;
++
++        // Instruments with four courses cannot sound five or more different tones at once.
++        // Retain the root, third, seventh and defining highest extension whenever possible;
++        // omit the perfect fifth first. Never drop an explicitly specified bass.
++        int capacity = open.length;
++        if (shortDrone && (mask & (1 << pc(open[0]))) == 0) capacity--;
++        mask = reduceMask(mask, capacity, root, bass, chord);
++        if (shortDrone && (mask & (1 << pc(open[0]))) == 0) {
++            mask = reduceMask(mask, open.length - 1, root, bass, chord);
++        }
++        if (mask == 0) return out;
++
++        int preferredBass = bass >= 0 ? bass : root;
++        if (valid(original, open, mask, bass, shortDrone)) out.add(original);
++
++        List<int[]> winners = new ArrayList<>();
++        List<int[]> remaining = new ArrayList<>();
++        for (int start = 1; start <= MAX_POSITION; start++) {
++            List<int[]> group = new ArrayList<>();
++            search(group, new int[open.length], 0, start, open, mask, bass, shortDrone);
++            group.sort((a,b) -> Integer.compare(score(b, open, preferredBass), score(a, open, preferredBass)));
++            if (!group.isEmpty()) {
++                for (int[] shape : group) {
++                    if (!contains(out, shape)) { winners.add(shape); break; }
++                }
++                remaining.addAll(group);
++            }
++        }
++        winners.sort((a,b) -> Integer.compare(score(b, open, preferredBass), score(a, open, preferredBass)));
++        for (int[] shape : winners) if (out.size() < MAX_VARIANTS && !contains(out, shape)) out.add(shape);
++        remaining.sort((a,b) -> Integer.compare(score(b, open, preferredBass), score(a, open, preferredBass)));
++        for (int[] shape : remaining) {
++            if (out.size() >= MAX_VARIANTS) break;
++            if (!contains(out, shape)) out.add(shape);
++        }
++        return out;
++    }
++
++    private static int reduceMask(int mask, int capacity, int root, int bass, String chord) {
++        if (Integer.bitCount(mask) <= capacity) return mask;
++        int protectedBass = bass < 0 ? 0 : 1 << bass;
++        if (root >= 0) {
++            // Keep quality-defining highest extension (11th or 13th, not just a 9th).
++            int characteristic = chord.contains("13") ? 9 : chord.contains("11") ? 5
++                    : chord.contains("9") ? 2 : -1;
++            int protectedTone = characteristic < 0 ? 0 : 1 << pc(root + characteristic);
++            int protectedRoot = 1 << root;
++            int[] order = {7, 5, 2, 9};
++            for (int i : order) {
++                if (Integer.bitCount(mask) <= capacity) break;
++                int bit = 1 << pc(root + i);
++                if (((protectedBass | protectedTone | protectedRoot) & bit) == 0) mask &= ~bit;
++            }
++            // Do not silently invent a voicing that omits the essential quality tones.
++            if (Integer.bitCount(mask) > capacity) return 0;
++        }
++        return Integer.bitCount(mask) <= capacity ? mask : 0;
++    }
++
++    private static int pc(int pitch) { return (pitch % 12 + 12) % 12; }
++
++    private static int parsePitch(int format, String label) {
++        if (label == null || label.isEmpty()) return -1;
++        char root = Character.toUpperCase(label.charAt(0));
++        int pitch;
++        switch (root) {
++            case 'C': pitch = 0; break;
++            case 'D': pitch = 2; break;
++            case 'E': pitch = 4; break;
++            case 'F': pitch = 5; break;
++            case 'G': pitch = 7; break;
++            case 'A': pitch = 9; break;
++            case 'B': pitch = format == 2 || format == 3 ? 10 : 11; break;
++            case 'H': pitch = 11; break;
++            default: return -1;
++        }
++        String accidental = label.substring(1);
++        if (accidental.isEmpty()) return pitch;
++        if (accidental.equals("#") || ((format == 3 || format == 7) && accidental.equals("is"))) return pc(pitch + 1);
++        if (accidental.equals("b")) return root == 'B' && pitch == 10 ? 10 : pc(pitch - 1);
++        if ((format == 3 || format == 7) && (accidental.equals("es") || accidental.equals("s"))) return pc(pitch - 1);
++        return -1;
++    }
++
++    /** The directory stores relative single-digit fret numbers and a starting fret. */
++    private static int[] decode(String code, int count, boolean shortDrone) {
++        if (code == null) return null;
++        String[] pieces = code.split("_");
++        if (pieces.length == 0 || !pieces[0].matches("[x0-9]{" + count + "}")) return null;
++        int base = 1;
++        if (pieces.length > 1 && pieces[1].matches("[0-9]+")) {
++            try { base = Math.max(1, Integer.parseInt(pieces[1])); }
++            catch (NumberFormatException e) { return null; }
++        }
++        if (base > 24) return null;
++        int[] frets = new int[count];
++        for (int i = 0; i < count; i++) {
++            char digit = pieces[0].charAt(i);
++            frets[i] = digit == 'x' ? -1 : digit == '0' ? 0 : base + digit - '0' - 1;
++            if (shortDrone && i == 0 && frets[i] > 0) return null;
++        }
++        return frets;
++    }
++
++    private static int pitchMask(int[] pitches) {
++        int mask = 0;
++        for (int p : pitches) mask |= 1 << pc(p);
++        return mask;
++    }
++
++    private static int maskOf(int[] open, int[] frets) {
++        int mask = 0;
++        if (frets == null) return mask;
++        for (int i = 0; i < frets.length; i++) if (frets[i] >= 0) mask |= 1 << pc(open[i] + frets[i]);
++        return mask;
++    }
++
++    private static int position(int[] frets) {
++        int min = Integer.MAX_VALUE;
++        for (int fret : frets) if (fret > 0) min = Math.min(min, fret);
++        return min == Integer.MAX_VALUE ? 1 : min;
++    }
++
++    private static boolean contains(List<int[]> shapes, int[] target) {
++        for (int[] shape : shapes) if (Arrays.equals(shape, target)) return true;
++        return false;
++    }
++
++    private static int lowestPitch(int[] frets, int[] open) {
++        int low = Integer.MAX_VALUE;
++        for (int i = 0; i < frets.length; i++) if (frets[i] >= 0) low = Math.min(low, open[i] + frets[i]);
++        return low;
++    }
++
++    private static boolean valid(int[] frets, int[] open, int mask, int bass, boolean shortDrone) {
++        if (frets == null || frets.length != open.length || maskOf(open, frets) != mask) return false;
++        if (shortDrone && frets[0] > 0) return false;
++        int pressed = 0, playing = 0, min = Integer.MAX_VALUE, max = 0;
++        for (int fret : frets) {
++            if (fret >= 0) playing++;
++            if (fret > 0) { pressed++; min = Math.min(min, fret); max = Math.max(max, fret); }
++        }
++        return playing >= Math.min(3, Integer.bitCount(mask))
++                && pressed <= 4 && (pressed == 0 || max - min <= 3)
++                && (bass < 0 || pc(lowestPitch(frets, open)) == bass);
++    }
++
++    private static int score(int[] frets, int[] open, int bass) {
++        int playing = 0, pressed = 0, first = -1, last = -1, gaps = 0;
++        int min = Integer.MAX_VALUE, max = 0;
++        for (int i = 0; i < frets.length; i++) {
++            int fret = frets[i];
++            if (fret < 0) continue;
++            if (first < 0) first = i;
++            last = i;
++            playing++;
++            if (fret > 0) { pressed++; min = Math.min(min, fret); max = Math.max(max, fret); }
++        }
++        for (int i = first; i <= last; i++) if (frets[i] < 0) gaps++;
++        return (bass >= 0 && pc(lowestPitch(frets,open)) == bass ? 60 : 0)
++                + playing * 12 - gaps * 24 - pressed * 3
++                - (pressed == 0 ? 0 : max - min) * 8 - position(frets);
++    }
++
++    private static void search(List<int[]> out, int[] frets, int i, int start,
++                               int[] open, int mask, int bass, boolean shortDrone) {
++        if (i == frets.length) {
++            if (position(frets) == start && valid(frets, open, mask, bass, shortDrone)) out.add(frets.clone());
++            return;
++        }
++        // Mute and open are distinct from any actual fretted position.
++        frets[i] = -1;
++        search(out, frets, i+1, start, open, mask, bass, shortDrone);
++        if ((mask & (1 << pc(open[i]))) != 0) {
++            frets[i] = 0;
++            search(out, frets, i+1, start, open, mask, bass, shortDrone);
++        }
++        if (shortDrone && i == 0) return;
++        for (int fret = start; fret <= start+3; fret++) {
++            if ((mask & (1 << pc(open[i] + fret))) == 0) continue;
++            frets[i] = fret;
++            search(out, frets, i+1, start, open, mask, bass, shortDrone);
++        }
 +    }
 +}

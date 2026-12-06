@@ -6,10 +6,10 @@ Licensed under [GNU General Public License version 3](LICENSE). Original copyrig
 
 ## Features
 
-Current version: **7.0.5-plus.14 (build 524)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
+Current version: **7.0.5-plus.15 (build 525)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
 
 - Toggle filtered song sections using page buttons, gestures or pedals; disable the filter when needed.
-- Tap chords to open instrument diagrams: horizontal guitar diagrams with multiple fret positions, note labels and open/muted string markers; piano keyboard diagrams for other preferred instruments, labeled notes, chord inversions, arrow navigation and piano audio preview.
+- Tap chords to open instrument diagrams: horizontal diagrams for guitar, ukulele, mandolin, four- and five-string banjo and cavaquinho, with multiple playable fret positions, note labels, open/muted strings and distinct synthesized instrument timbres; piano keyboard diagrams, labeled notes, chord inversions, arrow navigation and audio preview.
 - Graphite & Amber (default), Midnight & Cyan and Charcoal & Sage themes; independently configurable UI theme.
 - Capo reminder independent of chord display, with optional five-second auto-hide.
 - Revised Ukrainian localization, including drummer controls and preservation of legacy Ukrainian set labels.
