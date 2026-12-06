@@ -32,7 +32,7 @@ An unsigned APK is produced without a private signing key. Sign your own builds 
 
 ## Distribution
 
-The [Actions](https://github.com/OlegLyt/OpenSongApp-Plus/actions) workflow builds the application. For each publicly distributed binary, corresponding source must be made available as required by GPL-3.0 section 6, including the exact modifications and build instructions. Third-party components retain their respective licenses; see [THIRD_PARTY.md](THIRD_PARTY.md).
+The [Actions](https://github.com/OlegLyt/OpenSongApp-Plus/actions) workflow builds the application from the owner's main branch. Private builds remain available. Public builds and automatic GitHub Releases require the repository variable `PUBLIC_RELEASES_ENABLED=true`, which must remain unset until third-party redistribution clearance is documented. Each public release then includes the signed APK, exact modified source archive, and SHA-256 checksums. For each publicly distributed binary, corresponding source must be made available as required by GPL-3.0 section 6, including the exact modifications and build instructions. Third-party components retain their respective licenses; see [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Installing and migration
 
