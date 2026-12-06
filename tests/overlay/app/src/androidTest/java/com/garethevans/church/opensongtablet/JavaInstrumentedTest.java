@@ -1,5 +1,6 @@
 package com.garethevans.church.opensongtablet;
 
+import android.app.Dialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -8,6 +9,7 @@ import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -45,9 +47,23 @@ public class JavaInstrumentedTest {
         return InstrumentationRegistry.getInstrumentation().getTargetContext();
     }
 
+    private void awaitReady(ActivityScenario<MainActivity> scenario) {
+        // MainActivity posts setupHelpers/setupViews asynchronously during onCreate.
+        // Await the real app readiness flag; the timeout is an assertion, not a skipped test.
+        AtomicReference<Boolean> ready = new AtomicReference<>(false);
+        long deadline = SystemClock.uptimeMillis() + 30000;
+        while (!ready.get() && SystemClock.uptimeMillis() < deadline) {
+            scenario.onActivity(activity -> ready.set(activity.getWaitingOnBootUpFragment()));
+            if (!ready.get()) SystemClock.sleep(100);
+        }
+        assertTrue("Activity setup did not complete within 30 seconds", ready.get());
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    }
+
     @Test public void useAppContextAndLaunchMainActivity() {
         assertEquals("com.garethevans.church.opensongtablet.plus", context().getPackageName());
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            awaitReady(scenario);
             assertEquals(Lifecycle.State.RESUMED, scenario.getState());
             scenario.onActivity(activity -> {
                 assertNotNull(activity.getWindow().getDecorView());
@@ -100,12 +116,14 @@ public class JavaInstrumentedTest {
 
     @Test public void preferencesPersistAfterActivityRecreation() {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            awaitReady(scenario);
             SharedPreferences raw = context().getSharedPreferences("CurrentPreferences", Context.MODE_PRIVATE);
             boolean exists = raw.contains("filterSections");
             boolean savedFilter = raw.getBoolean("filterSections", false);
             try {
                 scenario.onActivity(activity -> activity.getPreferences().setMyPreferenceBoolean("filterSections", !savedFilter));
                 scenario.recreate();
+                awaitReady(scenario);
                 scenario.onActivity(activity -> assertEquals(!savedFilter,
                         activity.getPreferences().getMyPreferenceBoolean("filterSections", savedFilter)));
             } finally {
@@ -125,6 +143,7 @@ public class JavaInstrumentedTest {
             out.write(xml.getBytes(StandardCharsets.UTF_8));
         }
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            awaitReady(scenario);
             scenario.onActivity(activity -> {
                 Song song = new Song();
                 song.setFilename(fixture.getName());
@@ -144,7 +163,9 @@ public class JavaInstrumentedTest {
 
     @Test public void tappingChordOpensPopupAndArrowsChangeVoicing() {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            awaitReady(scenario);
             AtomicReference<TextView> target = new AtomicReference<>();
+            AtomicReference<Dialog> dialogRef = new AtomicReference<>();
             AtomicReference<Song> oldSong = new AtomicReference<>();
             SharedPreferences raw = context().getSharedPreferences("CurrentPreferences", Context.MODE_PRIVATE);
             boolean hadPopup = raw.contains("customChordPopup");
@@ -165,7 +186,12 @@ public class JavaInstrumentedTest {
                     chord.setTextSize(30);
                     chord.setGravity(Gravity.TOP | Gravity.LEFT);
                     chord.setTag(R.id.custom_chord_popup_target, true);
-                    activity.addContentView(chord, new FrameLayout.LayoutParams(180, 100, Gravity.CENTER));
+                    // A dialog keeps this controlled fixture separate from first-run
+                    // storage/setup showcases in the underlying Activity window.
+                    Dialog dialog = new Dialog(activity);
+                    dialog.setContentView(chord, new ViewGroup.LayoutParams(180,100));
+                    dialog.show();
+                    dialogRef.set(dialog);
                     target.set(chord);
                 });
                 InstrumentationRegistry.getInstrumentation().waitForIdleSync();
@@ -191,9 +217,7 @@ public class JavaInstrumentedTest {
             } finally {
                 scenario.onActivity(activity -> {
                     activity.setSong(oldSong.get());
-                    if (target.get()!=null && target.get().getParent() instanceof FrameLayout) {
-                        ((FrameLayout)target.get().getParent()).removeView(target.get());
-                    }
+                    if (dialogRef.get()!=null) dialogRef.get().dismiss();
                 });
                 SharedPreferences.Editor ed = raw.edit();
                 if (hadPopup) ed.putBoolean("customChordPopup",savedPopup); else ed.remove("customChordPopup");
@@ -205,6 +229,7 @@ public class JavaInstrumentedTest {
 
     @Test public void capoReminderIndependentOfChordDisplayAndAutoHides() {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            awaitReady(scenario);
             AtomicReference<OnScreenInfo> infoRef = new AtomicReference<>();
             AtomicReference<Song> oldSong = new AtomicReference<>();
             AtomicReference<String> oldMode = new AtomicReference<>();

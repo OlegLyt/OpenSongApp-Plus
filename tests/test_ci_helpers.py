@@ -32,12 +32,12 @@ class LintGateTests(unittest.TestCase):
                           line=str(number))
         ET.ElementTree(root).write(path)
 
-    def run_gate(self):
+    def run_gate(self, known=None):
         return subprocess.run(
             [sys.executable, str(HERE / "compare_lint.py"),
              "--baseline", str(self.before), "--patched", str(self.after),
              "--baseline-root", str(self.root / "base"),
-             "--patched-root", str(self.root / "plus"), "--report", str(self.report)],
+             "--patched-root", str(self.root / "plus"), "--report", str(self.report)] + (["--known-plus", str(known)] if known else []),
             capture_output=True, text=True)
 
     def test_inherited_error_line_change_is_not_new(self):
@@ -62,6 +62,20 @@ class LintGateTests(unittest.TestCase):
         self.lint_xml(self.before, [("Error", "LintError", 1)], self.root / "base")
         self.lint_xml(self.after, [("Error", "LintError", 2)], self.root / "plus")
         self.assertNotEqual(self.run_gate().returncode, 0)
+
+
+    def test_known_plus_translation_is_reported_and_new_duplicate_blocks(self):
+        self.lint_xml(self.before, [], self.root / "base")
+        self.lint_xml(self.after, [("Error", "MissingTranslation", 1)], self.root / "plus")
+        known = self.root / "known.json"
+        known.write_text(json.dumps({"issues": [{"id": "MissingTranslation", "severity": "Error",
+                         "message": "Example", "locations": ["app/src/A.java"], "count": 1}]}))
+        self.assertEqual(self.run_gate(known).returncode, 0)
+        report = json.loads(self.report.read_text())
+        self.assertEqual(len(report["known_plus"]), 1)
+        self.assertEqual(report["new"], [])
+        self.lint_xml(self.after, [("Error", "MissingTranslation", 1), ("Error", "MissingTranslation", 2)], self.root / "plus")
+        self.assertNotEqual(self.run_gate(known).returncode, 0)
 
 
 class TestReportGateTests(unittest.TestCase):

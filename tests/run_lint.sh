@@ -20,4 +20,4 @@ run_lint baseline
 # Baseline build products are no longer needed; retain its reports only.
 rm -rf baseline/app/build baseline/build
 run_lint upstream
-python tests/compare_lint.py --baseline reports/lint-baseline.xml --patched reports/lint-upstream.xml --report reports/lint-delta.json
+python tests/compare_lint.py --baseline reports/lint-baseline.xml --patched reports/lint-upstream.xml --known-plus tests/known-plus-lint.json --report reports/lint-delta.json

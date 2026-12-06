@@ -21,10 +21,10 @@ Verify migration and same-signature upgrade with a backed-up real profile; stora
 | Layer | Checks |
 | --- | --- |
 | Static | Exact pinned SHA, patch applicability, XML parsing, Ukrainian translation key completeness and formatting/escape consistency, app ID and version relationship (510 + Plus revision), known secret patterns; compare findings with upstream. |
-| Lint | Generate Debug lint XML for the baseline and patched trees; classify inherited, removed and new findings. New error/fatal findings and infrastructure errors block release; warnings are reported. |
+| Lint | Generate Debug lint XML for the baseline and patched trees; classify inherited, removed and new findings. New error/fatal findings and infrastructure errors block release; warnings are reported. The exact 15 existing Plus 13 MissingTranslation errors for 16 languages outside EN/RU/UK are recorded separately in tests/known-plus-lint.json, based on CI run 1; they are not counted as new regressions. Ukrainian completeness remains mandatory. |
 | JVM | 23 test methods: 9 guitar voicings/note/position/encoding cases; 10 transposition, song XML serialization, section filters, Ukrainian legacy labels and themes cases; 4 controlled font catalog/fallback/error cases. The JSON model is mocked, so this verifies catalog selection and error handling, not the Android JSON parser itself. |
 | Instrumentation | 7 Java test methods: launch, Ukrainian resources, palette and preferences persistence, read a local OpenSong XML fixture, tap-to-popup and arrow navigation, capo reminder and auto-hide. The original Kotlin package assertion is corrected for Plus; execution depends on Kotlin source-set support. |
-| Test infrastructure | 23 Python unit cases covering static validation and CI result/lint gates. |
+| Test infrastructure | 24 Python unit cases covering static validation and CI result/lint gates. |
 
 The upstream Java unit example did not contain test methods. Its device test was misplaced in the JVM source set and checked the original application ID. The overlay replaces it with device tests and corrects the Kotlin example. The production patch is unchanged.
 
@@ -39,8 +39,8 @@ python tests/check_static.py --upstream upstream --baseline baseline --repo . --
 bash tests/run_lint.sh
 bash tests/install_overlay.sh
 cd upstream
-bash gradlew :app:testDebugUnitTest --no-daemon --console=plain
-bash gradlew :app:connectedDebugAndroidTest --no-daemon --console=plain
+bash gradlew :app:testDebugUnitTest --no-daemon --no-configuration-cache --console=plain
+bash gradlew :app:connectedDebugAndroidTest --no-daemon --no-configuration-cache --console=plain
 ```
 
 The preparation script requires a fresh checkout with no existing upstream or baseline directory. Test results are in app/build/test-results and app/build/outputs/androidTest-results; lint and static comparison reports are in the Plus repository's reports directory. Do not commit generated files.
@@ -53,7 +53,7 @@ Gradle dependencies are cached by the test jobs; reports are retained for 14 day
 
 ## Known limitations and new tests
 
-The local static comparison found 538 XML files and translations for 1573 of 1573 translatable resources. An inherited formatting escape discrepancy and an inherited key-shaped literal are reported separately; no new static findings in the assessed tree. Format checks cannot establish linguistic quality. The secret scanner recognizes selected credential formats and can check exact configured values in the release build log; it is not exhaustive and does not establish that arbitrary secrets are absent from all logs or binary files. Never expose secrets in failure messages or fixtures.
+The local static comparison found 538 XML files and translations for 1573 of 1573 translatable resources. Lint run 1 observed 461 inherited findings, two removed, 15 existing Plus missing translations outside EN/RU/UK and eight Plus warnings; no production source was changed to resolve out-of-scope translations. An inherited formatting escape discrepancy and an inherited key-shaped literal are reported separately; no new static findings in the assessed tree. Format checks cannot establish linguistic quality. The secret scanner recognizes selected credential formats and can check exact configured values in the release build log; it is not exhaustive and does not establish that arbitrary secrets are absent from all logs or binary files. Never expose secrets in failure messages or fixtures.
 
 The emulator exercises actual production classes, but the local song reader and constructed chord text view do not verify the complete import or display UI flows. Full settings screens (including font preview), real restart/upgrade from a signed APK, external storage, MIDI, Bluetooth, pedals, gestures, audio and live font downloads are not fully covered. Record actual physical-device results separately. For new features, add deterministic tests under tests/overlay/app/src/test or tests/overlay/app/src/androidTest, use synthetic songs and controlled network responses, avoid release keys, and run the complete workflow. Document new tests and known limitations instead of treating unexecuted cases as passed.
 

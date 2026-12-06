@@ -1,0 +1,141 @@
+{
+  "source_run": "https://github.com/OlegLyt/OpenSongApp-Plus/actions/runs/47621516504",
+  "scope": "Existing Plus 13 MissingTranslation findings solely for 16 languages outside the English, Russian and Ukrainian localization scope; Android falls back to default resources. Exact issue and multiplicity only. Missing Ukrainian keys are checked separately and block.",
+  "issues": [
+    {
+      "id": "MissingTranslation",
+      "severity": "Error",
+      "message": "\"custom_chord_listen\" is not translated in \"de\" (German), \"sv\" (Swedish), \"pt\" (Portuguese), \"af\" (Afrikaans), \"el\" (Greek), \"it\" (Italian), \"fr\" (French), \"hu\" (Hungarian), \"es\" (Spanish), \"iw\" (Hebrew), \"zh\" (Chinese), \"cs\" (Czech), \"si\" (Sinhala), \"ja\" (Japanese), \"pl\" (Polish), \"sr\" (Serbian)",
+      "locations": [
+        "app/src/main/res/values/custom_chord_popup.xml"
+      ],
+      "count": 1
+    },
+    {
+      "id": "MissingTranslation",
+      "severity": "Error",
+      "message": "\"custom_chord_next\" is not translated in \"de\" (German), \"sv\" (Swedish), \"pt\" (Portuguese), \"af\" (Afrikaans), \"el\" (Greek), \"it\" (Italian), \"fr\" (French), \"hu\" (Hungarian), \"es\" (Spanish), \"iw\" (Hebrew), \"zh\" (Chinese), \"cs\" (Czech), \"si\" (Sinhala), \"ja\" (Japanese), \"pl\" (Polish), \"sr\" (Serbian)",
+      "locations": [
+        "app/src/main/res/values/custom_chord_popup.xml"
+      ],
+      "count": 1
+    },
+    {
+      "id": "MissingTranslation",
+      "severity": "Error",
+      "message": "\"custom_chord_popup\" is not translated in \"de\" (German), \"sv\" (Swedish), \"pt\" (Portuguese), \"af\" (Afrikaans), \"el\" (Greek), \"it\" (Italian), \"fr\" (French), \"hu\" (Hungarian), \"es\" (Spanish), \"iw\" (Hebrew), \"zh\" (Chinese), \"cs\" (Czech), \"si\" (Sinhala), \"ja\" (Japanese), \"pl\" (Polish), \"sr\" (Serbian)",
+      "locations": [
+        "app/src/main/res/values/custom_chord_popup.xml"
+      ],
+      "count": 1
+    },
+    {
+      "id": "MissingTranslation",
+      "severity": "Error",
+      "message": "\"custom_chord_previous\" is not translated in \"de\" (German), \"sv\" (Swedish), \"pt\" (Portuguese), \"af\" (Afrikaans), \"el\" (Greek), \"it\" (Italian), \"fr\" (French), \"hu\" (Hungarian), \"es\" (Spanish), \"iw\" (Hebrew), \"zh\" (Chinese), \"cs\" (Czech), \"si\" (Sinhala), \"ja\" (Japanese), \"pl\" (Polish), \"sr\" (Serbian)",
+      "locations": [
+        "app/src/main/res/values/custom_chord_popup.xml"
+      ],
+      "count": 1
+    },
+    {
+      "id": "MissingTranslation",
+      "severity": "Error",
+      "message": "\"custom_chord_unavailable\" is not translated in \"de\" (German), \"sv\" (Swedish), \"pt\" (Portuguese), \"af\" (Afrikaans), \"el\" (Greek), \"it\" (Italian), \"fr\" (French), \"hu\" (Hungarian), \"es\" (Spanish), \"iw\" (Hebrew), \"zh\" (Chinese), \"cs\" (Czech), \"si\" (Sinhala), \"ja\" (Japanese), \"pl\" (Polish), \"sr\" (Serbian)",
+      "locations": [
+        "app/src/main/res/values/custom_chord_popup.xml"
+      ],
+      "count": 1
+    },
+    {
+      "id": "MissingTranslation",
+      "severity": "Error",
+      "message": "\"drummer_use_drum_machine\" is not translated in \"de\" (German), \"sv\" (Swedish), \"pt\" (Portuguese), \"af\" (Afrikaans), \"el\" (Greek), \"it\" (Italian), \"fr\" (French), \"hu\" (Hungarian), \"es\" (Spanish), \"iw\" (Hebrew), \"zh\" (Chinese), \"cs\" (Czech), \"si\" (Sinhala), \"ja\" (Japanese), \"pl\" (Polish), \"sr\" (Serbian)",
+      "locations": [
+        "app/src/main/res/values/strings.xml"
+      ],
+      "count": 1
+    },
+    {
+      "id": "MissingTranslation",
+      "severity": "Error",
+      "message": "\"midi_board_page_1\" is not translated in \"de\" (German), \"sv\" (Swedish), \"pt\" (Portuguese), \"af\" (Afrikaans), \"el\" (Greek), \"it\" (Italian), \"fr\" (French), \"hu\" (Hungarian), \"es\" (Spanish), \"iw\" (Hebrew), \"zh\" (Chinese), \"cs\" (Czech), \"si\" (Sinhala), \"ja\" (Japanese), \"pl\" (Polish), \"sr\" (Serbian)",
+      "locations": [
+        "app/src/main/res/values/strings.xml"
+      ],
+      "count": 1
+    },
+    {
+      "id": "MissingTranslation",
+      "severity": "Error",
+      "message": "\"midi_board_page_2\" is not translated in \"de\" (German), \"sv\" (Swedish), \"pt\" (Portuguese), \"af\" (Afrikaans), \"el\" (Greek), \"it\" (Italian), \"fr\" (French), \"hu\" (Hungarian), \"es\" (Spanish), \"iw\" (Hebrew), \"zh\" (Chinese), \"cs\" (Czech), \"si\" (Sinhala), \"ja\" (Japanese), \"pl\" (Polish), \"sr\" (Serbian)",
+      "locations": [
+        "app/src/main/res/values/strings.xml"
+      ],
+      "count": 1
+    },
+    {
+      "id": "MissingTranslation",
+      "severity": "Error",
+      "message": "\"midi_board_page_3\" is not translated in \"de\" (German), \"sv\" (Swedish), \"pt\" (Portuguese), \"af\" (Afrikaans), \"el\" (Greek), \"it\" (Italian), \"fr\" (French), \"hu\" (Hungarian), \"es\" (Spanish), \"iw\" (Hebrew), \"zh\" (Chinese), \"cs\" (Czech), \"si\" (Sinhala), \"ja\" (Japanese), \"pl\" (Polish), \"sr\" (Serbian)",
+      "locations": [
+        "app/src/main/res/values/strings.xml"
+      ],
+      "count": 1
+    },
+    {
+      "id": "MissingTranslation",
+      "severity": "Error",
+      "message": "\"plus_about_notice\" is not translated in \"de\" (German), \"sv\" (Swedish), \"pt\" (Portuguese), \"af\" (Afrikaans), \"el\" (Greek), \"it\" (Italian), \"fr\" (French), \"hu\" (Hungarian), \"es\" (Spanish), \"iw\" (Hebrew), \"zh\" (Chinese), \"cs\" (Czech), \"si\" (Sinhala), \"ja\" (Japanese), \"pl\" (Polish), \"sr\" (Serbian)",
+      "locations": [
+        "app/src/main/res/values/strings.xml"
+      ],
+      "count": 1
+    },
+    {
+      "id": "MissingTranslation",
+      "severity": "Error",
+      "message": "\"plus_github_title\" is not translated in \"de\" (German), \"sv\" (Swedish), \"pt\" (Portuguese), \"af\" (Afrikaans), \"el\" (Greek), \"it\" (Italian), \"fr\" (French), \"hu\" (Hungarian), \"es\" (Spanish), \"iw\" (Hebrew), \"zh\" (Chinese), \"cs\" (Czech), \"si\" (Sinhala), \"ja\" (Japanese), \"pl\" (Polish), \"sr\" (Serbian)",
+      "locations": [
+        "app/src/main/res/values/strings.xml"
+      ],
+      "count": 1
+    },
+    {
+      "id": "MissingTranslation",
+      "severity": "Error",
+      "message": "\"theme_charcoal_sage\" is not translated in \"de\" (German), \"sv\" (Swedish), \"pt\" (Portuguese), \"af\" (Afrikaans), \"el\" (Greek), \"it\" (Italian), \"fr\" (French), \"hu\" (Hungarian), \"es\" (Spanish), \"iw\" (Hebrew), \"zh\" (Chinese), \"cs\" (Czech), \"si\" (Sinhala), \"ja\" (Japanese), \"pl\" (Polish), \"sr\" (Serbian)",
+      "locations": [
+        "app/src/main/res/values/custom_dark_themes.xml"
+      ],
+      "count": 1
+    },
+    {
+      "id": "MissingTranslation",
+      "severity": "Error",
+      "message": "\"theme_graphite_amber\" is not translated in \"de\" (German), \"sv\" (Swedish), \"pt\" (Portuguese), \"af\" (Afrikaans), \"el\" (Greek), \"it\" (Italian), \"fr\" (French), \"hu\" (Hungarian), \"es\" (Spanish), \"iw\" (Hebrew), \"zh\" (Chinese), \"cs\" (Czech), \"si\" (Sinhala), \"ja\" (Japanese), \"pl\" (Polish), \"sr\" (Serbian)",
+      "locations": [
+        "app/src/main/res/values/custom_dark_themes.xml"
+      ],
+      "count": 1
+    },
+    {
+      "id": "MissingTranslation",
+      "severity": "Error",
+      "message": "\"theme_midnight_cyan\" is not translated in \"de\" (German), \"sv\" (Swedish), \"pt\" (Portuguese), \"af\" (Afrikaans), \"el\" (Greek), \"it\" (Italian), \"fr\" (French), \"hu\" (Hungarian), \"es\" (Spanish), \"iw\" (Hebrew), \"zh\" (Chinese), \"cs\" (Czech), \"si\" (Sinhala), \"ja\" (Japanese), \"pl\" (Polish), \"sr\" (Serbian)",
+      "locations": [
+        "app/src/main/res/values/custom_dark_themes.xml"
+      ],
+      "count": 1
+    },
+    {
+      "id": "MissingTranslation",
+      "severity": "Error",
+      "message": "\"toggle_filter_show\" is not translated in \"de\" (German), \"sv\" (Swedish), \"pt\" (Portuguese), \"af\" (Afrikaans), \"el\" (Greek), \"it\" (Italian), \"fr\" (French), \"hu\" (Hungarian), \"es\" (Spanish), \"iw\" (Hebrew), \"zh\" (Chinese), \"cs\" (Czech), \"si\" (Sinhala), \"ja\" (Japanese), \"pl\" (Polish), \"sr\" (Serbian)",
+      "locations": [
+        "app/src/main/res/values/strings.xml"
+      ],
+      "count": 1
+    }
+  ]
+}
