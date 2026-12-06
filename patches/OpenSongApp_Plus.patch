@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3a1768b..a3a1380 100644
+index 3a1768b..e9e40a1 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3a1768b..a3a1380 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 510     // Also change in wear if we need to update that as well
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionCode = 523     // Plus build
-+        versionName = '7.0.5-plus.13' // Plus build
++        versionCode = 524     // Plus build
++        versionName = '7.0.5-plus.14' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -125,10 +125,10 @@ index e7a59ff..0e7ddfa 100644
                      "displayChords", b);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 new file mode 100644
-index 0000000..881da4a
+index 0000000..30a50c5
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
-@@ -0,0 +1,205 @@
+@@ -0,0 +1,216 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import android.content.Context;
@@ -223,22 +223,13 @@ index 0000000..881da4a
 +                main.getPreferences().getMyPreferenceInt("chordFormat",1):main.getSong().getDetectedChordFormat();
 +        String query="$"+chord+"$";
 +        ChordDirectory dir=main.getChordDirectory();
-+        String code;
-+        switch(instrument){
-+            case "p":code=dir.pianoChords(format,query);break;
-+            case "u":code=dir.ukuleleChords(format,query);break;
-+            case "m":code=dir.mandolinChords(format,query);break;
-+            case "b":code=dir.banjo4stringChords(format,query);break;
-+            case "B":code=dir.banjo5stringChords(format,query);break;
-+            case "c":code=dir.cavaquinhoChords(format,query);break;
-+            default:instrument="g";code=dir.guitarChords(format,query);
-+        }
++        final boolean guitar = "g".equals(instrument);
++        String code = guitar ? dir.guitarChords(format,query) : dir.pianoChords(format,query);
 +        String custom=main.getSong().getCustomchords();
++        String diagramInstrument=guitar?"g":"p";
 +        if(custom!=null)for(String entry:custom.split(" ")){
-+            if(entry.endsWith("_"+instrument+"_"+chord)){code=entry;break;}
++            if(entry.endsWith("_"+diagramInstrument+"_"+chord)){code=entry;break;}
 +        }
-+        final String selectedInstrument=instrument;
-+        final String originalCode=code;
 +        int textColor=main.getPalette().textColor;
 +        int bg=main.getPalette().surface;
 +        LinearLayout panel=new LinearLayout(c);panel.setOrientation(LinearLayout.VERTICAL);
@@ -247,13 +238,13 @@ index 0000000..881da4a
 +        background.setStroke(dp(c,1),main.getPalette().borderColor==0?textColor:main.getPalette().borderColor);panel.setBackground(background);
 +        TextView title=new TextView(c);title.setText(chord);title.setTextSize(23);title.setTextColor(textColor);title.setGravity(Gravity.CENTER);
 +        panel.addView(title);
-+        final List<int[]> variants="g".equals(instrument)?GuitarVoicings.variants(chord,code):java.util.Collections.emptyList();
++        final List<int[]> variants=guitar?GuitarVoicings.variants(chord,code):PianoVoicings.variants(format,chord,code);
 +        int[] index={0};
 +        LinearLayout controls=new LinearLayout(c);controls.setGravity(Gravity.CENTER);
 +        TextView counter=new TextView(c);counter.setTextColor(textColor);counter.setGravity(Gravity.CENTER);
 +        AppCompatImageButton listen=new AppCompatImageButton(c);listen.setImageResource(android.R.drawable.ic_lock_silent_mode_off);listen.setContentDescription(c.getString(R.string.custom_chord_listen));
 +        listen.setBackgroundColor(android.graphics.Color.TRANSPARENT);listen.setColorFilter(textColor);
-+        if(!variants.isEmpty()){
++        if(guitar && !variants.isEmpty()){
 +            Fretboard board=new Fretboard(c,textColor,anchor.getCurrentTextColor());
 +            board.frets=variants.get(0);panel.addView(board,new LinearLayout.LayoutParams(-1,dp(c,172)));
 +            Runnable refresh=()->{board.frets=variants.get(index[0]);board.invalidate();counter.setText((index[0]+1)+" / "+variants.size());StringBuilder fingering=new StringBuilder();for(int f:board.frets)fingering.append(f<0?"x":f+" ").append(f<0?" ":"");title.setText(chord+"   "+fingering.toString().trim());};
@@ -267,11 +258,31 @@ index 0000000..881da4a
 +            controls.addView(counter,new LinearLayout.LayoutParams(0,-2,1));
 +            controls.addView(next,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
 +            refresh.run();
-+        }else if(!"g".equals(instrument)&&code!=null&&!code.isEmpty()&&!code.startsWith("_")){
-+            android.view.LayoutInflater inflater=android.view.LayoutInflater.from(c);
-+            LinearLayout diagram="p".equals(instrument)?main.getChordDisplayProcessing().getChordDiagramPiano(inflater,chord,code):main.getChordDisplayProcessing().getChordDiagram(inflater,chord,code);
-+            if(diagram!=null){panel.addView(diagram);controls.addView(listen,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
-+                listen.setOnClickListener(v->{main.getMidi().setMidiInstrument(selectedInstrument);main.getMidi().playMidiNotes(originalCode,"standard",70,0);});}
++        }else if(!guitar && !variants.isEmpty()){
++            PianoKeyboard keyboard=new PianoKeyboard(c,anchor.getCurrentTextColor());
++            panel.addView(keyboard,new LinearLayout.LayoutParams(-1,dp(c,172)));
++            Runnable refresh=()->{
++                int[] notes=variants.get(index[0]);
++                String[] labels=PianoVoicings.labels(format,notes);
++                keyboard.setNotes(notes,labels);
++                counter.setText((index[0]+1)+" / "+variants.size());
++                title.setText(chord+"   "+android.text.TextUtils.join(" ",labels));
++            };
++            AppCompatImageButton prev=arrow(c,textColor,R.drawable.custom_chord_prev,R.string.custom_chord_previous);
++            AppCompatImageButton next=arrow(c,textColor,R.drawable.custom_chord_next,R.string.custom_chord_next);
++            prev.setOnClickListener(v->{index[0]=(index[0]+variants.size()-1)%variants.size();refresh.run();});
++            next.setOnClickListener(v->{index[0]=(index[0]+1)%variants.size();refresh.run();});
++            listen.setOnClickListener(v->{
++                main.getMidi().setUsePianoNotes(true);
++                main.getMidi().playMidiNotes(PianoVoicings.encode(variants.get(index[0])),"standard",70,0);
++            });
++            controls.addView(listen,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
++            controls.addView(prev,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
++            controls.addView(counter,new LinearLayout.LayoutParams(0,-2,1));
++            controls.addView(next,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
++            prev.setEnabled(variants.size()>1);
++            next.setEnabled(variants.size()>1);
++            refresh.run();
 +        }else{
 +            TextView unavailable=new TextView(c);unavailable.setText(R.string.custom_chord_unavailable);unavailable.setTextColor(textColor);panel.addView(unavailable);
 +        }
@@ -4998,3 +5009,377 @@ v-!{*$1#+qK02bzj{_hMtZTZ&YJFGhaGkA>bWCJ?14<jd~ELksZ8v6eL%hFKN
 literal 0
 HcmV?d00001
 
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoKeyboard.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoKeyboard.java
+new file mode 100644
+index 0000000..fb64eb6
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoKeyboard.java
+@@ -0,0 +1,157 @@
++package com.garethevans.church.opensongtablet.chords;
++
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Paint;
++import android.view.View;
++
++import androidx.core.graphics.ColorUtils;
++
++/** Read-only piano diagram; note positions and labels are both indexed by MIDI pitch. */
++public final class PianoKeyboard extends View {
++    private static final int[] WHITE_INDEX = {0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6};
++    private static final boolean[] BLACK = {
++            false, true, false, true, false, false, true, false, true, false, true, false
++    };
++    private static final String[] NOTE_NAMES = {
++            "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"
++    };
++    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final int accent;
++    private final int labelColor;
++    private int[] notes = new int[0];
++    private String[] labels = new String[0];
++    private int firstOctave = 5;
++    private int octaveCount = 2;
++
++    public PianoKeyboard(Context context, int accent) {
++        super(context);
++        this.accent = accent | 0xff000000;
++        labelColor = ColorUtils.calculateLuminance(this.accent) > 0.179
++                ? Color.BLACK : Color.WHITE;
++        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
++    }
++
++    public void setNotes(int[] midiNotes, String[] noteLabels) {
++        notes = midiNotes == null ? new int[0] : midiNotes.clone();
++        labels = noteLabels == null ? new String[0] : noteLabels.clone();
++        int lowest = 128;
++        int highest = -1;
++        StringBuilder description = new StringBuilder();
++        for (int i = 0; i < notes.length; i++) {
++            int note = notes[i];
++            if (note < 0 || note > 127) continue;
++            lowest = Math.min(lowest, note);
++            highest = Math.max(highest, note);
++            if (description.length() > 0) description.append(", ");
++            description.append(labelAt(i)).append(' ').append(note / 12 - 1);
++        }
++        if (highest >= 0) {
++            firstOctave = Math.min(lowest / 12, 9);
++            octaveCount = Math.max(2, highest / 12 - firstOctave + 1);
++        } else {
++            firstOctave = 5;
++            octaveCount = 2;
++        }
++        setContentDescription(description.toString());
++        invalidate();
++    }
++
++    private String labelAt(int index) {
++        if (index < labels.length && labels[index] != null && !labels[index].isEmpty()) {
++            return labels[index];
++        }
++        return NOTE_NAMES[notes[index] % 12];
++    }
++
++    // Centers are in units of one white key, measured from the first C.
++    // Shared by keyboard and marker rendering; package access for geometry tests.
++    static float keyCenterInWhiteUnits(int midiNote, int firstOctave) {
++        int pitch = midiNote % 12;
++        return 7 * (midiNote / 12 - firstOctave) + WHITE_INDEX[pitch]
++                + (BLACK[pitch] ? 1f : 0.5f);
++    }
++
++    private float dp(float value) {
++        return value * getResources().getDisplayMetrics().density;
++    }
++
++    @Override
++    protected void onDraw(Canvas canvas) {
++        super.onDraw(canvas);
++        float inset = dp(2);
++        float left = getPaddingLeft() + inset;
++        float top = getPaddingTop() + dp(8);
++        float width = getWidth() - left - getPaddingRight() - inset;
++        float height = getHeight() - top - getPaddingBottom() - dp(8);
++        if (width <= 0 || height <= 0) return;
++
++        final int whiteCount = octaveCount * 7;
++        final float whiteWidth = width / whiteCount;
++        final float blackWidth = whiteWidth * 0.66f;
++        final float blackHeight = height * 0.61f;
++        final float line = Math.min(dp(0.75f), whiteWidth * 0.07f);
++        final int edgeColor = 0xff424242;
++        paint.setStyle(Paint.Style.FILL);
++        paint.setColor(0xfffafafa);
++        canvas.drawRect(left, top, left + width, top + height, paint);
++
++        // Draw white keys before black keys, with contiguous white-key geometry.
++        paint.setColor(edgeColor);
++        paint.setStrokeWidth(line);
++        for (int i = 0; i <= whiteCount; i++) {
++            float x = left + whiteWidth * i;
++            canvas.drawLine(x, top, x, top + height, paint);
++        }
++        canvas.drawLine(left, top, left + width, top, paint);
++        canvas.drawLine(left, top + height, left + width, top + height, paint);
++
++        paint.setColor(0xff181818);
++        for (int octave = 0; octave < octaveCount; octave++) {
++            for (int pitch = 0; pitch < 12; pitch++) {
++                if (!BLACK[pitch]) continue;
++                float x = left + keyCenterInWhiteUnits((firstOctave + octave) * 12 + pitch,
++                        firstOctave) * whiteWidth;
++                canvas.drawRect(x - blackWidth / 2, top, x + blackWidth / 2,
++                        top + blackHeight, paint);
++            }
++        }
++
++        // Mark the exact physical key for each MIDI pitch. Never index by note-list order.
++        paint.setTextAlign(Paint.Align.CENTER);
++        for (int i = 0; i < notes.length; i++) {
++            int note = notes[i];
++            if (note < 0 || note > 127) continue;
++            int octave = note / 12 - firstOctave;
++            if (octave < 0 || octave >= octaveCount) continue;
++            int pitch = note % 12;
++            boolean black = BLACK[pitch];
++            float x = left + keyCenterInWhiteUnits(note, firstOctave) * whiteWidth;
++            float y = top + (black ? blackHeight * 0.78f : height * 0.84f);
++            float radius = Math.min((black ? blackWidth : whiteWidth) * 0.43f,
++                    height * (black ? 0.12f : 0.13f));
++
++            paint.setStyle(Paint.Style.FILL);
++            paint.setColor(accent);
++            canvas.drawCircle(x, y, radius, paint);
++
++            // A fine outline keeps dark accents visible on black keys and light accents
++            // visible on white keys; the text itself uses the contrasting color.
++            paint.setStyle(Paint.Style.STROKE);
++            paint.setColor(labelColor);
++            paint.setStrokeWidth(Math.min(dp(0.6f), radius * 0.12f));
++            canvas.drawCircle(x, y, radius, paint);
++
++            paint.setStyle(Paint.Style.FILL);
++            paint.setColor(labelColor);
++            paint.setTextSize(radius * 1.25f);
++            String label = labelAt(i);
++            float labelWidth = paint.measureText(label);
++            if (labelWidth > radius * 1.72f) {
++                paint.setTextSize(paint.getTextSize() * radius * 1.72f / labelWidth);
++            }
++            canvas.drawText(label, x, y - (paint.ascent() + paint.descent()) / 2, paint);
++        }
++    }
++}
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoVoicings.java
+new file mode 100644
+index 0000000..b7d41d3
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoVoicings.java
+@@ -0,0 +1,205 @@
++package com.garethevans.church.opensongtablet.chords;
++
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.List;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
++
++/** Piano pitch-class voicings and the exact MIDI pitches used to display and play them. */
++public final class PianoVoicings {
++    private static final int BASE = 48; // Same starting MIDI note as the upstream piano preview.
++    private static final String[] SHARPS = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
++    private static final String[] LATIN = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
++    private static final String[] EURO = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "B", "H"};
++    private static final String[] GERMAN = {"C", "Cis", "D", "Es", "E", "F", "Fis", "G", "As", "A", "B", "H"};
++    private static final String[] GERMAN_B = {"C", "Cis", "D", "Es", "E", "F", "Fis", "G", "As", "A", "Bes", "B"};
++    private static final Pattern STANDARD_CHORD = Pattern.compile("^([A-GH][#b]?)(.*)$");
++    private static final Pattern EURO_CHORD = Pattern.compile("^([A-GHa-gh](?:is|es|s(?!us)|#|b)?)(.*)$");
++
++    private PianoVoicings() {}
++
++    public static String note(int format, int midi) {
++        String[] names = format == 2 ? EURO : format == 3 ? GERMAN : format == 7 ? GERMAN_B : LATIN;
++        return names[pitchClass(midi)];
++    }
++
++    public static String[] labels(int format, int[] notes) {
++        String[] result = new String[notes.length];
++        for (int i = 0; i < notes.length; i++) result[i] = note(format, notes[i]);
++        return result;
++    }
++
++    /** Midi.playMidiNotes accepts explicit note names. In its internal array C0 is MIDI 0. */
++    public static String encode(int[] notes) {
++        StringBuilder out = new StringBuilder();
++        for (int midi : notes) {
++            if (midi < 0 || midi > 127) throw new IllegalArgumentException("Invalid MIDI pitch");
++            if (out.length() > 0) out.append(',');
++            out.append(SHARPS[pitchClass(midi)]).append(midi / 12);
++        }
++        return out.toString();
++    }
++
++    public static List<int[]> variants(int format, String chord, String pianoCode) {
++        List<int[]> out = new ArrayList<>();
++        if (chord == null || chord.trim().isEmpty()) return out;
++        String name = chord.trim().replace('♯', '#').replace('♭', 'b');
++        int bass = -1;
++        // The upstream dictionary discards explicit slash bass; recover it from the displayed chord.
++        // A numeric extension such as m7/b5 or 6/9 is not a slash bass.
++        int slash = name.lastIndexOf('/');
++        if (slash >= 0) {
++            int candidate = parsePitch(format, name.substring(slash + 1));
++            if (candidate >= 0) {
++                bass = candidate;
++                name = name.substring(0, slash);
++            }
++        }
++        // Upstream treats 6/9 as a slash chord, and add2 as sus2. Repair these two
++        // unambiguous explicit chord symbols if the dictionary lost one or more tones.
++        int[] original = decodeDirectory(pianoCode);
++        if (name.endsWith("6/9") || name.endsWith("add2")) {
++            int[] exact = fallback(format, name);
++            if (exact != null && !containsAllPitchClasses(original, exact)) original = exact;
++        }
++        if (original == null) original = fallback(format, name);
++        if (original == null || original.length == 0) return out;
++
++        // Keep every pitch class present in the upstream/custom first voicing, adding slash bass if needed.
++        int mask = 0;
++        List<Integer> order = new ArrayList<>();
++        for (int midi : original) {
++            int pc = pitchClass(midi);
++            if ((mask & (1 << pc)) == 0) order.add(pc);
++            mask |= 1 << pc;
++        }
++        if (bass >= 0) {
++            mask |= 1 << bass;
++            // Never offer an inversion with a bass different from the explicit slash note.
++            if (pitchClass(original[0]) == bass) out.add(original);
++            addDistinct(out, closePosition(mask, bass));
++        } else {
++            out.add(original);
++            for (Integer pc : order) {
++                if (pc != pitchClass(original[0])) addDistinct(out, closePosition(mask, pc));
++            }
++        }
++        return out;
++    }
++
++    private static boolean containsAllPitchClasses(int[] notes, int[] expected) {
++        if (notes == null) return false;
++        int mask = 0;
++        for (int note : notes) mask |= 1 << pitchClass(note);
++        for (int note : expected) if ((mask & (1 << pitchClass(note))) == 0) return false;
++        return true;
++    }
++
++    private static void addDistinct(List<int[]> out, int[] notes) {
++        for (int[] old : out) if (Arrays.equals(old, notes)) return;
++        out.add(notes);
++    }
++
++    private static int[] closePosition(int mask, int bass) {
++        int[] notes = new int[Integer.bitCount(mask)];
++        int i = 0;
++        for (int interval = 0; interval < 12; interval++) {
++            if ((mask & (1 << pitchClass(bass + interval))) != 0) notes[i++] = BASE + bass + interval;
++        }
++        return notes;
++    }
++
++    /** Upstream ChordDirectory and custom piano chord codes contain ordered canonical note names. */
++    private static int[] decodeDirectory(String code) {
++        if (code == null || code.isEmpty() || code.startsWith("_")) return null;
++        int underscore = code.indexOf('_');
++        String[] names = (underscore < 0 ? code : code.substring(0, underscore)).split(",", -1);
++        if (names.length == 0 || names.length > 24) return null;
++        int[] notes = new int[names.length];
++        for (int i = 0; i < names.length; i++) {
++            int pc = parsePitch(1, names[i]); // Directory output always uses standard B, not European B/H.
++            if (pc < 0) return null;
++            int midi = BASE + pc;
++            if (i > 0) while (midi <= notes[i - 1]) midi += 12;
++            if (midi > 127) return null;
++            notes[i] = midi;
++        }
++        return notes;
++    }
++
++    /** A limited, explicit set of common chord types absent from the original piano dictionary. */
++    private static int[] fallback(int format, String name) {
++        Matcher m = (format == 3 || format == 7 ? EURO_CHORD : STANDARD_CHORD).matcher(name);
++        if (!m.matches()) return null;
++        int root = parsePitch(format, m.group(1));
++        if (root < 0) return null;
++        String quality = m.group(2);
++        if ((format == 3 || format == 7) && Character.isLowerCase(m.group(1).charAt(0))) quality = "m" + quality;
++        int[] intervals;
++        switch (quality) {
++            case "": case "maj": case "major": intervals = new int[]{0,4,7}; break;
++            case "m": case "min": intervals = new int[]{0,3,7}; break;
++            case "5": intervals = new int[]{0,7}; break;
++            case "7": intervals = new int[]{0,4,7,10}; break;
++            case "maj7": case "7M": intervals = new int[]{0,4,7,11}; break;
++            case "m7": case "min7": intervals = new int[]{0,3,7,10}; break;
++            case "6": intervals = new int[]{0,4,7,9}; break;
++            case "m6": intervals = new int[]{0,3,7,9}; break;
++            case "sus": case "sus4": intervals = new int[]{0,5,7}; break;
++            case "2": case "sus2": intervals = new int[]{0,2,7}; break;
++            case "add2": intervals = new int[]{0,2,4,7}; break;
++            case "add9": intervals = new int[]{0,4,7,14}; break;
++            case "dim": case "o": intervals = new int[]{0,3,6}; break;
++            case "dim7": case "o7": intervals = new int[]{0,3,6,9}; break;
++            case "m7b5": case "m7/b5": case "ø": case "ø7": intervals = new int[]{0,3,6,10}; break;
++            case "aug": case "+": intervals = new int[]{0,4,8}; break;
++            case "7#5": case "7+": intervals = new int[]{0,4,8,10}; break;
++            case "9": intervals = new int[]{0,4,7,10,14}; break;
++            case "m9": case "min9": intervals = new int[]{0,3,7,10,14}; break;
++            case "maj9": intervals = new int[]{0,4,7,11,14}; break;
++            case "11": intervals = new int[]{0,4,7,10,14,17}; break;
++            case "m11": intervals = new int[]{0,3,7,10,14,17}; break;
++            case "13": intervals = new int[]{0,4,7,10,14,17,21}; break;
++            case "m13": intervals = new int[]{0,3,7,10,14,17,21}; break;
++            case "6/9": case "69": intervals = new int[]{0,4,7,9,14}; break;
++            default: return null;
++        }
++        int[] notes = new int[intervals.length];
++        for (int i = 0; i < intervals.length; i++) notes[i] = BASE + root + intervals[i];
++        return notes;
++    }
++
++    private static int pitchClass(int midi) { return (midi % 12 + 12) % 12; }
++
++    /** Parse a displayed note, with B/H semantics determined by the selected OpenSongApp format. */
++    private static int parsePitch(int format, String name) {
++        if (name == null || name.length() == 0) return -1;
++        char root = Character.toUpperCase(name.charAt(0));
++        int pc;
++        switch (root) {
++            case 'C': pc = 0; break;
++            case 'D': pc = 2; break;
++            case 'E': pc = 4; break;
++            case 'F': pc = 5; break;
++            case 'G': pc = 7; break;
++            case 'A': pc = 9; break;
++            case 'B': pc = format == 2 || format == 3 ? 10 : 11; break;
++            case 'H': pc = 11; break;
++            default: return -1;
++        }
++        String accidental = name.substring(1);
++        if (accidental.isEmpty()) return pc;
++        if (accidental.equals("#") || accidental.equals("♯")) return pitchClass(pc + 1);
++        if (accidental.equals("b") || accidental.equals("♭")) {
++            // Tolerate Bb in a Euro song as the same pitch as Euro B.
++            if (root == 'B' && pc == 10) return 10;
++            return pitchClass(pc - 1);
++        }
++        if (format == 3 || format == 7) {
++            if (accidental.equals("is")) return pitchClass(pc + 1);
++            if (accidental.equals("es") || accidental.equals("s")) return pitchClass(pc - 1);
++        }
++        return -1;
++    }
++}

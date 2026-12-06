@@ -4,6 +4,7 @@ All listed changes are modifications of OpenSongApp, originally developed by Gar
 
 | Version | Build | Date | Changes |
 |---|---:|---|---|
+| 7.0.5-plus.14 | 524 | 2026-12-06 | Piano chord diagrams with labeled keys, chord inversions, navigation and synchronized piano audio for non-guitar instruments; preserve guitar voicings. |
 | 7.0.5-plus.13 | 523 | 2026-12-06 | Restore original Google Fonts Developer API catalog mechanism using the project's own restricted API key; retain font preview initial-letter fix and Plus icon. |
 | 7.0.5-plus.12 | 522 | 2026-12-06 | Restore dynamic Google Fonts catalog via Developer API when configured, otherwise public website metadata; cache successful catalog for 24 hours and retain offline fallback. |
 | 7.0.5-plus.11 | 521 | 2026-12-06 | Restore font browsing without a developer API key using a curated downloadable-font catalog; select first available letter; new Graphite & Amber Plus launcher icon. |
