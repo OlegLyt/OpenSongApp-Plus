@@ -6,37 +6,74 @@ Licensed under [GNU General Public License version 3](LICENSE). Original copyrig
 
 ## Features
 
-- Toggle filtered song sections using page buttons, gestures or pedals.
-- Tap chords to view guitar fingerings at different fret positions and listen to them.
-- Graphite & Amber (default), Midnight & Cyan and Charcoal & Sage themes.
-- Independent capo reminder and five-second optional auto-hide.
-- Revised Ukrainian localization.
+Current version: **7.0.5-plus.13 (build 523)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
 
-## Source and reproducible build instructions
+- Toggle filtered song sections using page buttons, gestures or pedals; disable the filter when needed.
+- Tap chords to open instrument diagrams where available: horizontal guitar diagrams, multiple fret positions, note labels, open/muted string markers, arrow navigation and audio preview.
+- Graphite & Amber (default), Midnight & Cyan and Charcoal & Sage themes; independently configurable UI theme.
+- Capo reminder independent of chord display, with optional five-second auto-hide.
+- Revised Ukrainian localization, including drummer controls and preservation of legacy Ukrainian set labels.
+- Dynamic Google Fonts Developer API catalog, valid initial-letter preview and original Google Play services font downloading.
+- Plus launcher icon and dedicated repository link in About, preserving the upstream link.
+- YouTube sharing startup fix.
 
-This repository contains the modifications as a cumulative patch against the upstream revision `5fb7890cdb6c198be08c17f89951db63a29b9687` (7.0.5, build 510). Upstream source is available at the link above. All modifications are under GPL-3.0; obtain the exact upstream revision and apply the corresponding patch from the desired Plus release tag.
+## Source and local build instructions
 
-Install JDK 21 and Android SDK platform and build tools 37.0.0, then run:
+Use the exact Plus release tag and pinned upstream revision. The downloadable matching source ZIP is already patched; do not apply the patch again to that archive. The following procedure instead starts from the Plus repository.
+
+The pinned upstream build configuration declares Gradle Wrapper 9.8.2, Android Gradle Plugin 9.5.3, Kotlin Gradle plugin 2.4.0 (Kotlin stdlib 2.2.10), Kotlin JVM toolchain 17, Java source/target 1.8, compileSdk/targetSdk 37 and minSdk 19 (a configured minimum, not a tested compatibility guarantee). CI uses Temurin JDK 21 and Ubuntu 24.04. Install JDK 21, provision the Java 17 toolchain as required by Gradle, and install Android SDK packages `platform-tools`, `platforms;android-37.0` and `build-tools;37.0.0`.
+
+See the pinned upstream [app build configuration](https://github.com/thebigg73/OpenSongTablet/blob/5fb7890cdb6c198be08c17f89951db63a29b9687/app/build.gradle), [root build configuration](https://github.com/thebigg73/OpenSongTablet/blob/5fb7890cdb6c198be08c17f89951db63a29b9687/build.gradle), [Gradle wrapper](https://github.com/thebigg73/OpenSongTablet/blob/5fb7890cdb6c198be08c17f89951db63a29b9687/gradle/wrapper/gradle-wrapper.properties) and [CI workflow](.github/workflows/android.yml).
 
 ```sh
-git clone https://github.com/thebigg73/OpenSongTablet.git upstream
+git clone https://github.com/OlegLyt/OpenSongApp-Plus.git
+cd OpenSongApp-Plus
+git checkout v7.0.5-plus.13
+git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
 git -C upstream checkout 5fb7890cdb6c198be08c17f89951db63a29b9687
 git -C upstream apply --check "$PWD/patches/OpenSongApp_Plus.patch"
 git -C upstream apply "$PWD/patches/OpenSongApp_Plus.patch"
 cd upstream
 sed -i '/^org.gradle.java.home=/d' gradle.properties
+```
+
+Choose another release tag if building another published version. For Plus 13, enable the [Web Fonts Developer API](https://developers.google.com/fonts/docs/developer_api) in your own Google Cloud project and restrict your own key to that API. In the upstream directory, add the following property to your private `local.properties` (replace the placeholder with your own key using a local editor):
+
+```properties
+GOOGLE_FONTS_API_KEY=<your own API key>
+```
+
+Do not commit the key or expose it in logs. The key is embedded in BuildConfig and can be recovered from a distributed APK; API restrictions and quota controls remain important. CI requires a nonempty key and checks that the Developer API returns at least 100 catalog entries before building. A local build without a key does not provide the intended dynamic catalog.
+
+```sh
 bash gradlew :app:assembleRelease --no-daemon --console=plain
 ```
 
-An unsigned APK is produced without a private signing key. Sign your own builds with your own Android signing certificate before installing. The maintainer's private signing key is not part of the source. See [SIGNING.md](SIGNING.md).
+Without private signing configuration, the Release APK is unsigned. Sign your local builds with your own Android signing certificate before installing. Such builds cannot update the maintainer-signed Plus application unless their signing certificate matches. The workflow excludes the maintainer's signing secrets and the injected Plus API key from the source archive. A historical commented key literal inherited from upstream is a separate unresolved review item; its validity has not been checked. These instructions aim to build the corresponding application, not to promise byte-for-byte identical APKs. See [SIGNING.md](SIGNING.md).
 
-## Distribution
+## Distribution and verification
 
-The [Actions](https://github.com/OlegLyt/OpenSongApp-Plus/actions) workflow builds the application from the owner's main branch. Private builds remain available. Public builds and automatic GitHub Releases require the repository variable `PUBLIC_RELEASES_ENABLED=true`, which must remain unset until third-party redistribution clearance is documented. Each public release then includes the signed APK, exact modified source archive, and SHA-256 checksums. For each publicly distributed binary, corresponding source must be made available as required by GPL-3.0 section 6, including the exact modifications and build instructions. Third-party components retain their respective licenses; see [THIRD_PARTY.md](THIRD_PARTY.md).
+The [Actions workflow](.github/workflows/android.yml) runs on changes to patches on main or manual dispatch. Documentation-only pushes do not trigger APK assembly. The entire signing/build job is gated to the owner's main branch and requires a private repository or `PUBLIC_RELEASES_ENABLED=true`. In a public repository that flag also enables automatic GitHub Releases. Existing release tags are not overwritten.
 
-## Installing and migration
+Public APKs have already been released, including [Plus 13](https://github.com/OlegLyt/OpenSongApp-Plus/releases/tag/v7.0.5-plus.13). The flag and successful CI are technical controls, not evidence of redistribution clearance. The outstanding legal conditions and recommended next actions are recorded in [THIRD_PARTY.md](THIRD_PARTY.md); public binary distribution is not established to be fully cleared. Further public binary releases should be deferred pending resolution and maintainer approval of the appropriate remediation.
 
-Android application ID: `com.garethevans.church.opensongtablet.plus`. When migrating from the original or older Custom application, export your profile, verify backups, grant Plus access to the OpenSong folder and restore the profile. Do not delete the previous application before verifying migration. Official maintainer-signed Plus releases with the same application ID and signing certificate can update in place.
+The workflow archives the patched source before inserting the Google Fonts API key, assembles Release, signs with the permanent maintainer key, verifies signature/certificate fingerprint, application ID and the absence of the debuggable flag, and uploads APK and source artifacts. A new public release includes the signed APK, modified source ZIP and SHA256SUMS.txt. It validates the versionName format but does not assert the expected numeric versionCode. It does not run a separate functional test stage. See [GPL-3.0 section 6](https://www.gnu.org/licenses/gpl-3.0.html) for corresponding-source obligations; packaging a source ZIP alone does not establish complete compliance.
+
+## Testing status and proposed next steps
+
+The latest application build passed CI ([run 20](https://github.com/OlegLyt/OpenSongApp-Plus/actions/runs/47615076002)); this does not establish functional correctness. Separate automated tests are proposed, not implemented:
+
+1. In a separate unsigned CI job without release secrets, run Android lint and JVM unit tests (`:app:lintDebug`, `:app:testDebugUnitTest`). Cover chord/note mapping, section navigation, XML and localization resources, capo timing and font catalog parsing with mocked responses.
+2. Add an Android emulator instrumentation job (`:app:connectedDebugAndroidTest`) for song import, chord popup, UI themes, language changes and offline/error paths. Keep live API smoke checks separate from deterministic tests.
+3. Make successful checks a prerequisite to future release signing and publication after the tests are implemented; verify migration, update, audio, gestures/pedals and font download manually on real devices.
+
+See [Android command-line testing](https://developer.android.com/studio/test/command-line). No new tests or workflow changes are made by this documentation revision.
+
+## Installing, updating and migration
+
+Android application ID: `com.garethevans.church.opensongtablet.plus`. For an existing maintainer-signed APK, the checksum and release information are available in the corresponding [release](https://github.com/OlegLyt/OpenSongApp-Plus/releases), subject to the unresolved distribution review above. Verify the checksum and signing certificate (see [SIGNING.md](SIGNING.md)). Android allows in-place updates with the same application ID, compatible signing certificate and non-decreasing versionCode. Back up data before updating.
+
+When migrating from the original or older Custom application, export your profile and verify backups, install Plus alongside the previous application, grant Plus access to the OpenSong folder and restore the profile. Verify songs, settings and functionality before uninstalling the previous application. A different application ID does not migrate private app data automatically. Actual migration must be checked on the target device.
 
 ## Issues and contributions
 
