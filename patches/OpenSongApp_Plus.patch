@@ -1483,6 +1483,7 @@ diff --git a/app/src/main/res/layout/settings_about.xml b/app/src/main/res/layou
          </LinearLayout>
      </ScrollView>
  </LinearLayout>
+\ No newline at end of file
 diff --git a/app/src/main/res/layout/settings_chords_format.xml b/app/src/main/res/layout/settings_chords_format.xml
 index 70bfcf3..6c85940 100644
 --- a/app/src/main/res/layout/settings_chords_format.xml
