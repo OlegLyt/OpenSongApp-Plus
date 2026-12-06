@@ -176,18 +176,29 @@ public final class BoundedMainActivity implements AutoCloseable {
     public static void dismissPopup() throws Exception {
         String listen = InstrumentationRegistry.getInstrumentation().getTargetContext()
                 .getString(R.string.custom_chord_listen);
-        await("focused chord popup", 10000, () -> {
+        await("visible chord popup", 10000, () -> findWindowView(description(listen)) != null);
+        // The emulator has already demonstrated that the visible controls can work
+        // without window focus. Dispatch real BACK key events through that popup's
+        // own decor, testing its dismissal handler without system focus arbitration.
+        View popupRoot = onMain(() -> {
             View button = findWindowView(description(listen));
-            return button != null && button.hasWindowFocus();
+            assertNotNull("Visible chord popup", button);
+            View root = button.getRootView();
+            assertTrue("Popup root attached", root.isAttachedToWindow());
+            ViewGroup.LayoutParams params = root.getLayoutParams();
+            assertTrue("Expected a real window root", params instanceof android.view.WindowManager.LayoutParams);
+            assertEquals("Chord popup window must be focusable", 0,
+                    ((android.view.WindowManager.LayoutParams) params).flags
+                            & android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+            long now = SystemClock.uptimeMillis();
+            assertTrue("Popup must handle BACK down", root.dispatchKeyEvent(
+                    new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0)));
+            assertTrue("Popup must handle BACK up", root.dispatchKeyEvent(
+                    new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0)));
+            return root;
         });
-        // Send BACK to the actual focused popup window without a global idle wait.
-        long now = SystemClock.uptimeMillis();
-        android.app.UiAutomation automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        assertTrue("BACK down injection", automation.injectInputEvent(
-                new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0), false));
-        assertTrue("BACK up injection", automation.injectInputEvent(
-                new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0), false));
-        await("chord popup dismissed", 10000, () -> findWindowView(description(listen)) == null);
+        await("chord popup detached and dismissed", 10000,
+                () -> !popupRoot.isAttachedToWindow() && findWindowView(description(listen)) == null);
     }
 
     @Override public void close() throws Exception {

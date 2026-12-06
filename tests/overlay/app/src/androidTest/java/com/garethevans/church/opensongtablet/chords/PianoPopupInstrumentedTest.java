@@ -3,10 +3,13 @@ package com.garethevans.church.opensongtablet.chords;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.View;
 import android.view.ViewGroup;
+import android.view.inspector.WindowInspector;
 import android.widget.TextView;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -20,6 +23,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 
 import static org.junit.Assert.*;
 
@@ -43,13 +47,121 @@ public class PianoPopupInstrumentedTest {
         });
     }
 
-    @Test public void pianoAndNonGuitarInstrumentUseSamePianoInversions() throws Exception {
+    // Look at the actual visible popup, rather than asking the production voicing
+    // generator what it would return. This keeps the integration assertions independent.
+    private static boolean visible(View view) {
+        return view.isAttachedToWindow() && view.isShown()
+                && view.getWindowVisibility() == View.VISIBLE
+                && view.getGlobalVisibleRect(new Rect());
+    }
+
+    private static View find(View view, Predicate<View> predicate) {
+        if (visible(view) && predicate.test(view)) return view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View result = find(group.getChildAt(i), predicate);
+                if (result != null) return result;
+            }
+        }
+        return null;
+    }
+
+    private static View popupRoot() {
+        String listen = InstrumentationRegistry.getInstrumentation().getTargetContext()
+                .getString(R.string.custom_chord_listen);
+        for (View root : WindowInspector.getGlobalWindowViews()) {
+            if (find(root, view -> listen.contentEquals(
+                    view.getContentDescription() == null ? "" : view.getContentDescription())) != null) {
+                return root;
+            }
+        }
+        throw new AssertionError("Chord popup is not visible");
+    }
+
+    private static String text(View view) {
+        return view instanceof TextView ? ((TextView) view).getText().toString() : "";
+    }
+
+    private static final class FrettedState {
+        final String shape;
+        final int index, count;
+
+        FrettedState(String shape, String counter) {
+            this.shape = shape;
+            String[] numbers = counter.split(" / ");
+            index = Integer.parseInt(numbers[0]);
+            count = Integer.parseInt(numbers[1]);
+        }
+    }
+
+    private static FrettedState assertFretted(int index, int[] tuning) throws Exception {
+        BoundedMainActivity.assertText(index + " / ", true);
+        return BoundedMainActivity.onMain(() -> {
+            View root = popupRoot();
+            assertNotNull("A visible fretboard must be used", find(root,
+                    view -> view.getClass().getSimpleName().equals("Fretboard")));
+            assertNull("A fretted instrument must not display a piano keyboard",
+                    find(root, view -> view instanceof PianoKeyboard));
+            View title = find(root, view -> text(view).startsWith("Am   "));
+            View counter = find(root, view -> text(view).matches("[0-9]+ / [0-9]+"));
+            assertNotNull("Actual chord title", title);
+            assertNotNull("Actual variant counter", counter);
+            FrettedState result = new FrettedState(text(title).substring("Am   ".length()), text(counter));
+            assertEquals(index, result.index);
+            assertTrue("There must be multiple playable Am fingerings", result.count >= 2);
+            String[] strings = result.shape.trim().split("\\s+");
+            assertEquals("Displayed string count must match the selected instrument", tuning.length, strings.length);
+            int actualMask = 0;
+            for (int i = 0; i < strings.length; i++) {
+                if (strings[i].equals("x")) continue;
+                int fret = Integer.parseInt(strings[i]);
+                assertTrue("Displayed fret must be nonnegative", fret >= 0);
+                actualMask |= 1 << ((tuning[i] + fret) % 12);
+            }
+            int expectedMask = (1 << 9) | (1 << 0) | (1 << 4); // A, C, E
+            assertEquals("Displayed fingering must sound the actual Am notes", expectedMask, actualMask);
+            return result;
+        });
+    }
+
+    private static void assertFrettedAlternatives(int[] tuning, String firstShape) throws Exception {
+        BoundedMainActivity.assertDescription(R.string.custom_chord_listen);
+        FrettedState first = assertFretted(1, tuning);
+        assertEquals("Expected familiar first Am fingering", firstShape, first.shape);
+        BoundedMainActivity.clickDescription(R.string.custom_chord_next);
+        FrettedState second = assertFretted(2, tuning);
+        assertEquals(first.count, second.count);
+        assertNotEquals("Next must display a distinct fingering", first.shape, second.shape);
+        BoundedMainActivity.clickDescription(R.string.custom_chord_previous);
+        assertEquals("Previous restores initial fingering", first.shape, assertFretted(1, tuning).shape);
+        BoundedMainActivity.clickDescription(R.string.custom_chord_previous);
+        FrettedState last = assertFretted(first.count, tuning);
+        assertNotEquals("Wrap-back must show a distinct last fingering", first.shape, last.shape);
+        BoundedMainActivity.clickDescription(R.string.custom_chord_next);
+        assertEquals("Wrap-forward restores initial fingering", first.shape, assertFretted(1, tuning).shape);
+    }
+
+    private static void assertPianoRoot() throws Exception {
+        BoundedMainActivity.assertText("1 / 3", false);
+        BoundedMainActivity.assertDescription("A 3, C 4, E 4");
+        BoundedMainActivity.onMain(() -> {
+            View root = popupRoot();
+            assertNotNull("A piano keyboard must be displayed", find(root, view -> view instanceof PianoKeyboard));
+            assertNull("Piano must not display a fretboard", find(root,
+                    view -> view.getClass().getSimpleName().equals("Fretboard")));
+            return null;
+        });
+    }
+
+    @Test public void preferredInstrumentControlsVoicingsAndDefaultSelection() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         SharedPreferences raw = context.getSharedPreferences("CurrentPreferences", Context.MODE_PRIVATE);
         boolean hadPopup = raw.contains("customChordPopup");
         boolean savedPopup = raw.getBoolean("customChordPopup", true);
         boolean hadFormat = raw.contains("chordFormatUsePreferred");
         boolean savedFormat = raw.getBoolean("chordFormatUsePreferred", true);
+        String savedDefault = raw.getString("chordInstrument", null);
 
         try (BoundedMainActivity scenario = BoundedMainActivity.launch()) {
             AtomicReference<TextView> chordRef = new AtomicReference<>();
@@ -64,6 +176,8 @@ public class PianoPopupInstrumentedTest {
                     activity.setSong(song);
                     activity.getPreferences().setMyPreferenceBoolean("customChordPopup", true);
                     activity.getPreferences().setMyPreferenceBoolean("chordFormatUsePreferred", false);
+                    // A song-specific selection must override this global default.
+                    activity.getPreferences().setMyPreferenceString("chordInstrument", "u");
                     TextView chord = new TextView(activity);
                     chord.setText("Am");
                     chord.setTextSize(30);
@@ -80,8 +194,7 @@ public class PianoPopupInstrumentedTest {
                 BoundedMainActivity.awaitLayout(chordRef.get());
 
                 openPopup(scenario, chordRef.get(), "p");
-                BoundedMainActivity.assertText("1 / 3", false);
-                BoundedMainActivity.assertDescription("A 3, C 4, E 4");
+                assertPianoRoot();
                 BoundedMainActivity.clickDescription(R.string.custom_chord_next);
                 BoundedMainActivity.assertText("2 / 3", false);
                 BoundedMainActivity.assertDescription("C 3, E 3, A 3");
@@ -95,11 +208,30 @@ public class PianoPopupInstrumentedTest {
                 BoundedMainActivity.assertDescription(R.string.custom_chord_listen);
                 BoundedMainActivity.dismissPopup();
 
+                int[] guitar = {40, 45, 50, 55, 59, 64};
+                int[] ukulele = {67, 60, 64, 69};
+                openPopup(scenario, chordRef.get(), "g");
+                assertFrettedAlternatives(guitar, "x 0 2 2 1 0");
+                BoundedMainActivity.dismissPopup();
+
                 openPopup(scenario, chordRef.get(), "u");
-                BoundedMainActivity.assertText("1 / 3", false);
-                BoundedMainActivity.assertDescription("A 3, C 4, E 4");
-                BoundedMainActivity.clickDescription(R.string.custom_chord_next);
-                BoundedMainActivity.assertDescription("C 3, E 3, A 3");
+                assertFrettedAlternatives(ukulele, "2 0 0 0");
+                BoundedMainActivity.dismissPopup();
+
+                // "Use default" is stored as an empty song preference in the app.
+                openPopup(scenario, chordRef.get(), "");
+                assertFrettedAlternatives(ukulele, "2 0 0 0");
+                BoundedMainActivity.dismissPopup();
+
+                // The specified fallback is piano when the instrument cannot be determined.
+                openPopup(scenario, chordRef.get(), "unsupported");
+                assertPianoRoot();
+                BoundedMainActivity.dismissPopup();
+
+                scenario.onActivity(activity -> activity.getPreferences()
+                        .setMyPreferenceString("chordInstrument", "unsupported"));
+                openPopup(scenario, chordRef.get(), "");
+                assertPianoRoot();
                 BoundedMainActivity.dismissPopup();
             } finally {
                 scenario.onActivity(activity -> {
@@ -111,6 +243,8 @@ public class PianoPopupInstrumentedTest {
                 else editor.remove("customChordPopup");
                 if (hadFormat) editor.putBoolean("chordFormatUsePreferred", savedFormat);
                 else editor.remove("chordFormatUsePreferred");
+                if (savedDefault == null) editor.remove("chordInstrument");
+                else editor.putString("chordInstrument", savedDefault);
                 editor.commit();
             }
         }

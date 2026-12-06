@@ -125,10 +125,10 @@ index e7a59ff..0e7ddfa 100644
                      "displayChords", b);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 new file mode 100644
-index 0000000..ae54a95
+index 0000000..e5338dd
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
-@@ -0,0 +1,263 @@
+@@ -0,0 +1,264 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import android.content.Context;
@@ -269,8 +269,8 @@ index 0000000..ae54a95
 +            Runnable refresh=()->{board.frets=variants.get(index[0]);board.invalidate();counter.setText((index[0]+1)+" / "+variants.size());StringBuilder fingering=new StringBuilder();for(int f:board.frets)fingering.append(f<0?"x":f+" ").append(f<0?" ":"");title.setText(chord+"   "+fingering.toString().trim());};
 +            AppCompatImageButton prev=arrow(c,textColor,R.drawable.custom_chord_prev,R.string.custom_chord_previous);
 +            AppCompatImageButton next=arrow(c,textColor,R.drawable.custom_chord_next,R.string.custom_chord_next);
-+            prev.setOnClickListener(v->{index[0]=(index[0]+variants.size()-1)%variants.size();refresh.run();});
-+            next.setOnClickListener(v->{index[0]=(index[0]+1)%variants.size();refresh.run();});
++            prev.setOnClickListener(v->{ChordInstrumentAudio.stop();index[0]=(index[0]+variants.size()-1)%variants.size();refresh.run();});
++            next.setOnClickListener(v->{ChordInstrumentAudio.stop();index[0]=(index[0]+1)%variants.size();refresh.run();});
 +            listen.setOnClickListener(v->ChordInstrumentAudio.play(c,instrument,FrettedVoicings.pitches(instrument,variants.get(index[0]))));
 +            controls.addView(listen,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
 +            controls.addView(prev,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
@@ -312,6 +312,7 @@ index 0000000..ae54a95
 +        PopupWindow popup=new PopupWindow(panel,Math.min(dp(c,310),bounds.width()-dp(c,16)),ViewGroup.LayoutParams.WRAP_CONTENT,true);
 +        popup.setBackgroundDrawable(background);popup.setOutsideTouchable(true);
 +        if(android.os.Build.VERSION.SDK_INT>=21)popup.setElevation(dp(c,8));
++        if(!piano)popup.setOnDismissListener(ChordInstrumentAudio::stop);
 +        popup.showAsDropDown(anchor,0,0);
 +    }
 +    private static AppCompatImageButton arrow(Context c,int color,int drawable,int description){
@@ -5680,14 +5681,15 @@ index 0000000..d866a99
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java
 new file mode 100644
-index 0000000..240aeec
+index 0000000..8dc2856
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java
-@@ -0,0 +1,264 @@
+@@ -0,0 +1,265 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import java.util.ArrayList;
 +import java.util.Arrays;
++import java.util.Collections;
 +import java.util.List;
 +import java.util.regex.Matcher;
 +import java.util.regex.Pattern;
@@ -5783,7 +5785,7 @@ index 0000000..240aeec
 +        for (int start = 1; start <= MAX_POSITION; start++) {
 +            List<int[]> group = new ArrayList<>();
 +            search(group, new int[open.length], 0, start, open, mask, bass, shortDrone);
-+            group.sort((a,b) -> Integer.compare(score(b, open, preferredBass), score(a, open, preferredBass)));
++            Collections.sort(group, (a,b) -> Integer.compare(score(b, open, preferredBass), score(a, open, preferredBass)));
 +            if (!group.isEmpty()) {
 +                for (int[] shape : group) {
 +                    if (!contains(out, shape)) { winners.add(shape); break; }
@@ -5791,9 +5793,9 @@ index 0000000..240aeec
 +                remaining.addAll(group);
 +            }
 +        }
-+        winners.sort((a,b) -> Integer.compare(score(b, open, preferredBass), score(a, open, preferredBass)));
++        Collections.sort(winners, (a,b) -> Integer.compare(score(b, open, preferredBass), score(a, open, preferredBass)));
 +        for (int[] shape : winners) if (out.size() < MAX_VARIANTS && !contains(out, shape)) out.add(shape);
-+        remaining.sort((a,b) -> Integer.compare(score(b, open, preferredBass), score(a, open, preferredBass)));
++        Collections.sort(remaining, (a,b) -> Integer.compare(score(b, open, preferredBass), score(a, open, preferredBass)));
 +        for (int[] shape : remaining) {
 +            if (out.size() >= MAX_VARIANTS) break;
 +            if (!contains(out, shape)) out.add(shape);
