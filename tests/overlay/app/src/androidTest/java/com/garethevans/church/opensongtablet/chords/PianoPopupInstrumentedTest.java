@@ -161,6 +161,23 @@ public class PianoPopupInstrumentedTest {
         assertEquals("Wrap-forward restores initial fingering", first.shape, assertFretted(1, tuning).shape);
     }
 
+    // Draw a known opaque pixel through each actual ImageView color filter.
+    // This compares their rendered tint without relying on ColorFilter identity
+    // or on filter getter methods unavailable on some Android versions.
+    private static int renderedTint(android.widget.ImageView image) {
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(1,1,
+                android.graphics.Bitmap.Config.ARGB_8888);
+        try {
+            android.graphics.Paint paint = new android.graphics.Paint();
+            paint.setColor(android.graphics.Color.WHITE);
+            paint.setColorFilter(image.getColorFilter());
+            new android.graphics.Canvas(bitmap).drawRect(0,0,1,1,paint);
+            return bitmap.getPixel(0,0);
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
     private static void assertInstrumentIcon(int name) throws Exception {
         BoundedMainActivity.onMain(() -> {
             View root = popupRoot();
@@ -171,6 +188,14 @@ public class PianoPopupInstrumentedTest {
             android.widget.ImageView image=(android.widget.ImageView)icon;
             assertNotNull("Instrument drawable",image.getDrawable());
             assertNotNull("Instrument icon must be theme-tinted",image.getColorFilter());
+            String listenDescription=root.getContext().getString(R.string.custom_chord_listen);
+            View speaker=find(root, view -> view instanceof android.widget.ImageView &&
+                    listenDescription.contentEquals(view.getContentDescription() == null ? "" : view.getContentDescription()));
+            assertNotNull("Visible speaker icon",speaker);
+            android.widget.ImageView speakerImage=(android.widget.ImageView)speaker;
+            assertNotNull("Speaker icon must be theme-tinted",speakerImage.getColorFilter());
+            assertEquals("Instrument icon must use exactly the same tint as the speaker",
+                    renderedTint(speakerImage),renderedTint(image));
             return null;
         });
     }
@@ -303,6 +328,9 @@ public class PianoPopupInstrumentedTest {
                     TextView chord = new TextView(activity);
                     chord.setText("Am");
                     chord.setTextSize(30);
+                    // Make the chord text deliberately differ from the speaker's
+                    // palette text color, so using chordColor by mistake fails.
+                    chord.setTextColor(activity.getPalette().textColor ^ 0x00ffffff);
                     chord.setGravity(Gravity.TOP | Gravity.LEFT);
                     chord.setTag(R.id.custom_chord_popup_target, true);
                     // Match the existing chord tap test: a separate dialog avoids

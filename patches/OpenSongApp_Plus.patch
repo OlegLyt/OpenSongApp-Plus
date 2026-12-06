@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3a1768b..63788b1 100644
+index 3a1768b..72cb562 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3a1768b..63788b1 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 510     // Also change in wear if we need to update that as well
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionCode = 530     // Plus build
-+        versionName = '7.0.5-plus.20' // Plus build
++        versionCode = 531     // Plus build
++        versionName = '7.0.5-plus.21' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -125,7 +125,7 @@ index e7a59ff..0e7ddfa 100644
                      "displayChords", b);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 new file mode 100644
-index 0000000..f5f4fed
+index 0000000..cde0d35
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 @@ -0,0 +1,329 @@
@@ -288,7 +288,7 @@ index 0000000..f5f4fed
 +        LinearLayout titleRow=new LinearLayout(c);titleRow.setOrientation(LinearLayout.HORIZONTAL);titleRow.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
 +        AppCompatImageView instrumentImage=new AppCompatImageView(c);
 +        instrumentImage.setImageResource(instrumentIcon(instrument));
-+        instrumentImage.setColorFilter(chordColor);
++        instrumentImage.setColorFilter(textColor);
 +        instrumentImage.setContentDescription(c.getString(instrumentName(instrument)));
 +        instrumentImage.setScaleType(ImageView.ScaleType.FIT_CENTER);
 +        int iconWidth=listen.getDrawable()!=null?listen.getDrawable().getIntrinsicWidth():0;
@@ -5498,10 +5498,10 @@ index 0000000..b7d41d3
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java
 new file mode 100644
-index 0000000..d866a99
+index 0000000..d980a85
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,254 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import android.content.Context;
@@ -5526,6 +5526,8 @@ index 0000000..d866a99
 +public final class ChordInstrumentAudio {
 +    private static final String TAG = "ChordInstrumentAudio";
 +    private static final int RATE = 44100;
++    private static final int STRUM_INTERVAL_FRAMES = RATE * 20 / 1000;
++    private static final int MANDOLIN_PAIR_FRAMES = (RATE * 8 + 500) / 1000;
 +    private static final int MAX_NOTES = 12;
 +    private static final Object LOCK = new Object();
 +    private static volatile long serial;
@@ -5605,11 +5607,11 @@ index 0000000..d866a99
 +    }
 +
 +    private static final class Profile {
-+        final double duration, decay, brightness, loss, pluck, attack, noise, strum, detune;
++        final double duration, decay, brightness, loss, pluck, attack, noise, detune;
 +        final boolean struck;
 +
 +        Profile(double duration, double decay, double brightness, double loss,
-+                double pluck, double attack, double noise, double strum,
++                double pluck, double attack, double noise,
 +                double detune, boolean struck) {
 +            this.duration = duration;
 +            this.decay = decay;
@@ -5618,7 +5620,6 @@ index 0000000..d866a99
 +            this.pluck = pluck;
 +            this.attack = attack;
 +            this.noise = noise;
-+            this.strum = strum;
 +            this.detune = detune;
 +            this.struck = struck;
 +        }
@@ -5628,13 +5629,23 @@ index 0000000..d866a99
 +        // decay: fundamental amplitude time constant (seconds)
 +        // loss: additional decay rate applied to upper modes
 +        // brightness: harmonic amplitude rolloff exponent
-+        if ("g".equals(instrument)) return new Profile(1.75, .72, 1.25, 1.10, .21, .003, .055, .015, 0, false);
-+        if ("u".equals(instrument)) return new Profile(1.40, .39, 1.70, 1.80, .25, .004, .025, .010, 0, false);
-+        if ("m".equals(instrument)) return new Profile(1.70, .53, .85, 1.50, .14, .002, .060, .010, 3.5, false);
-+        if ("b".equals(instrument)) return new Profile(1.35, .30, .65, 2.90, .11, .001, .100, .011, 0, false);
-+        if ("B".equals(instrument)) return new Profile(1.40, .33, .75, 2.50, .16, .001, .115, .012, 0, false);
-+        if ("c".equals(instrument)) return new Profile(1.35, .42, .95, 1.95, .18, .002, .050, .008, 0, false);
-+        return new Profile(1.90, .80, 1.35, 1.25, .12, .006, .018, 0, 0, true);
++        if ("g".equals(instrument)) return new Profile(1.75, .72, 1.25, 1.10, .21, .003, .055, 0, false);
++        if ("u".equals(instrument)) return new Profile(1.40, .39, 1.70, 1.80, .25, .004, .025, 0, false);
++        if ("m".equals(instrument)) return new Profile(1.70, .53, .85, 1.50, .14, .002, .060, 3.5, false);
++        if ("b".equals(instrument)) return new Profile(1.35, .30, .65, 2.90, .11, .001, .100, 0, false);
++        if ("B".equals(instrument)) return new Profile(1.40, .33, .75, 2.50, .16, .001, .115, 0, false);
++        if ("c".equals(instrument)) return new Profile(1.35, .42, .95, 1.95, .18, .002, .050, 0, false);
++        return new Profile(1.90, .80, 1.35, 1.25, .12, .006, .018, 0, true);
++    }
++
++    // Inputs arrive in physical string order; never sort by MIDI pitch because
++    // ukulele and five-string banjo have reentrant tuning.
++    static int noteStartFrame(int stringIndex, boolean struck) {
++        return struck ? 0 : stringIndex * STRUM_INTERVAL_FRAMES;
++    }
++
++    static int pairedCourseStartFrame(int firstStartFrame) {
++        return firstStartFrame + MANDOLIN_PAIR_FRAMES;
 +    }
 +
 +    private static short[] render(Request req) {
@@ -5644,12 +5655,13 @@ index 0000000..d866a99
 +        for (int i = 0; i < req.notes.length; i++) {
 +            if (!active(req.id)) return null;
 +            double hz = 440.0 * Math.pow(2.0, (req.notes[i] - 69) / 12.0);
-+            int start = (int) (i * p.strum * RATE);
++            int start = noteStartFrame(i, p.struck);
 +            if (p.detune > 0) {
-+                // The two strings of a mandolin course ring together.
++                // The paired mandolin strings sound in the same course, then
++                // the pick reaches the following course 20 ms after the first.
 +                double pair = Math.pow(2.0, p.detune / 1200.0);
 +                addString(signal, hz / pair, start, p, .50);
-+                addString(signal, hz * pair, start + 15, p, .50);
++                addString(signal, hz * pair, pairedCourseStartFrame(start), p, .50);
 +            } else {
 +                addString(signal, hz, start, p, 1.0);
 +            }
@@ -6017,10 +6029,10 @@ index 0000000..8dc2856
 +}
 diff --git a/app/src/main/assets/ABC/chord-piano.html b/app/src/main/assets/ABC/chord-piano.html
 new file mode 100644
-index 0000000..a0e1ea6
+index 0000000..49b4129
 --- /dev/null
 +++ b/app/src/main/assets/ABC/chord-piano.html
-@@ -0,0 +1,424 @@
+@@ -0,0 +1,430 @@
 +<!doctype html>
 +<html lang="en">
 +<head>
@@ -6040,19 +6052,21 @@ index 0000000..a0e1ea6
 +    var SCORE_VOLUME = 105; // abcjs normal score note velocity
 +    var SCORE_MULTIPLIER = 3; // abcjs default for FluidR3_GM
 +    var CHORD_MS = 1200;
++    // One short downstroke, top string to bottom string in the supplied voicing order.
++    var STRUM_MS = 20;
 +    var FADE_MS = 200;
 +    var ONLINE_DEADLINE_MS = 4000;
 +    var OFFLINE_DEADLINE_MS = 2500;
 +    var PITCH_NAMES = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
 +    var GM = {
 +        p: { program: 0, name: "acoustic_grand_piano" },
-+        g: { program: 25, name: "acoustic_guitar_steel" },
++        g: { program: 25, name: "acoustic_guitar_steel", strumMs: STRUM_MS },
 +        // Approximate metal-string instruments with available steel guitar
 +        // recordings; never change the chord's nominal MIDI pitch.
-+        m: { program: 25, name: "acoustic_guitar_steel", duration: 0.75, volume: 55, paired: true },
-+        c: { program: 25, name: "acoustic_guitar_steel", duration: 0.68, volume: 96 },
-+        b: { program: 105, name: "banjo" },
-+        B: { program: 105, name: "banjo" }
++        m: { program: 25, name: "acoustic_guitar_steel", duration: 0.75, volume: 55, strumMs: STRUM_MS, paired: true },
++        c: { program: 25, name: "acoustic_guitar_steel", duration: 0.68, volume: 96, strumMs: STRUM_MS },
++        b: { program: 105, name: "banjo", strumMs: STRUM_MS },
++        B: { program: 105, name: "banjo", strumMs: STRUM_MS }
 +    };
 +    // CC0 FreePats ukulele recordings. Pin the repository revision; no remote
 +    // JavaScript is executed. The SFZ tuning corrections are expressed in cents.
@@ -6063,7 +6077,7 @@ index 0000000..a0e1ea6
 +            roots: [60,62,64,66,67,69,71,73,75,77,79,81,84],
 +            names: ["C4","D4","E4","F#4","G4","A4","B4","C#5","D#5","F5","G5","A5","C6"],
 +            cents: [-5,-8,-2,-11,-1,0,0,0,3,4,6,8,4],
-+            strum: 0.010
++            strum: STRUM_MS / 1000
 +        }
 +    };
 +    var generation = 0;
@@ -6161,10 +6175,14 @@ index 0000000..a0e1ea6
 +        var sequence = new ABCJS.synth.SynthSequence();
 +        var duration = profile.duration || 1;
 +        var volume = profile.volume || SCORE_VOLUME;
-+        // Separate tracks are necessary: notes appended to one track start sequentially.
-+        pitches.forEach(function (pitch) {
++        // Separate tracks keep each note overlapping the next; only the onset moves.
++        // SynthSequence.starts[] is measured in whole-note units (CHORD_MS per unit).
++        // Do not sort pitches: re-entrant tunings still follow physical string order.
++        pitches.forEach(function (pitch, index) {
++            var start = index * (profile.strumMs || 0);
 +            var track = sequence.addTrack();
 +            sequence.setInstrument(track, profile.program);
++            sequence.starts[track] = start / CHORD_MS;
 +            sequence.appendNote(track, pitch, duration, volume);
 +            // The mandolin's paired strings are approximated by two unison
 +            // recordings, with the second struck about 8ms later. Keep the
@@ -6173,7 +6191,7 @@ index 0000000..a0e1ea6
 +            if (profile.paired) {
 +                var pair = sequence.addTrack();
 +                sequence.setInstrument(pair, profile.program);
-+                sequence.starts[pair] = 8 / CHORD_MS;
++                sequence.starts[pair] = (start + 8) / CHORD_MS;
 +                sequence.appendNote(pair, pitch, duration, volume);
 +            }
 +        });
