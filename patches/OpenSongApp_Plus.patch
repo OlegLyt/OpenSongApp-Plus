@@ -14,8 +14,8 @@ index 3a1768b..72cb562 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 510     // Also change in wear if we need to update that as well
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionCode = 532     // Plus build
-+        versionName = '7.0.5-plus.22' // Plus build
++        versionCode = 533     // Plus build
++        versionName = '7.0.5-plus.23' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -1407,7 +1407,7 @@ index 808bea0..057177c 100644
          String noteStringOpt1 = "# " + c.getResources().getString(R.string.note) + " # - ";
          String noteStringOpt2 = "# Note # - ";
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
-index 7cef675..a712b71 100644
+index 7cef675..bbb5181 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
 @@ -44,6 +44,7 @@ import com.bumptech.glide.Glide;
@@ -1418,7 +1418,33 @@ index 7cef675..a712b71 100644
  import com.garethevans.church.opensongtablet.abcnotation.InlineAbcObject;
  import com.garethevans.church.opensongtablet.customviews.MyMaterialEditText;
  import com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView;
-@@ -1495,6 +1496,9 @@ public class ProcessSong {
+@@ -79,7 +80,10 @@ public class ProcessSong {
+     private boolean addSectionSpace;
+     //private boolean addSectionBox;
+     private boolean blockShadow;
+-    private boolean displayBoldChordsHeadings;
++    private boolean displayBoldChords;
++    private boolean displayBoldHeadings;
++    private boolean displayUnderlineHeadings;
++    private boolean displayUppercaseHeadings;
+     private boolean displayBoldChorus;
+     private boolean displayChords;
+     private boolean displayLyrics;
+@@ -138,7 +142,12 @@ public class ProcessSong {
+         displayChordDiagrams = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayChordDiagrams",false);
+         displayChords = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayChords", true);
+         displayLyrics = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayLyrics", true);
+-        displayBoldChordsHeadings = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayBoldChordsHeadings", false);
++        // Read the previous shared preference only as fallback for existing installations.
++        boolean legacyBold = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayBoldChordsHeadings", false);
++        displayBoldChords = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayBoldChords", legacyBold);
++        displayBoldHeadings = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayBoldHeadings", legacyBold);
++        displayUnderlineHeadings = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayUnderlineHeadings", true);
++        displayUppercaseHeadings = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayUppercaseHeadings", false);
+         displayBoldChorus = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayBoldChorus",false);
+         songAutoScale = mainActivityInterface.getPreferences().getMyPreferenceString("songAutoScale", "W");
+         songAutoScaleColumnMaximise = mainActivityInterface.getPreferences().getMyPreferenceBoolean("songAutoScaleColumnMaximise", true);
+@@ -1495,6 +1504,9 @@ public class ProcessSong {
                      } else if (chordLayout != null) {
                          rowViews.add(chordLayout);
                      } else if (textView != null) {
@@ -1428,7 +1454,17 @@ index 7cef675..a712b71 100644
                          rowViews.add(textView);
                      }
  
-@@ -2461,6 +2465,7 @@ public class ProcessSong {
+@@ -2280,7 +2292,8 @@ public class ProcessSong {
+                 }
+             }
+         }
+-        if (boldText) {
++        // The chorus-text emphasis must not override independently selected chord/heading formatting.
++        if (boldText && !linetype.equals("heading") && !linetype.equals("chord") && !linetype.equals("capoline")) {
+             textView.setPaintFlags(textView.getPaintFlags() | Paint.FAKE_BOLD_TEXT_FLAG);
+             textView.setTypeface(textView.getTypeface(),Typeface.BOLD);
+         }
+@@ -2461,6 +2474,7 @@ public class ProcessSong {
          // 6. Prepare for double new line section split - needed for all except scripture or performance primary (not presentation) screen
          String doubleNewlineSplit = "\n\n";
          if (!song.getFolder().contains(c.getResources().getString(R.string.scripture)) &&
@@ -1436,7 +1472,7 @@ index 7cef675..a712b71 100644
                  !(mainActivityInterface.getMode().equals(c.getString(R.string.mode_performance)) && !presentation) &&
                  !(mainActivityInterface.getMode().equals(c.getString(R.string.mode_hybrid)) && !presentation)) {
              doubleNewlineSplit = "§";
-@@ -2953,6 +2958,9 @@ public class ProcessSong {
+@@ -2953,6 +2967,9 @@ public class ProcessSong {
                                              size, textColor,
                                              mainActivityInterface.getMyThemeColors().getHighlightHeadingColor(),
                                              mainActivityInterface.getMyThemeColors().getHighlightChordColor(), performancePresentation, isChorusBold);
@@ -1446,6 +1482,34 @@ index 7cef675..a712b71 100644
                                      tv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
                                      tv.setBackgroundColor(backgroundColor);
                                      tv.setGravity(gravityToUseForRtl);
+@@ -3180,17 +3197,19 @@ public class ProcessSong {
+         textView.setTypeface(typeface);
+         textView.setTextColor(color);
+         textView.setIncludeFontPadding(false);
+-        if (linetype.equals("heading")) {
+-            if (displayBoldChordsHeadings) {
+-                // IV - Fake bold will be applied if the font does not support bold
+-                textView.setPaintFlags(textView.getPaintFlags() | Paint.FAKE_BOLD_TEXT_FLAG | Paint.UNDERLINE_TEXT_FLAG);
+-                textView.setTypeface(textView.getTypeface(), Typeface.BOLD);
+-            } else {
++        boolean headingLine = linetype.equals("heading");
++        boolean chordLine = linetype.equals("chord") || linetype.equals("capoline");
++        if (headingLine) {
++            if (displayUnderlineHeadings) {
+                 textView.setPaintFlags(textView.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+             }
++            // Transform only the displayed TextView; do not change lyric or section identifiers.
++            if (displayUppercaseHeadings) {
++                textView.setAllCaps(true);
++            }
+         }
+-        if (((linetype.equals("chord") || linetype.equals("capoline")) && displayBoldChordsHeadings) ||
+-                (presentation && mainActivityInterface.getPresenterSettings().getPresoLyricsBold())) {
++        if ((headingLine && displayBoldHeadings) || (chordLine && displayBoldChords) ||
++                (!headingLine && !chordLine && presentation && mainActivityInterface.getPresenterSettings().getPresoLyricsBold())) {
+             // IV - Fake bold will be applied if the font does not support bold
+             textView.setPaintFlags(textView.getPaintFlags() | Paint.FAKE_BOLD_TEXT_FLAG);
+             textView.setTypeface(textView.getTypeface(), Typeface.BOLD);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/sqlite/CommonSQL.java b/app/src/main/java/com/garethevans/church/opensongtablet/sqlite/CommonSQL.java
 index dabbcc1..ea3fc02 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/sqlite/CommonSQL.java
@@ -1707,6 +1771,7 @@ index 0000000..407f5d9
 +    <string name="theme_charcoal_sage">Вугілля й шавлія</string>
 +</resources>
 diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk/strings.xml
+index a90e42f..00a75c9 100644
 --- a/app/src/main/res/values-uk/strings.xml
 +++ b/app/src/main/res/values-uk/strings.xml
 @@ -1,152 +1,152 @@
@@ -1719,11 +1784,10 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="abc_add_to_song">Копіювати нотний запис ABC до пісні</string>
 +    <string name="abc_editor">Вебредактор ABC</string>
 +    <string name="abc_include_tab">Додавати табулатуру</string>
-+    <string name="abc_include_tab_info">Показувати табулатуру інструмента під нотним записом</string>
++    <string name="abc_include_tab_info">Показувати табулатуру інструмента під нотним записом.</string>
      <string name="abc_inline_copy">Вставити вбудований код ABC</string>
 -    <string name="abc_inline_text">Вбудований ABC текст</string>
-+    <string name="abc_inline_text">Вбудований текст ABC</string>
-     <string name="abc_inline_text_info">Скопіюйте наведений вище код в один рядок вбудованої нотації ABC, який можна вставити в текст пісні</string>
+-    <string name="abc_inline_text_info">Скопіюйте наведений вище код в один рядок вбудованої нотації ABC, який можна вставити в текст пісні</string>
 -    <string name="abc_inline_width">Ширина штатної нотації ABC</string>
 -    <string name="abc_inline_width_info">Встановлення надто великої ширини нотації abc призведе до того, що нотація abc стане дуже маленькою, а також зменшить будь-які тексти пісень, якщо їх використовувати в рядку</string>
 -    <string name="abc_not_available">Тут не можна переглядати позначення ABC</string>
@@ -1735,13 +1799,15 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="abc_transpose_to_song_info">Якщо в пісні та нотації abc встановлено тональність, програма спробує налаштувати вихід нотації abc відповідно до тональності пісні.</string>
 -    <string name="about">Про</string>
 -    <string name="about_description">Інформація про програму, довідка, посібник користувача тощо.</string>
++    <string name="abc_inline_text">Вбудований текст ABC</string>
++    <string name="abc_inline_text_info">Скопіюйте наведений вище код в один рядок вбудованої нотації ABC, який можна вставити в текст пісні.</string>
 +    <string name="abc_inline_width">Ширина нотного стану ABC</string>
 +    <string name="abc_inline_width_info">Завелика ширина нотного стану зменшує масштаб нотного запису ABC, а також тексту пісні, якщо ноти вбудовані в нього.</string>
 +    <string name="abc_not_available">Перегляд нотного запису ABC тут недоступний</string>
 +    <string name="abc_popup_width">Ширина спливного вікна</string>
 +    <string name="abc_popup_width_info">Ширина спливного вікна у відсотках від ширини екрана</string>
 +    <string name="abc_show_transport">Керування відтворенням у спливному вікні</string>
-+    <string name="abc_show_transport_info">Показувати елементи керування відтворенням MIDI у вікні нотного запису ABC</string>
++    <string name="abc_show_transport_info">Показувати елементи керування відтворенням MIDI у вікні нотного запису ABC.</string>
 +    <string name="abc_transpose_to_song">Автоматично транспонувати до тональності пісні</string>
 +    <string name="abc_transpose_to_song_info">Якщо тональність задано і для пісні, і в нотному записі ABC, застосунок спробує транспонувати нотний запис ABC до тональності пісні.</string>
 +    <string name="about">Про застосунок</string>
@@ -1764,7 +1830,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="actionbar_minimise">Мінімізація іконок панелі дій</string>
 -    <string name="actionbar_minimise_info">Перемістіть необов\'язкові іконки у меню переповнення, щоб залишити більше місця для назви пісні</string>
 -    <string name="actionbar_right">Рядок дій праворуч</string>
-+    <string name="actionbar_info">Налаштування вигляду інформації на панелі дій</string>
++    <string name="actionbar_info">Налаштування вигляду інформації на панелі дій.</string>
 +    <string name="actionbar_left">Панель дій ліворуч</string>
 +    <string name="actionbar_minimise">Зменшити кількість значків на панелі дій</string>
 +    <string name="actionbar_minimise_info">Перемістити необов’язкові значки до додаткового меню, щоб звільнити місце для назви пісні.</string>
@@ -1786,7 +1852,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="add_song_to_set">Додати поточну пісню до сету</string>
 +    <string name="add_songs">Додати пісні</string>
 +    <string name="added_to_set">додано в кінець поточного сету.</string>
-+    <string name="aeros_info">Налаштування педалі-лупера Aeros</string>
++    <string name="aeros_info">Налаштування педалі-лупера Aeros.</string>
      <string name="aeros_mode">Режим Aeros</string>
 -    <string name="aeros_mode_info">Це обмежує кількість папок до 128, щоб відповідати педалі Aeros Loop Studio.  Перші 111 позначаються як папки, а решта 17 позначаються як списки відтворення</string>
 +    <string name="aeros_mode_info">Обмежує загальну кількість папок до 128. Перші 111 використовуються як папки, решта 17 — як списки відтворення.</string>
@@ -1822,11 +1888,12 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="analytics_reset">Скинути аналітику пісні</string>
 -    <string name="analytics_set_count">Сортувати за кількістю доданих до набору</string>
 -    <string name="app">додаток</string>
+-    <string name="app_specific_file">Спеціальний файл для OpenSongApp</string>
+-    <string name="appearance_change">Коригує зовнішній вигляд</string>
 +    <string name="analytics_set_count">Сортувати за кількістю додавань до сету</string>
 +    <string name="app">Застосунок</string>
-     <string name="app_specific_file">Спеціальний файл для OpenSongApp</string>
--    <string name="appearance_change">Коригує зовнішній вигляд</string>
-+    <string name="appearance_change">Налаштування зовнішнього вигляду</string>
++    <string name="app_specific_file">Спеціальний файл для OpenSongApp.</string>
++    <string name="appearance_change">Налаштування зовнішнього вигляду.</string>
      <string name="apply_changes">Застосувати зміни</string>
      <string name="are_you_sure">Ви впевнені?</string>
 -    <string name="artist">актор</string>
@@ -1835,10 +1902,11 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="ask">Запитувати щоразу</string>
      <string name="audio">Аудіо</string>
 -    <string name="audio_player">Аудіоплеєр</string>
-+    <string name="audio_player">Аудіопрогравач</string>
-     <string name="audio_player_info">Відтворення збережених аудіофайлів</string>
+-    <string name="audio_player_info">Відтворення збережених аудіофайлів</string>
 -    <string name="audio_recorder">Аудіозаписувач</string>
 -    <string name="audio_recorder_info">Записуйте аудіозаписки чи ідеї за допомогою мікрофона</string>
++    <string name="audio_player">Аудіопрогравач</string>
++    <string name="audio_player_info">Відтворення збережених аудіофайлів.</string>
 +    <string name="audio_recorder">Диктофон</string>
 +    <string name="audio_recorder_info">Записуйте голосові нотатки або музичні ідеї за допомогою мікрофона.</string>
      <string name="audio_source">Джерело звуку</string>
@@ -1872,9 +1940,9 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="autoshow_musicscore_info">Автоматично показувати партитуру (нотація abc) під час завантаження пісень</string>
 -    <string name="autoshow_stickynotes">Aвтопоказ заміток</string>
 -    <string name="average">В середньому</string>
-+    <string name="autoscroll_delay_countdown">Показувати зворотний відлік до початку автопрокручування.</string>
++    <string name="autoscroll_delay_countdown">Показувати зворотний відлік до початку автопрокручування</string>
 +    <string name="autoscroll_hide">Автоприховування індикатора автопрокручування</string>
-+    <string name="autoscroll_info">Налаштування автопрокручування</string>
++    <string name="autoscroll_info">Налаштування автопрокручування.</string>
 +    <string name="autoscroll_inline_pause">Пауза в тексті пісні</string>
 +    <string name="autoscroll_link_audio">Використовувати тривалість пов’язаного аудіофайлу</string>
 +    <string name="autoscroll_pause">Пауза автопрокручування</string>
@@ -1897,7 +1965,8 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="backup_highlighter">Додавати позначки маркером</string>
      <string name="backup_import">Імпорт резервної копії OpenSongApp</string>
      <string name="backup_incomplete">Резервне копіювання завершено, але деякі елементи не вдалося додати</string>
-     <string name="backup_info">Файл резервного копіювання OpenSongApp</string>
+-    <string name="backup_info">Файл резервного копіювання OpenSongApp</string>
++    <string name="backup_info">Файл резервного копіювання OpenSongApp.</string>
      <string name="backup_now">Створити резервну копію зараз</string>
 -    <string name="backup_osb">Створіть резервну копію пісень OpenSongApp (*.osb)</string>
 -    <string name="backup_sets">Резервні набори</string>
@@ -1941,10 +2010,11 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="beat_buddy_import_options_choose">Виберіть потрібний параметр нижче, щоб розпочати процес імпорту.</string>
 -    <string name="beat_buddy_import_project">Імпорт інформації про проект BeatBuddy</string>
 -    <string name="beat_buddy_import_project_info">Це дозволить вам вибирати/переглядати барабани, пісні та папки за назвою з вашої педалі BeatBuddy</string>
+-    <string name="beat_buddy_info">Редагування та збереження команд пісні для використання з педаллю BeatBuddy</string>
+-    <string name="beat_buddy_match">Пісенний матч</string>
 +    <string name="beat_buddy_import_project">Імпорт інформації про проєкт BeatBuddy</string>
 +    <string name="beat_buddy_import_project_info">Дає змогу вибирати ударні установки, пісні й папки BeatBuddy за назвою.</string>
-     <string name="beat_buddy_info">Редагування та збереження команд пісні для використання з педаллю BeatBuddy</string>
--    <string name="beat_buddy_match">Пісенний матч</string>
++    <string name="beat_buddy_info">Редагування та збереження команд пісні для використання з педаллю BeatBuddy.</string>
 +    <string name="beat_buddy_match">Зіставлення пісень</string>
      <string name="beat_buddy_match_info">Автоматично зіставляйте свої пісні OpenSongApp з піснями на педалі BeatBuddy</string>
 -    <string name="beat_buddy_project_csv">Імпорт файлу проекту .csv</string>
@@ -1965,7 +2035,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="bible">Біблія</string>
      <string name="bible_browse">Перегляд / пошук Біблії</string>
      <string name="bible_browse_offline">Використовуйте офлайн/завантажену Біблію</string>
-@@ -154,30 +154,30 @@
+@@ -154,895 +154,895 @@
      <string name="bible_download_info">Переклад Біблії недоступний вище? Спробуйте вручну завантажити іншу мову/переклад з одного з двох перелічених нижче сайтів.</string>
      <string name="bible_download_info_more">Ви повинні розпакувати zip-файл у папку OpenSong/OpenSong Scripture/. Розпакований файл має бути файлом xml або xmm.</string>
      <string name="bible_search">Фраза або вірш для пошуку</string>
@@ -1984,9 +2054,10 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="blank_screen">Порожній екран</string>
 -    <string name="blank_screen_info">Зменшення вмісту пісні на фоні</string>
 -    <string name="block_text_shadow">Блок текстової тіні</string>
+-    <string name="block_text_shadow_info">Застосуйте фонову тінь до тексту, щоб покращити читабельність</string>
 +    <string name="blank_screen_info">Плавно показувати або приховувати текст пісні, залишаючи фон.</string>
 +    <string name="block_text_shadow">Тінь під текстом</string>
-     <string name="block_text_shadow_info">Застосуйте фонову тінь до тексту, щоб покращити читабельність</string>
++    <string name="block_text_shadow_info">Застосуйте фонову тінь до тексту, щоб покращити читабельність.</string>
      <string name="blue">Синій</string>
 -    <string name="board">дошка</string>
 -    <string name="bold">Жирний</string>
@@ -2007,7 +2078,10 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="browse_sd_card">Виберіть основну папку SD-карти</string>
      <string name="browser">Браузер</string>
      <string name="bulk">Масовий</string>
-@@ -187,15 +187,15 @@
+     <string name="button">Кнопка</string>
+     <string name="camera">Камера</string>
+-    <string name="camera_info">Сфотографуйте аркуш з піснею</string>
++    <string name="camera_info">Сфотографуйте аркуш з піснею.</string>
      <string name="can_be_found_at">Можна знайти за адресою</string>
      <string name="cancel">Скасувати</string>
      <string name="capo">Каподастр</string>
@@ -2030,8 +2104,10 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="cavaquinho">Кавакінью</string>
      <string name="ccli_automatic">Автоматичний запис статистики використання</string>
      <string name="ccli_church">Назва церкви</string>
-     <string name="ccli_description">Налаштування CCLI</string>
-@@ -204,42 +204,42 @@
+-    <string name="ccli_description">Налаштування CCLI</string>
++    <string name="ccli_description">Налаштування CCLI.</string>
+     <string name="ccli_export">Експортуйте свій журнал CCLI як файл XML</string>
+     <string name="ccli_licence">Номер ліцензії</string>
      <string name="ccli_log">Відкрийте поточний журнал CCLI для перегляду</string>
      <string name="ccli_reset">Скинути журнал CCLI</string>
      <string name="ccli_view">Перегляд журналу CCLI</string>
@@ -2083,7 +2159,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="chordformat_autochange">Автоматично змінювати формат акордів</string>
 +    <string name="chordformat_autochange_info">Якщо формат акордів у пісні відрізняється від вибраного, застосунок спробує відобразити акорди у вибраному форматі.</string>
 +    <string name="chordformat_default">Вважати, що оригінальні пісні мають вибраний формат акордів</string>
-+    <string name="chordformat_default_info">Стандартний формат для транспонування й показу акордів з каподастром</string>
++    <string name="chordformat_default_info">Стандартний формат для транспонування й показу акордів з каподастром.</string>
      <string name="chordformat_desired">Новий формат акордів</string>
 -    <string name="chordformat_detected">Виявлено формат акорду</string>
 -    <string name="chordformat_preferred">Перетворення акордів в потрібний формат</string>
@@ -2095,9 +2171,10 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="chordinator_info">Цей метод спробує автоматично знайти аркуші акордів, але він невдалий, ви можете вручну витягти вміст за допомогою методу вибору та копіювання, описаного нижче</string>
 +    <string name="chordinator_info">Цей метод намагається автоматично знайти текст з акордами. Якщо це не вдасться, скористайтеся описаним нижче способом виділення й копіювання.</string>
      <string name="chordline_scale">Розмір акордів</string>
-     <string name="chordpro_file_info">Файл, який можна імпортувати в численні програми збірників пісень</string>
+-    <string name="chordpro_file_info">Файл, який можна імпортувати в численні програми збірників пісень</string>
++    <string name="chordpro_file_info">Файл, який можна імпортувати в численні програми збірників пісень.</string>
      <string name="chords">Акорди</string>
-@@ -247,339 +247,339 @@
+     <string name="chords_found">Усі акорди знайдено в тексті пісні</string>
      <string name="chorus">Приспів</string>
      <string name="chorus_background">Фон приспіву</string>
      <string name="church">Церква</string>
@@ -2137,7 +2214,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="connection_scroll_info">Слухайте команди прокрутки вгору та вниз</string>
 -    <string name="connections_accept">З\'єднати з</string>
 +    <string name="connected_display">Підключений екран</string>
-+    <string name="connected_display_description">Налаштування виведення зображення через Chromecast або HDMI</string>
++    <string name="connected_display_description">Налаштування виведення зображення через Chromecast або HDMI.</string>
 +    <string name="connection_autoscroll_info">Приймати команди запуску й зупинки автопрокручування.</string>
 +    <string name="connection_host_needs_update">Підключений пристрій надіслав дані в застарілому форматі. Оновіть застосунок на цьому пристрої.</string>
 +    <string name="connection_match_to_pdf_song">Надавати перевагу відповідному PDF-файлу</string>
@@ -2232,7 +2309,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="controller">Контролер</string>
      <string name="controls">Елементи керування</string>
 -    <string name="controls_description">Ножні педалі та екранні жести</string>
-+    <string name="controls_description">Ножні педалі та жести на екрані</string>
++    <string name="controls_description">Ножні педалі та жести на екрані.</string>
      <string name="copied">Скопійовано</string>
 -    <string name="copy_chord">Копіюйте акорди між розділами</string>
 +    <string name="copy_chord">Копіювати акорди між розділами</string>
@@ -2247,7 +2324,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="crash_alert">Збій OpenSongApp. Відомості про збій збережено у файлі crashLog.txt.</string>
      <string name="crash_log">Журнал збоїв</string>
 -    <string name="crash_log_hint">Журнал збоїв завжди активний і може допомогти розробнику вирішити проблеми з додатком для вас та інших. Будь ласка, надішліть його електронною поштою crashlog@opensongapp.com. Після того, як ви надішлете журнал збоїв, вам слід скинути цей файл.  Якщо файлу не існує, або ви не зіткнулися з аварійним завершенням роботи, кнопки нижче будуть вимкнені</string>
-+    <string name="crash_log_hint">Журнал збоїв завжди активний і може допомогти розробнику вирішити проблеми з застосунком для вас та інших. Будь ласка, надішліть його електронною поштою crashlog@opensongapp.com. Після того, як ви надішлете журнал збоїв, вам слід скинути цей файл.  Якщо файлу не існує, або ви не зіткнулися з аварійним завершенням роботи, кнопки нижче будуть вимкнені</string>
++    <string name="crash_log_hint">Журнал збоїв завжди активний і може допомогти розробнику вирішити проблеми з застосунком для вас та інших. Будь ласка, надішліть його електронною поштою crashlog@opensongapp.com. Після того, як ви надішлете журнал збоїв, вам слід скинути цей файл.  Якщо файлу не існує, або ви не зіткнулися з аварійним завершенням роботи, кнопки нижче будуть вимкнені.</string>
      <string name="create">Створити</string>
      <string name="create_folder_error">Помилка при створенні папки!</string>
      <string name="create_new_song">Створити нову пісню</string>
@@ -2278,7 +2355,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="custom_slide">Спеціальне слайд</string>
 -    <string name="customchords_code">Призначений для користувача код</string>
 -    <string name="customchords_name">Hазвание акорду</string>
-+    <string name="custom_gestures_info">Подвійні та тривалі натискання в області відображення пісні</string>
++    <string name="custom_gestures_info">Подвійні та тривалі натискання в області відображення пісні.</string>
 +    <string name="custom_slide">Власний слайд (із вмістом)</string>
 +    <string name="customchords_code">Власний код</string>
 +    <string name="customchords_name">Назва акорду</string>
@@ -2309,8 +2386,9 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="delete_folder_info">Видалити підкаталог пісень</string>
      <string name="delete_folder_warning">Якщо ви видалите цей підкаталог, це також видалить усі пісні та папки, які він містить. Ви не можете скасувати цю зміну!  Будь ласка, переконайтеся, що ви зробили та зберегли резервні копії УСІХ ваших файлів, перш ніж продовжити!!!</string>
      <string name="delete_song_warning">Ви не можете скасувати цю дію. Будь ласка, переконайтеся, що ви створили резервну копію про всяк випадок!</string>
-     <string name="desktop_specific_file">Спеціальний файл для настільної версії OpenSong</string>
+-    <string name="desktop_specific_file">Спеціальний файл для настільної версії OpenSong</string>
 -    <string name="detect">Виявлення</string>
++    <string name="desktop_specific_file">Спеціальний файл для настільної версії OpenSong.</string>
 +    <string name="detect">Розпізнати</string>
      <string name="detection">Виявлення</string>
      <string name="detector">Детектор</string>
@@ -2393,6 +2471,8 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="drummer_variation_fill">Варіація заповнення</string>
 -    <string name="duplicate">дублювати</string>
 -    <string name="duplicate_sections">Ви використовували той самий тег кілька разів у пісні. Це може викликати проблеми під час встановлення замовлення.</string>
+-    <string name="duplicate_song">Створіть копію цієї пісні</string>
+-    <string name="edit">Змінити</string>
 +    <string name="drummer_main_fill">Основна збивка</string>
 +    <string name="drummer_not_valid">Відредагуйте пісню та задайте правильний темп і тактовий розмір.</string>
 +    <string name="drummer_part">Партія ударних</string>
@@ -2403,8 +2483,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="drummer_variation_fill">Варіант збивки</string>
 +    <string name="duplicate">Дублювати</string>
 +    <string name="duplicate_sections">У пісні кілька разів використано однакове позначення розділу. Це може спричинити проблеми з порядком виконання.</string>
-     <string name="duplicate_song">Створіть копію цієї пісні</string>
--    <string name="edit">Змінити</string>
++    <string name="duplicate_song">Створіть копію цієї пісні.</string>
 +    <string name="edit">Редагувати</string>
      <string name="edit_format">Формат редагування пісні</string>
      <string name="edit_new_section">Вставити новий розділ</string>
@@ -2438,10 +2517,11 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="export_chordpro">Файл у форматі ChordPro (.cho)</string>
 +    <string name="export_convert_song">Пісні у форматі OpenSong також можна перетворити на такі формати.</string>
      <string name="export_current_format">Пісні в поточному форматі</string>
-     <string name="export_current_format_info">Копія пісні в поточному форматі (OpenSong, PDF або зображення)</string>
+-    <string name="export_current_format_info">Копія пісні в поточному форматі (OpenSong, PDF або зображення)</string>
 -    <string name="export_current_set">Поділіться поточним набором</string>
 -    <string name="export_current_song">Поділиться поточної піснею</string>
 -    <string name="export_desktop">Файл настільної версії Open Song (без розширення)</string>
++    <string name="export_current_format_info">Копія пісні в поточному форматі (OpenSong, PDF або зображення).</string>
 +    <string name="export_current_set">Поділитися поточним сетом</string>
 +    <string name="export_current_song">Поділитися поточною піснею</string>
 +    <string name="export_desktop">Файл настільної версії OpenSong (без розширення)</string>
@@ -2549,17 +2629,18 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="font_browse">Переглянути всі шрифти Google</string>
      <string name="font_choose">Змінити шрифти</string>
 -    <string name="font_choose_description">Змініть шрифти відображення пісень</string>
-+    <string name="font_choose_description">Змінити шрифти відображення пісень</string>
++    <string name="font_choose_description">Змінити шрифти відображення пісень.</string>
      <string name="font_choose_list">Виберіть шрифт зі списку нижче</string>
      <string name="font_presentation">Шрифт презентації</string>
 -    <string name="font_presentation_bold">Відображення представлених текстів пісень жирним шрифтом</string>
 -    <string name="font_presentation_info">Шрифт інформації про презентацію</string>
 -    <string name="foot">стопа</string>
-+    <string name="font_presentation_bold">Показувати текст пісні під час презентації жирним шрифтом</string>
++    <string name="font_presentation_bold">Показувати текст пісні під час презентації жирним шрифтом.</string>
 +    <string name="font_presentation_info">Шрифт додаткової інформації під час презентації</string>
 +    <string name="foot">Нога</string>
      <string name="force_single_page_pdf">Примусово використовувати односторінкові пісні для PDF/друку</string>
-     <string name="force_single_page_pdf_info">Масштабує пісні для розміщення на одній сторінці під час друку або експорту в PDF</string>
+-    <string name="force_single_page_pdf_info">Масштабує пісні для розміщення на одній сторінці під час друку або експорту в PDF</string>
++    <string name="force_single_page_pdf_info">Масштабує пісні для розміщення на одній сторінці під час друку або експорту в PDF.</string>
      <string name="format">Формат</string>
 -    <string name="format_text_bold">жирний</string>
 -    <string name="format_text_bolditalic">жирний Курсив</string>
@@ -2570,9 +2651,10 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="format_text_normal">нормальний</string>
 +    <string name="format_text_normal">Звичайний</string>
      <string name="forum">Форум</string>
-     <string name="forum_description">Повідомляйте про помилки, отримуйте допомогу та запитуйте функції</string>
+-    <string name="forum_description">Повідомляйте про помилки, отримуйте допомогу та запитуйте функції</string>
 -    <string name="forum_desktop">При відкритті форуму на мобільному пристрої ви зможете лише переглядати форум. Якщо ви хочете публікувати публікації або відповідати на повідомлення, вам потрібно буде переключити браузер на запит десктопного сайту. Зазвичай, ви можете вибрати цей параметр у налаштуваннях браузера. Перші постери на форумі вимагатимуть ручної модерації перед відображенням їхньої публікації, тому, будь ласка, наберіться терпіння!</string>
 -    <string name="fret">лад</string>
++    <string name="forum_description">Повідомляйте про помилки, отримуйте допомогу та запитуйте функції.</string>
 +    <string name="forum_desktop">При відкритті форуму на мобільному пристрої ви зможете лише переглядати форум. Якщо ви хочете публікувати публікації або відповідати на повідомлення, вам потрібно буде перемкнути браузер на запит десктопного сайту. Зазвичай, ви можете вибрати цей параметр у налаштуваннях браузера. Перші постери на форумі вимагатимуть ручної модерації перед відображенням їхньої публікації, тому, будь ласка, наберіться терпіння!</string>
 +    <string name="fret">Лад</string>
      <string name="full">Повний</string>
@@ -2580,7 +2662,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="get">отримати</string>
 -    <string name="github_description">Допомагайте розробці додатків</string>
 +    <string name="get">Отримати</string>
-+    <string name="github_description">Допомагайте розробці застосунків</string>
++    <string name="github_description">Допомагайте розробці застосунків.</string>
      <string name="global">Глобальний</string>
      <string name="gp2abc_extract">Витягти з файлу (.gp, .gpx, .xml, .mxl)</string>
 -    <string name="grace_time">Дозвольте пісні благодатний час</string>
@@ -2612,15 +2694,16 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="hex_color_code">Шістнадцятковий код кольору</string>
 -    <string name="hide">Сховати</string>
 -    <string name="hide_inline_midi">Приховати вбудований MIDI</string>
+-    <string name="hide_inline_midi_info">Приховати будь-які вбудовані MIDI-повідомлення в тексті пісні (інакше вони відображатимуться як рядок коментарів)</string>
 +    <string name="hide">Приховати</string>
 +    <string name="hide_inline_midi">Приховувати вбудовані MIDI-команди</string>
-     <string name="hide_inline_midi_info">Приховати будь-які вбудовані MIDI-повідомлення в тексті пісні (інакше вони відображатимуться як рядок коментарів)</string>
++    <string name="hide_inline_midi_info">Приховати будь-які вбудовані MIDI-повідомлення в тексті пісні (інакше вони відображатимуться як рядок коментарів).</string>
      <string name="highligher_drag">Перетягніть панель інструментів за допомогою цієї кнопки</string>
 -    <string name="highligher_tool_current">Тут відображається ваш поточний інструмент маркетера.  Натисніть на нього, щоб змінити інструмент або його налаштування</string>
 +    <string name="highligher_tool_current">Поточний інструмент для позначок. Натисніть, щоб змінити інструмент або його налаштування.</string>
      <string name="highlight">Маркер</string>
 -    <string name="highlight_info">Редагувати примітки/анотації маркера</string>
-+    <string name="highlight_info">Редагувати позначки та анотації</string>
++    <string name="highlight_info">Редагувати позначки та анотації.</string>
      <string name="highlighter_low_memory">Ваш пристрій не зміг створити знімок екрана пісні для попереднього перегляду за допомогою маркера, оскільки він був занадто великим.  Будь ласка, спробуйте змінити автоматичне масштабування пісні на повне або зменшити максимальний розмір масштабування шрифту.</string>
      <string name="hit">удар</string>
 -    <string name="host">Хост</string>
@@ -2634,13 +2717,15 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="hot_zone_top_center">Верхній центр</string>
      <string name="hot_zone_top_left">Угорі ліворуч</string>
      <string name="hot_zones">Гарячі зони</string>
-@@ -588,378 +588,378 @@
+-    <string name="hot_zones_info">Призначення додаткових дій областям екрана</string>
++    <string name="hot_zones_info">Призначення додаткових дій областям екрана.</string>
+     <string name="hotspot">Налаштування точки доступу Wi-Fi</string>
      <string name="hotspot_info">Якщо мережа WiFi недоступна, OpenSongApp може створити локальну точку доступу WiFi (без доступу до Інтернету), до якої інші пристрої можуть підключитися та отримати доступ до веб-сервера.</string>
      <string name="hybrid">Гібрид</string>
      <string name="hybrid_mode">Гібридний режим</string>
 -    <string name="hybrid_mode_info">Гібрид режимів виступу та презентації</string>
 -    <string name="hymn_number">Номер Гімну</string>
-+    <string name="hybrid_mode_info">Поєднання режимів виконання та презентації</string>
++    <string name="hybrid_mode_info">Поєднання режимів виконання та презентації.</string>
 +    <string name="hymn_number">Номер гімну</string>
      <string name="ignore_cutouts">Ігнорувати вирізи</string>
      <string name="ignore_cutouts_info">Якщо на вашому пристрої є насічки (вирізи дисплея), ви можете змусити програму все ще малювати цей простір.  Переконайтеся, що ви все ще можете бачити кнопки меню, перш ніж покинути цю сторінку, інакше ви не зможете отримати доступ до налаштувань програми!</string>
@@ -2650,12 +2735,14 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="ignore_warning">Ігнорувати попередження</string>
      <string name="image">Зображення</string>
      <string name="image_adjust">Налаштування зображення (обрізання та поворот)</string>
-     <string name="image_change">Натисніть на зображення, щоб змінити</string>
-     <string name="image_file_info">Файл OpenSongApp перетворено на файл зображення</string>
+-    <string name="image_change">Натисніть на зображення, щоб змінити</string>
+-    <string name="image_file_info">Файл OpenSongApp перетворено на файл зображення</string>
 -    <string name="image_slide">Зображення слайд</string>
 -    <string name="immersive">Імерсивний</string>
 -    <string name="immersive_mode">Імерсивний режим</string>
 -    <string name="immersive_mode_info">Приховання навігаційних панелей і рядків стану для більшої кількості дисплея</string>
++    <string name="image_change">Натисніть на зображення, щоб змінити.</string>
++    <string name="image_file_info">Файл OpenSongApp перетворено на файл зображення.</string>
 +    <string name="image_slide">Слайд-шоу зображень</string>
 +    <string name="immersive">Повноекранний</string>
 +    <string name="immersive_mode">Повноекранний режим</string>
@@ -2663,8 +2750,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="import_basic">Імпорт</string>
      <string name="import_bulk">Кілька файлів</string>
 -    <string name="import_bulk_details">Програма спробує імпортувати файли пісень у читабельних форматах до папки «Імпортовані» пісні.  Потім ви можете перемістити пісні в інші папки, якщо це потрібно.</string>
-+    <string name="import_bulk_details">Застосунок спробує імпортувати файли підтримуваних форматів до папки \"Imported\". За потреби пісні можна перемістити до інших папок.</string>
-     <string name="import_bulk_info">Пакетний імпорт кількох файлів пісень</string>
+-    <string name="import_bulk_info">Пакетний імпорт кількох файлів пісень</string>
 -    <string name="import_bulk_showcase_choose">Натисніть тут, щоб вибрати кілька файлів за допомогою засобу вибору файлів Android</string>
 -    <string name="import_bulk_showcase_found">Це файли, які ви вибрали для імпорту</string>
 -    <string name="import_bulk_showcase_import">Натисніть тут, щоб спробувати імпортувати ці файли</string>
@@ -2672,6 +2758,8 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="import_from_file">Імпорт із збереженого файлу</string>
 -    <string name="import_main">Імпортуйте або створюйте пісні</string>
 -    <string name="import_osb">Відновлення пісень із файлу резервної копії OpenSongApp (*.osb)</string>
++    <string name="import_bulk_details">Застосунок спробує імпортувати файли підтримуваних форматів до папки \"Imported\". За потреби пісні можна перемістити до інших папок.</string>
++    <string name="import_bulk_info">Пакетний імпорт кількох файлів пісень.</string>
 +    <string name="import_bulk_showcase_choose">Натисніть тут, щоб вибрати кілька файлів у системному засобі вибору файлів Android.</string>
 +    <string name="import_bulk_showcase_found">Файли, вибрані для імпорту.</string>
 +    <string name="import_bulk_showcase_import">Натисніть тут, щоб спробувати імпортувати ці файли.</string>
@@ -2717,7 +2805,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="info_text_autohide">Автоматично приховувати інформаційну панель</string>
 -    <string name="info_text_autohide_info">Приховати, коли інформація відобразиться і мине мінімальний час</string>
 -    <string name="info_text_background">Фон для інформаційної панелі</string>
-+    <string name="info_text_autohide_info">Приховувати інформацію після її показу протягом мінімального часу.</string>
++    <string name="info_text_autohide_info">Приховувати після показу протягом мінімального часу.</string>
 +    <string name="info_text_background">Фон інформаційної панелі</string>
      <string name="information">Інформація</string>
      <string name="initialising">Ініціалізація</string>
@@ -2727,7 +2815,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="inline_search">Вбудований пошук</string>
 -    <string name="inline_search_info">Шукайте та витягуйте контент безпосередньо в додатку</string>
 -    <string name="inline_set_move_to_next">Перехід до наступного елемента в наборі за допомогою пісні</string>
-+    <string name="inline_search_info">Шукайте та витягуйте вміст безпосередньо в застосунку</string>
++    <string name="inline_search_info">Шукайте та витягуйте вміст безпосередньо в застосунку.</string>
 +    <string name="inline_set_move_to_next">Перейти до наступного елемента сету</string>
      <string name="inline_set_scroll_to_item">Прокрутити до поточного елемента</string>
 -    <string name="insert_guitar_tab">Вставити вкладку «Гітара».</string>
@@ -2751,8 +2839,9 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="is_not_set">Не встановлено</string>
      <string name="item">Пункт</string>
      <string name="justchords">Файл JustChords (.justchords)</string>
-     <string name="justchords_file_info">Формат файлу, специфічний для JustChords на iOS</string>
+-    <string name="justchords_file_info">Формат файлу, специфічний для JustChords на iOS</string>
 -    <string name="keep_multiline">Тримайте багатостроковий компактний</string>
++    <string name="justchords_file_info">Формат файлу, специфічний для JustChords на iOS.</string>
 +    <string name="keep_multiline">Компактний показ об’єднаних куплетів</string>
      <string name="keep_multiline_info">Відображати пісні, що містять комбіновані куплети, як вони з’являються у вікні редагування пісні.</string>
      <string name="key">Тональність</string>
@@ -2796,18 +2885,20 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="link_choose">Виберіть файл, щоб зв’язати з піснею</string>
      <string name="link_error">Посилання недійсне, скиньте посилання.</string>
      <string name="link_file">Посилання на інший файл</string>
-     <string name="link_info">Зв’язуйте файли, аудіо тощо з піснями</string>
+-    <string name="link_info">Зв’язуйте файли, аудіо тощо з піснями</string>
++    <string name="link_info">Зв’язуйте файли, аудіо тощо з піснями.</string>
      <string name="link_reset">Скиньте посилання вище</string>
      <string name="link_search_document">Виберіть документ на своєму пристрої. Якщо ви хочете дозволити синхронізацію між пристроями, цей файл має бути збережений десь у вашій папці OpenSong.</string>
 -    <string name="link_search_web">Знайдіть цю пісню в Інтернеті. Якщо ви знайшли відповідну веб-сторінку, скопіюйте веб-адресу в буфер обміну, а потім поверніться сюди та вставте її в поле вище.</string>
 -    <string name="link_search_youtube">Спробуйте знайти цю пісню на YouTube. Якщо ви знайшли правильний елемент, виберіть опцію «Поділитися», а потім скопіюйте посилання в буфер обміну. Потім ви можете повернутися сюди та вставити посилання вище.</string>
 -    <string name="link_view_media">Відкрито посилання на медіафайл</string>
+-    <string name="link_view_media_info">Швидко відкрити пов’язані файли для цієї пісні</string>
+-    <string name="link_web">Інтернет посилання</string>
+-    <string name="link_youtube">YouTube посилання</string>
 +    <string name="link_search_web">Знайдіть цю пісню в Інтернеті. Якщо ви знайшли відповідну вебсторінку, скопіюйте вебадресу в буфер обміну, а потім поверніться сюди та вставте її в поле вище.</string>
 +    <string name="link_search_youtube">Спробуйте знайти цю пісню на YouTube. Якщо ви знайшли правильний елемент, виберіть опцію \"Поділитися\", а потім скопіюйте посилання в буфер обміну. Потім ви можете повернутися сюди та вставити посилання вище.</string>
 +    <string name="link_view_media">Відкрити пов’язані медіафайли</string>
-     <string name="link_view_media_info">Швидко відкрити пов’язані файли для цієї пісні</string>
--    <string name="link_web">Інтернет посилання</string>
--    <string name="link_youtube">YouTube посилання</string>
++    <string name="link_view_media_info">Швидко відкрити пов’язані файли для цієї пісні.</string>
 +    <string name="link_web">Посилання на вебсторінку</string>
 +    <string name="link_youtube">Посилання на YouTube</string>
      <string name="listen">Слухати</string>
@@ -2818,9 +2909,10 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="location">Місцезнаходження</string>
 -    <string name="location_not_enabled">Щоб підключитися до пристроїв, увімкніть «Місцезнаходження». Якщо у вас є вибір режиму, виберіть режим, який використовує Wi-Fi.</string>
 -    <string name="log">Журнали використання додатків</string>
+-    <string name="log_info">Керування журналами файлів (може допомогти з налагодженням)</string>
 +    <string name="location_not_enabled">Щоб підключитися до пристроїв, увімкніть \"Місцезнаходження\". Якщо у вас є вибір режиму, виберіть режим, який використовує Wi-Fi.</string>
 +    <string name="log">Журнали роботи застосунку</string>
-     <string name="log_info">Керування журналами файлів (може допомогти з налагодженням)</string>
++    <string name="log_info">Керування журналами файлів (може допомогти з налагодженням).</string>
      <string name="logo">Логотип</string>
      <string name="logo_info">Перемикання між логотипом і вмістом пісні</string>
 -    <string name="logs">колоди</string>
@@ -2884,13 +2976,14 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="menu_song_order">Як пісні мають бути перераховані в меню?</string>
 +    <string name="menu_set_info">Відкрити меню перегляду й керування сетами.</string>
 +    <string name="menu_settings">Налаштування меню</string>
-+    <string name="menu_settings_description">Налаштування меню пісень і сетів</string>
++    <string name="menu_settings_description">Налаштування меню пісень і сетів.</string>
 +    <string name="menu_showcase_info">Відкрийте меню, щоб переглядати пісні й сети та керувати ними.</string>
 +    <string name="menu_song_info">Відкрити меню перегляду й керування піснями.</string>
 +    <string name="menu_song_order">У якому порядку показувати пісні в меню?</string>
      <string name="merged_text_file">Об’єднаний текстовий файл</string>
-     <string name="merged_text_file_info">Єдиний текстовий файл з об’єднаними всіма елементами.  Корисно для імпортування в документ під час створення паперового збірника пісень</string>
+-    <string name="merged_text_file_info">Єдиний текстовий файл з об’єднаними всіма елементами.  Корисно для імпортування в документ під час створення паперового збірника пісень</string>
 -    <string name="message">повідомлення</string>
++    <string name="merged_text_file_info">Єдиний текстовий файл з об’єднаними всіма елементами.  Корисно для імпортування в документ під час створення паперового збірника пісень.</string>
 +    <string name="message">Повідомлення</string>
      <string name="messages">Повідомлення</string>
      <string name="meter">Метр</string>
@@ -2921,7 +3014,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="midi_channel">Kанал</string>
 +    <string name="midi_board">Панель MIDI</string>
 +    <string name="midi_board_click_or_long_click">Торкніться кнопки, щоб надіслати MIDI-команду. Натисніть і утримуйте її, щоб відредагувати команду.</string>
-+    <string name="midi_board_info">Використовуйте набір MIDI-команд і повзунків для керування підключеними пристроями</string>
++    <string name="midi_board_info">Використовуйте набір MIDI-команд і повзунків для керування підключеними пристроями.</string>
 +    <string name="midi_burst">Пакетне надсилання</string>
 +    <string name="midi_burst_info">Деякі пристрої потребують швидкого отримання кількох команд контролера. У цьому режимі до створених MIDI-команд додається позначка *, і вони надсилаються кілька разів поспіль.</string>
 +    <string name="midi_channel">Канал</string>
@@ -2961,13 +3054,14 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="midi_code_current">MIDI-код, призначений поточній дії</string>
      <string name="midi_code_new">Новий MIDI-код</string>
 -    <string name="midi_commands">Редагування команд пісні</string>
-+    <string name="midi_commands">Редагувати MIDI-команди пісні</string>
-     <string name="midi_commands_info">Перегляд і редагування MIDI-команд, які надсилаються на підключені пристрої під час завантаження пісні</string>
+-    <string name="midi_commands_info">Перегляд і редагування MIDI-команд, які надсилаються на підключені пристрої під час завантаження пісні</string>
 -    <string name="midi_controller">Зміна контролера</string>
++    <string name="midi_commands">Редагувати MIDI-команди пісні</string>
++    <string name="midi_commands_info">Перегляд і редагування MIDI-команд, які надсилаються на підключені пристрої під час завантаження пісні.</string>
 +    <string name="midi_controller">Зміна контролера (CC)</string>
      <string name="midi_delay">MIDI-затримка між повідомленнями</string>
 -    <string name="midi_description">Підключіть midi-пристрої та змініть налаштування</string>
-+    <string name="midi_description">Підключати MIDI-пристрої та змінювати налаштування</string>
++    <string name="midi_description">Підключати MIDI-пристрої та змінювати налаштування.</string>
      <string name="midi_device_settings">Пристрої та налаштування MIDI</string>
      <string name="midi_devices">Доступні пристрої</string>
      <string name="midi_disconnect">Від’єднати</string>
@@ -2979,13 +3073,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="midi_input_channel_song_autoscroll_info">Запуск/зупинка автопрокручування при отриманні команди запуску/зупинки MIDI</string>
 -    <string name="midi_input_channel_song_metronome_info">Пуск/зупинка метронома під час отримання команди запуску/зупинки MIDI</string>
 -    <string name="midi_input_channel_song_pad_info">Пуск/зупинка під час отримання команди запуску/зупинки MIDI</string>
-+    <string name="midi_index_code">MIDI-код для відкриття пісні</string>
-+    <string name="midi_input_channel_pedal">Приймати команди MIDI-педалі на цьому каналі</string>
-+    <string name="midi_input_channel_song">Приймати команди керування піснею на цьому MIDI-каналі</string>
-+    <string name="midi_input_channel_song_autoscroll_info">Запускати або зупиняти автопрокручування після отримання команди MIDI Start/Stop.</string>
-+    <string name="midi_input_channel_song_metronome_info">Запускати або зупиняти метроном після отримання команди MIDI Start/Stop.</string>
-+    <string name="midi_input_channel_song_pad_info">Запускати або зупиняти пед після отримання команди MIDI Start/Stop.</string>
-     <string name="midi_list_item">Натисніть, щоб перевірити, проведіть пальцем, щоб видалити або перевпорядкувати</string>
+-    <string name="midi_list_item">Натисніть, щоб перевірити, проведіть пальцем, щоб видалити або перевпорядкувати</string>
 -    <string name="midi_message_include">Включити це в повідомлення пісні</string>
 -    <string name="midi_messages">Пісня MIDI повідомлення (відправляється по замовленню)</string>
 -    <string name="midi_messages_static">Статичні MIDI-повідомлення (повідомлення, збережені разом з піснею)</string>
@@ -2995,6 +3083,13 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="midi_send">Відправити midi</string>
 -    <string name="midi_shorthand">Скорочення MIDI</string>
 -    <string name="midi_test">Тест MIDI</string>
++    <string name="midi_index_code">MIDI-код для відкриття пісні</string>
++    <string name="midi_input_channel_pedal">Приймати команди MIDI-педалі на цьому каналі</string>
++    <string name="midi_input_channel_song">Приймати команди керування піснею на цьому MIDI-каналі</string>
++    <string name="midi_input_channel_song_autoscroll_info">Запускати або зупиняти автопрокручування після отримання команди MIDI Start/Stop.</string>
++    <string name="midi_input_channel_song_metronome_info">Запускати або зупиняти метроном після отримання команди MIDI Start/Stop.</string>
++    <string name="midi_input_channel_song_pad_info">Запускати або зупиняти пед після отримання команди MIDI Start/Stop.</string>
++    <string name="midi_list_item">Натисніть, щоб перевірити, проведіть пальцем, щоб видалити або перевпорядкувати.</string>
 +    <string name="midi_message_include">Додати до MIDI-команд пісні</string>
 +    <string name="midi_messages">MIDI-команди пісні (у порядку надсилання)</string>
 +    <string name="midi_messages_static">Статичні MIDI-команди (збережені разом із піснею)</string>
@@ -3047,7 +3142,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="multitrack_requires_conversion_info">Для багатодоріжкового відтворення всі аудіофайли в папці мають бути 16-бітними стереофайлами WAV PCM. Застосунок може спробувати перетворити ваші файли в цей формат.</string>
 +    <string name="music">Музика</string>
 +    <string name="music_score">Нотний запис</string>
-+    <string name="music_score_info">Редагувати нотний запис</string>
++    <string name="music_score_info">Редагувати нотний запис.</string>
 +    <string name="music_score_popup">Спливне вікно нотного запису ABC</string>
      <string name="my_band">Імпорт пісень з файлу групи</string>
      <string name="my_church">Імпорт пісень з файлу церкви</string>
@@ -3127,7 +3222,8 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="on">Вкл</string>
 +    <string name="on">Увімк.</string>
      <string name="online">Онлайн</string>
-     <string name="onsong_file_info">Файл, який можна імпортувати в OnSong на пристроях iOS</string>
+-    <string name="onsong_file_info">Файл, який можна імпортувати в OnSong на пристроях iOS</string>
++    <string name="onsong_file_info">Файл, який можна імпортувати в OnSong на пристроях iOS.</string>
      <string name="onsong_import">Імпорт файлів OnSong</string>
      <string name="onsong_import_folder">Виберіть папку для збереження імпортованих пісень</string>
      <string name="onsong_import_folder_info">Рекомендований варіант – імпортувати в окрему папку OnSong. Ви завжди можете перемістити пісні в інші папки пізніше.</string>
@@ -3150,10 +3246,12 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="openchords_owner">Ви — власник цієї папки.</string>
 +    <string name="openchords_readonly">Ця папка доступна лише для читання.</string>
      <string name="openchords_readonly_switch">Тільки для читання</string>
-     <string name="openchords_readonly_switch_info">Змінити налаштування цієї папки для інших користувачів, які використовують посилання</string>
+-    <string name="openchords_readonly_switch_info">Змінити налаштування цієї папки для інших користувачів, які використовують посилання</string>
++    <string name="openchords_readonly_switch_info">Змінити налаштування цієї папки для інших користувачів, які використовують посилання.</string>
      <string name="openchords_uuids">UUID-ідентифікатори OpenChords</string>
-     <string name="openchords_uuids_info">Перегляд і редагування облікових даних OpenChords</string>
+-    <string name="openchords_uuids_info">Перегляд і редагування облікових даних OpenChords</string>
 -    <string name="openchords_uuids_warning">Не змінюйте їх, якщо не знаєте, що робите. Дізнайтеся більше на вебсайті за посиланням.</string>
++    <string name="openchords_uuids_info">Перегляд і редагування облікових даних OpenChords.</string>
 +    <string name="openchords_uuids_warning">Не змінюйте ці дані, якщо не впевнені у своїх діях. Докладніше — на вебсайті за посиланням.</string>
      <string name="opensong_media">Аудіозаписи зберігаються в /OpenSong/Media/</string>
      <string name="optional">За бажанням</string>
@@ -3204,7 +3302,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="pad_custom_short">Виберіть вбудований або власний пед для кожної тональності.</string>
 +    <string name="pad_file_error">Не вдалося відкрити пов’язаний аудіофайл.</string>
 +    <string name="pad_hide">Автоприховування індикатора педа</string>
-+    <string name="pad_info">Керування поточним педом або мінусовкою та їх редагування</string>
++    <string name="pad_info">Керування поточним педом або мінусовкою та їх редагування.</string>
 +    <string name="pad_key_error">Тональність цієї пісні не задано.</string>
      <string name="pad_off">Пед для цієї пісні вимкнено</string>
 -    <string name="pad_onoroff">Використовуйте підкладку з цією піснею</string>
@@ -3213,11 +3311,11 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="padding">Підкладка</string>
 +    <string name="pad_onoroff">Використовувати пед для цієї пісні</string>
 +    <string name="pad_playback_info">Тут показано перебіг відтворення педа. Торкніться, щоб призупинити відтворення, або натисніть і утримуйте, щоб зупинити його.</string>
-+    <string name="pad_settings_info">Стандартні налаштування педів</string>
++    <string name="pad_settings_info">Стандартні налаштування педів.</string>
 +    <string name="padding">Внутрішні відступи</string>
      <string name="page">Сторінка</string>
 -    <string name="page_buttons">Kнопки сторінок</string>
-+    <string name="page_buttons">Кнопки швидких дій</string>
++    <string name="page_buttons">Кнопки сторінок</string>
      <string name="pan">Панорама</string>
      <string name="pan_center">Центр</string>
      <string name="pan_left">Ліворуч</string>
@@ -3231,15 +3329,18 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="password">Пароль</string>
      <string name="pause">Пауза</string>
 -    <string name="paypal_description">Надішліть мені пожертву, якщо ви вважаєте додаток корисним</string>
+-    <string name="pdf_file_info">Файл OpenSongApp перетворено на документ PDF</string>
 +    <string name="paypal_description">Надішліть мені пожертву, якщо ви вважаєте застосунок корисним</string>
-     <string name="pdf_file_info">Файл OpenSongApp перетворено на документ PDF</string>
++    <string name="pdf_file_info">Файл OpenSongApp перетворено на документ PDF.</string>
      <string name="pdf_horizontal">Горизонтальне відображення PDF-сторінок</string>
-     <string name="pdf_horizontal_info">Якщо автомасштабування встановлено на повне, а пристрій перебуває в альбомній орієнтації, сторінки PDF відображатимуться поруч (масштабуються за висотою)</string>
-@@ -967,82 +967,82 @@
+-    <string name="pdf_horizontal_info">Якщо автомасштабування встановлено на повне, а пристрій перебуває в альбомній орієнтації, сторінки PDF відображатимуться поруч (масштабуються за висотою)</string>
++    <string name="pdf_horizontal_info">Якщо автомасштабування встановлено на повне, а пристрій перебуває в альбомній орієнтації, сторінки PDF відображатимуться поруч (масштабуються за висотою).</string>
+     <string name="pdf_preview_not_allowed">Попередній перегляд PDF-файлів безпосередньо не підтримується в багатьох мобільних веб-браузерах, але ви можете відкрити файл за допомогою кнопки нижче.</string>
      <string name="pedal">Педаль</string>
      <string name="pedal_avoid_repeat">Показувати попередження перед переходом до наступної пісні</string>
-     <string name="pedal_avoid_repeat_info">Корисно, щоб уникнути випадкових натискань</string>
+-    <string name="pedal_avoid_repeat_info">Корисно, щоб уникнути випадкових натискань</string>
 -    <string name="pedal_controls">Налаштуйте кнопки та дії ножної педалі</string>
++    <string name="pedal_avoid_repeat_info">Корисно, щоб уникнути випадкових натискань.</string>
 +    <string name="pedal_controls">Налаштувати кнопки та дії ножної педалі</string>
      <string name="pedal_detected">Виявлено натискання педалі</string>
 -    <string name="pedal_down">Педаль вниз (натисніть)</string>
@@ -3307,7 +3408,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="portrait">Портрет</string>
 +    <string name="popup">Спливне вікно</string>
 +    <string name="popup_large">Великі спливні вікна</string>
-+    <string name="popup_large_info">Використовувати великі спливні вікна для розкривних меню</string>
++    <string name="popup_large_info">Використовувати великі спливні вікна для розкривних меню.</string>
 +    <string name="portrait">Книжкова орієнтація</string>
      <string name="position">Позиція</string>
 -    <string name="prechorus">Предпріпев</string>
@@ -3323,7 +3424,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="presentation_order">Порядок презентації</string>
 -    <string name="presentation_order_info">Порядок презентації пісні наведено нижче. Ви можете перетягнути елементи, щоб змінити порядок, і провести пальцем, щоб видалити.</string>
 -    <string name="presentation_order_use">Якщо для пісні існує порядок презентації, використовуйте його для створення дисплея</string>
-+    <string name="presentation_mode_info">Керування виведенням зображення на проєктор</string>
++    <string name="presentation_mode_info">Керування виведенням зображення на проєктор.</string>
 +    <string name="presentation_order">Порядок виконання</string>
 +    <string name="presentation_order_info">Нижче наведено порядок виконання пісні. Перетягуйте розділи, щоб змінити порядок, або змахніть елемент, щоб вилучити його.</string>
 +    <string name="presentation_order_use">Відображати розділи пісні в заданому порядку виконання, якщо його встановлено.</string>
@@ -3337,8 +3438,8 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="presenter_song_section_text_size">Розмір тексту пісні в режимі презентації</string>
 +    <string name="preset">Пресет</string>
 +    <string name="preso_alpha">Непрозорість фону</string>
-+    <string name="prev_next_autohide">Автоматично приховувати кнопки \"попередній/наступний\".</string>
-+    <string name="prev_next_text">Використовуйте текстові кнопки \"попередній/наступний\".</string>
++    <string name="prev_next_autohide">Автоматично приховувати кнопки \"попередній/наступний\"</string>
++    <string name="prev_next_text">Використовуйте текстові кнопки \"попередній/наступний\"</string>
      <string name="preview">Попередній перегляд</string>
 -    <string name="preview_line_spacing">Інтервал рядка попереднього перегляду</string>
 +    <string name="preview_line_spacing">Міжрядковий інтервал попереднього перегляду</string>
@@ -3368,8 +3469,9 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="random_song">Знайти випадкову пісню</string>
      <string name="random_song_info">Виберіть випадкову пісню з тих, які зараз відображаються в меню</string>
 -    <string name="rate">Оцініть це додаток</string>
+-    <string name="rate_description">Будь ласка, залиште відгук</string>
 +    <string name="rate">Оцінити застосунок</string>
-     <string name="rate_description">Будь ласка, залиште відгук</string>
++    <string name="rate_description">Будь ласка, залиште відгук.</string>
      <string name="rate_string">Оцінка</string>
      <string name="rating">Рейтинг</string>
 -    <string name="record">запис</string>
@@ -3397,7 +3499,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="repeat_mode_count">Кількість команд підняття клавіші, які кваліфікуються як довге натискання (за вказаний вище час)</string>
 -    <string name="repeat_mode_info">Для педалей, які надсилають повторювані команди клавіші вниз і вгору, це може імітувати довге натискання</string>
 -    <string name="repeat_mode_time">Час прислухатися до повторюваних команд натискання клавіш і натискання клавіш</string>
-+    <string name="repeat_mode_count">Кількість команд відпускання клавіші, що вважається тривалим натисканням протягом указаного часу.</string>
++    <string name="repeat_mode_count">Кількість команд відпускання клавіші, що вважається тривалим натисканням протягом указаного часу</string>
 +    <string name="repeat_mode_info">Для педалей, що повторно надсилають команди натискання й відпускання клавіші, цей режим імітує тривале натискання.</string>
 +    <string name="repeat_mode_time">Час очікування повторних команд натискання та відпускання клавіші</string>
      <string name="replace">Замінити</string>
@@ -3411,11 +3513,12 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="reset">Скидання</string>
 -    <string name="reset_colours">Скидання Квітів</string>
 -    <string name="reset_text">Якщо у вас виникли проблеми з додатком, спробуйте скинути настройки за допомогою кнопки нижче. Це очистить ваші настройки, але не видалить ваші пісні.</string>
+-    <string name="respect_copyright">Поважайте авторські права - завжди використовуйте легально</string>
+-    <string name="restart">Omstart</string>
 +    <string name="reset">Скинути</string>
 +    <string name="reset_colours">Скинути кольори</string>
 +    <string name="reset_text">Якщо виникають проблеми із застосунком, спробуйте скинути налаштування. Ваші пісні не буде видалено.</string>
-     <string name="respect_copyright">Поважайте авторські права - завжди використовуйте легально</string>
--    <string name="restart">Omstart</string>
++    <string name="respect_copyright">Поважайте авторські права - завжди використовуйте легально.</string>
 +    <string name="restart">Перезапустити</string>
      <string name="restart_auto">Програма перезапуститься, коли ви покинете цю сторінку, щоб застосувати світлу або темну тему до свого меню</string>
      <string name="restart_required">Перезапустіть програму, щоб застосувати зміни</string>
@@ -3448,8 +3551,9 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="scale_width_info">При включенні програма масштабує текст, щоб заповнити ширину екрана. Можливо, вам доведеться прокрутити вниз, щоб побачити решту пісні. У вимкненому режимі програма поміщає всю пісню у вікно.</string>
 +    <string name="scale_width_info">Якщо ввімкнено, застосунок масштабує текст на всю ширину екрана. Щоб переглянути решту пісні, може знадобитися прокручування вниз. Якщо вимкнено, уся пісня вміщується у вікні.</string>
      <string name="scaling">Масштабування</string>
-     <string name="scaling_info">Налаштування автоматичного масштабування та масштабування розділів</string>
+-    <string name="scaling_info">Налаштування автоматичного масштабування та масштабування розділів</string>
 -    <string name="score">Оцінка</string>
++    <string name="scaling_info">Налаштування автоматичного масштабування та масштабування розділів.</string>
 +    <string name="score">Партитура</string>
      <string name="screen">Екран</string>
 -    <string name="screen_recorder">Записувач екрану</string>
@@ -3515,6 +3619,12 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="set_item_info">Ви можете змінити папку/ім\'я файлу пісні, завантаженої з набору, а також змінити клавішу відображення пісні (це виконує тимчасову транспозицію пісні на вашому пристрої, якщо потрібно)</string>
 -    <string name="set_item_removed">Предмет вилучено з набору</string>
 -    <string name="set_items_not_found">Деякі елементи набору не знайдено на вашому пристрої (можливо, вони мають іншу назву файлу, інше написання тощо).  Ви можете вручну редагувати ці пункти (позначені *) у встановленому меню після імпортування.</string>
+-    <string name="set_list">Сет-лист</string>
+-    <string name="set_list_separate">Встановити файли списку</string>
+-    <string name="set_lists">Сет-листи</string>
+-    <string name="set_load_first">Відкрийте завантажений набір при першому пункті</string>
+-    <string name="set_load_first_info">Завжди відкривайте перший пункт набору.  Якщо вимкнути цю функцію, набір спробує відкритися в поточній завантаженій пісні, якщо вона є в наборі.</string>
+-    <string name="set_load_info">Завантажте раніше збережений набір</string>
 +    <string name="set">Сет</string>
 +    <string name="set_add">Додати до сету</string>
 +    <string name="set_bundle_justchords">Пакет сету JustChords</string>
@@ -3522,7 +3632,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="set_bundle_opensongapp_import">Імпортувати пакет сету (.ossb)</string>
 +    <string name="set_bundle_opensongapp_info">Рекомендований спосіб обміну сетами з іншими користувачами OpenSongApp. Пакет містить сет і всі необхідні файли, тому додаткові параметри нижче не потрібні.</string>
 +    <string name="set_current">Поточний сет</string>
-+    <string name="set_delete_info">Видалити старі сети</string>
++    <string name="set_delete_info">Видалити старі сети.</string>
 +    <string name="set_help">Перетягуйте пісні, щоб змінити порядок у сеті.</string>
 +    <string name="set_import">Імпортувати сет</string>
 +    <string name="set_inline">Сет поруч із піснею</string>
@@ -3532,18 +3642,12 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="set_item_info">Можна змінити папку й назву файлу пісні, а також тональність для відображення в сеті. За потреби пісню буде тимчасово транспоновано на цьому пристрої.</string>
 +    <string name="set_item_removed">Елемент вилучено із сету.</string>
 +    <string name="set_items_not_found">Деякі елементи сету не знайдено на пристрої. Можливо, вони мають інші назви файлів. Після імпорту можна вручну виправити ці елементи (позначені *) у меню сету.</string>
--    <string name="set_list">Сет-лист</string>
 +    <string name="set_list">Сет</string>
--    <string name="set_list_separate">Встановити файли списку</string>
 +    <string name="set_list_separate">Файли сетів</string>
--    <string name="set_lists">Сет-листи</string>
 +    <string name="set_lists">Сети</string>
--    <string name="set_load_first">Відкрийте завантажений набір при першому пункті</string>
--    <string name="set_load_first_info">Завжди відкривайте перший пункт набору.  Якщо вимкнути цю функцію, набір спробує відкритися в поточній завантаженій пісні, якщо вона є в наборі.</string>
--    <string name="set_load_info">Завантажте раніше збережений набір</string>
 +    <string name="set_load_first">Відкривати першу пісню завантаженого сету</string>
 +    <string name="set_load_first_info">Завжди відкривати перший елемент сету. Якщо вимкнено, застосунок спробує відкрити поточну пісню, якщо вона є в сеті.</string>
-+    <string name="set_load_info">Завантажити раніше збережений сет</string>
++    <string name="set_load_info">Завантажити раніше збережений сет.</string>
      <string name="set_load_merge">Якщо вибрати декілька, вони об’єднаються у вибраному порядку.</string>
 -    <string name="set_manage">Керуйте своїми наборами</string>
 +    <string name="set_manage">Керування сетами</string>
@@ -3565,20 +3669,20 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="set_shuffle">Набір для перемішування</string>
 -    <string name="set_shuffle_info">Визначте у випадковому порядку порядок пісень у наборі</string>
 -    <string name="set_sort">Набір сортів</string>
-+    <string name="set_manage_info">Збереження, завантаження, експорт, видалення, імпорт і резервне копіювання сетів</string>
++    <string name="set_manage_info">Збереження, завантаження, експорт, видалення, імпорт і резервне копіювання сетів.</string>
 +    <string name="set_manage_swipe">Змахніть елемент, щоб вилучити його із сету.</string>
 +    <string name="set_name">Назва сету</string>
 +    <string name="set_new">Створити новий сет</string>
-+    <string name="set_new_info">Вилучити всі пісні з поточного сету</string>
++    <string name="set_new_info">Вилучити всі пісні з поточного сету.</string>
 +    <string name="set_packaged_opensongapp">Архів сету OpenSongApp</string>
 +    <string name="set_packaged_opensongapp_info">Створює ZIP-архів із сетом та всіма пов’язаними файлами OpenSong, PDF і зображеннями. Архівом можна поділитися з іншими користувачами OpenSongApp.</string>
 +    <string name="set_packages">Повні пакети сетів</string>
 +    <string name="set_rebuild">Відновити сет</string>
 +    <string name="set_rebuild_info">Відновити сет до останньої успішної зміни, якщо виникла проблема.</string>
-+    <string name="set_save_info">Зберегти поточний сет для подальшого використання</string>
++    <string name="set_save_info">Зберегти поточний сет для подальшого використання.</string>
 +    <string name="set_saved_not_current">Виберіть збережений сет. Поточний сет перед експортом потрібно зберегти.</string>
 +    <string name="set_selected">Вибрано елементи сету</string>
-+    <string name="set_share_info">Поділитися сетом або експортувати його</string>
++    <string name="set_share_info">Поділитися сетом або експортувати його.</string>
 +    <string name="set_shuffle">Перемішати сет</string>
 +    <string name="set_shuffle_info">Розташувати пісні в сеті у випадковому порядку.</string>
 +    <string name="set_sort">Сортувати сет</string>
@@ -3594,21 +3698,24 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="show">Показати</string>
 -    <string name="show_capo">Показ акордів з Каподастр</string>
 -    <string name="show_chords">Показ акордів</string>
+-    <string name="show_chords_info">Покажіть акорди, знайдені в пісні</string>
 +    <string name="show_capo">Показувати акорди з каподастром</string>
 +    <string name="show_chords">Показувати акорди</string>
-     <string name="show_chords_info">Покажіть акорди, знайдені в пісні</string>
++    <string name="show_chords_info">Покажіть акорди, знайдені в пісні.</string>
      <string name="show_logo">Показати логотип</string>
 -    <string name="show_lyrics">Показ тексту</string>
-+    <string name="show_lyrics">Показувати текст пісні</string>
-     <string name="show_lyrics_info">Показати текст пісні</string>
+-    <string name="show_lyrics_info">Показати текст пісні</string>
 -    <string name="show_next_in_set">Показати наступну пісню в списку</string>
 -    <string name="show_next_line_preview">Показати попередній перегляд наступного рядка</string>
-+    <string name="show_next_in_set">Показати наступну пісню в сеті</string>
-+    <string name="show_next_line_preview">Показувати наступний рядок</string>
-     <string name="show_next_line_preview_hint">Показати перший рядок наступного розділу внизу екрана</string>
+-    <string name="show_next_line_preview_hint">Показати перший рядок наступного розділу внизу екрана</string>
 -    <string name="show_next_prev_in_song_menu">Також показувати попередню/наступну для пісень, яких немає у наборі (за допомогою меню пісень)</string>
 -    <string name="show_prev_song">Показати попередню пісню в наборі</string>
-+    <string name="show_next_prev_in_song_menu">Показувати кнопки переходу до попередньої та наступної пісні також поза сетом.</string>
++    <string name="show_lyrics">Показувати текст пісні</string>
++    <string name="show_lyrics_info">Показати текст пісні.</string>
++    <string name="show_next_in_set">Показати наступну пісню в сеті</string>
++    <string name="show_next_line_preview">Показувати наступний рядок</string>
++    <string name="show_next_line_preview_hint">Показати перший рядок наступного розділу внизу екрана.</string>
++    <string name="show_next_prev_in_song_menu">Показувати кнопки переходу до попередньої та наступної пісні також поза сетом</string>
 +    <string name="show_prev_song">Показати попередню пісню в сеті</string>
      <string name="show_songs">Показати пісні</string>
 -    <string name="show_tempo">Покажіть темп у заголовку</string>
@@ -3634,7 +3741,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="song_actions">Пісенні дії</string>
 -    <string name="song_actions_description">Налаштуйте параметри дій пісні</string>
 +    <string name="song_actions">Дії з піснею</string>
-+    <string name="song_actions_description">Налаштування дій із піснею</string>
++    <string name="song_actions_description">Налаштування дій із піснею.</string>
      <string name="song_alignment_content">Вирівнювання змісту пісні</string>
      <string name="song_alignment_information">Вирівнювання інформації про пісню</string>
      <string name="song_display">Відображення пісні</string>
@@ -3647,7 +3754,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="song_features_warning">Ці параметри бажано задавати у відповідних розділах меню налаштувань пісні. Спочатку збережіть пісню. За потреби параметри можна відредагувати тут вручну.</string>
      <string name="song_files_separate">Файли пісень</string>
      <string name="song_index_debug">Налагодження індексації пісень</string>
-     <string name="song_index_debug_info">Якщо у вас виникають проблеми з індексацією пісень, ви можете створити додаткові журнали, щоб поділитися ними з автором</string>
+-    <string name="song_index_debug_info">Якщо у вас виникають проблеми з індексацією пісень, ви можете створити додаткові журнали, щоб поділитися ними з автором</string>
 -    <string name="song_list_filter_reset">Очистити фільтри пісень під час завантаження</string>
 -    <string name="song_list_filter_reset_info">Під час завантаження пісні зі списку відтворення або отримання з підключеного пристрою фільтри вашого списку пісень можуть не відповідати поточній пісні. Вимкніть цю опцію, щоб ігнорувати це та залишити вибрані фільтри.</string>
 -    <string name="song_menu_checkboxes">Показувати встановлені прапорці в меню пісень</string>
@@ -3665,6 +3772,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="song_specific">Конкретна пісня</string>
 -    <string name="song_sticky_positions">Використовуйте конкретні для пісні фіксовані позиції</string>
 -    <string name="song_swipe_toggle">Вкл./Викл. Перегортання для зміни пісень</string>
++    <string name="song_index_debug_info">Якщо у вас виникають проблеми з індексацією пісень, ви можете створити додаткові журнали, щоб поділитися ними з автором.</string>
 +    <string name="song_list_filter_reset">Скидати фільтри пісень під час завантаження</string>
 +    <string name="song_list_filter_reset_info">Якщо пісню відкрито із сету або отримано з підключеного пристрою, вибрані фільтри списку пісень можуть їй не відповідати. Вимкніть цей параметр, щоб зберігати вибрані фільтри.</string>
 +    <string name="song_menu_checkboxes">Показувати прапорці додавання до сету в меню пісень</string>
@@ -3685,9 +3793,10 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="song_title">Назва пісні</string>
 -    <string name="songs">пісні</string>
 -    <string name="songsheet">Songsheet</string>
+-    <string name="songsheet_info">Відображає назву з інформацією про пісню</string>
 +    <string name="songs">Пісні</string>
 +    <string name="songsheet">Аркуш із піснею</string>
-     <string name="songsheet_info">Відображає назву з інформацією про пісню</string>
++    <string name="songsheet_info">Відображає назву з інформацією про пісню.</string>
      <string name="sound">Звук</string>
 -    <string name="sound_bass_drum">Бас-барабан</string>
 -    <string name="sound_bell">дзвоник</string>
@@ -3705,7 +3814,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="sound_wood">Деревина</string>
 +    <string name="sound_hihat">Хай-хет</string>
 +    <string name="sound_level_meter">Шумомір</string>
-+    <string name="sound_level_meter_info">Виміряти рівень звуку за допомогою мікрофона</string>
++    <string name="sound_level_meter_info">Виміряти рівень звуку за допомогою мікрофона.</string>
 +    <string name="sound_low">Низький</string>
 +    <string name="sound_stick">Удар паличкою</string>
 +    <string name="sound_wood">Дерев’яний звук</string>
@@ -3714,11 +3823,12 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="spacing">інтервал</string>
 -    <string name="stage">етап</string>
 -    <string name="stage_mode">Режим Сцена</string>
+-    <string name="stage_mode_info">Відображайте пісні, розділені на частини або як сценічний монітор</string>
+-    <string name="stage_section_max">Максимальна висота секції (режим Сцени)</string>
 +    <string name="spacing">Інтервал</string>
 +    <string name="stage">Сцена</string>
 +    <string name="stage_mode">Сценічний режим</string>
-     <string name="stage_mode_info">Відображайте пісні, розділені на частини або як сценічний монітор</string>
--    <string name="stage_section_max">Максимальна висота секції (режим Сцени)</string>
++    <string name="stage_mode_info">Відображайте пісні, розділені на частини або як сценічний монітор.</string>
 +    <string name="stage_section_max">Максимальна висота розділу (сценічний режим)</string>
      <string name="standard">Стандартний</string>
 -    <string name="start">Пуск</string>
@@ -3751,8 +3861,9 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="storage_main">Тут зазвичай зберігаються пісні (основна папка, MAIN). За потреби створіть вкладені папки для зручнішого впорядкування пісенника.</string>
 +    <string name="storage_manage">Керування сховищем</string>
      <string name="storage_notwritable">Неможливо використовувати</string>
-     <string name="storage_options_info">Керуйте локальним сховищем (коренева папка OpenSong і папки пісень) і синхронізуйте сховище з OpenChords</string>
+-    <string name="storage_options_info">Керуйте локальним сховищем (коренева папка OpenSong і папки пісень) і синхронізуйте сховище з OpenChords</string>
 -    <string name="storage_quicktip">При виборі місця: \nПеречісліть сховище за допомогою меню (вам може знадобитися змінити налаштування, щоб відобразити всі сховища).\nВИБЕРІТЕ ТІЛЬКИ ВНУТРІШНЮ АБО SD-КАРТУ.\nРекомендуется карту пам\'яті. Це може бути зазначено як сховище пристрою або з ім\'ям вашого пристрою.\nНа Android 10+ не слід вибирати папку «Завантаження» або «Кореневу папку». У разі сумнівів виберіть папку «Документи».</string>
++    <string name="storage_options_info">Керуйте локальним сховищем (коренева папка OpenSong і папки пісень) і синхронізуйте сховище з OpenChords.</string>
 +    <string name="storage_quicktip">Вибираючи розташування папки OpenSong:\nВИКОРИСТОВУЙТЕ ЛИШЕ ВНУТРІШНЄ СХОВИЩЕ АБО SD-КАРТКУ.\nРекомендовано внутрішнє сховище (може позначатися назвою пристрою).\nЗа потреби ввімкніть показ усіх сховищ.\nНа Android 10 і новіших не вибирайте папку Downloads або кореневу папку. Якщо сумніваєтеся, виберіть Documents.</string>
      <string name="storage_reset">Натисніть тут, щоб змінити місце зберігання (де знаходиться коренева папка OpenSong).</string>
 -    <string name="storage_settings">Керуйте місцем зберігання та папками пісень</string>
@@ -3771,8 +3882,9 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="swipe">Налаштування гортання</string>
      <string name="swipe_allowance">Дозволено вертикальне переміщення</string>
 -    <string name="swipe_distance">Інтервал ковзання</string>
+-    <string name="swipe_info">Налаштуйте жести, щоб переміщатися між піснями</string>
 +    <string name="swipe_distance">Відстань гортання</string>
-     <string name="swipe_info">Налаштуйте жести, щоб переміщатися між піснями</string>
++    <string name="swipe_info">Налаштуйте жести, щоб переміщатися між піснями.</string>
      <string name="swipe_string">Проведіть пальцем</string>
      <string name="sync">Синхронізація підключених пристроїв</string>
      <string name="sync_allow">Дозволити підключеним пристроям синхронізуватися</string>
@@ -3801,7 +3913,7 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="sync_device_processing">Підключений пристрій обробляє запит</string>
      <string name="sync_download_from_openchords">Завантажити з сервера OpenChords</string>
      <string name="sync_download_new_items">Завантажте нові елементи</string>
-@@ -1324,108 +1324,108 @@
+@@ -1324,194 +1324,194 @@
      <string name="sync_file_status">Статус</string>
      <string name="sync_folder_name_change">Проблема з назвою папки</string>
      <string name="sync_folder_name_change_info">Назва вибраної локальної папки відрізняється від назви віддаленої папки</string>
@@ -3977,12 +4089,15 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="tag_new">Натисніть тут, щоб створити новий тег, який можна додати до пісень</string>
      <string name="tag_search">Натисніть тут, щоб показати лише пісні, які вже мають цей тег</string>
      <string name="tag_song">Теги пісень</string>
-@@ -1434,84 +1434,84 @@
+-    <string name="tag_song_info">Керуйте тегами пісень, щоб допомогти з пошуком пісень</string>
++    <string name="tag_song_info">Керуйте тегами пісень, щоб допомогти з пошуком пісень.</string>
+     <string name="tag_to_use">Тег, який можна додати або видалити з пісень</string>
      <string name="tags_remove_from_songs">Цей тег теми буде видалено з таких пісень:</string>
      <string name="tags_show">Показати використані теги</string>
-     <string name="tags_show_info">Включити назви кожного тегу, збереженого у списку пісень</string>
+-    <string name="tags_show_info">Включити назви кожного тегу, збереженого у списку пісень</string>
 -    <string name="tap">Коротке натискання/тап</string>
 -    <string name="tap_tempo">Натисніть, щоб встановити темп</string>
++    <string name="tags_show_info">Включити назви кожного тегу, збереженого у списку пісень.</string>
 +    <string name="tap">Коротке натискання</string>
 +    <string name="tap_tempo">Задати темп натисканнями</string>
      <string name="tempo">Темп</string>
@@ -3999,8 +4114,9 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="text_extract">Розпізнати текст із файлу (OCR)</string>
      <string name="text_extract_check">OpenSongApp намагатиметься автоматично знайти вміст пісні, однак ви можете перевірити це вручну, натиснувши цю кнопку.</string>
 -    <string name="text_extract_website">Текст пісні знайдено на цій сторінці. Натисніть тут, щоб витягти.</string>
+-    <string name="text_file_info">Файл, який можна відкрити та переглянути в більшості програм</string>
 +    <string name="text_extract_website">На сторінці знайдено текст пісні. Натисніть, щоб видобути його.</string>
-     <string name="text_file_info">Файл, який можна відкрити та переглянути в більшості програм</string>
++    <string name="text_file_info">Файл, який можна відкрити та переглянути в більшості програм.</string>
      <string name="text_size">Розмір тексту</string>
      <string name="theme">Тема</string>
 -    <string name="theme_choose">Перемикання теми</string>
@@ -4050,9 +4166,10 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="transpose_capo">Транспонувати зміною ладу каподастра</string>
 +    <string name="transpose_capo_info">Залишити акорди без змін, змінивши лад каподастра.</string>
      <string name="transpose_copy">Зробіть копію цієї пісні та транспонуйте її, залишивши оригінал без змін.</string>
-     <string name="transpose_info">Змініть акорди в поточній пісні</string>
+-    <string name="transpose_info">Змініть акорди в поточній пісні</string>
 -    <string name="transpose_set_item">Транспонувати лише в наборі</string>
 -    <string name="transpose_set_item_info">Під час перегляду цієї пісні в поточному наборі її буде тимчасово транспоновано. Оригінальна пісня залишиться без змін.</string>
++    <string name="transpose_info">Змініть акорди в поточній пісні.</string>
 +    <string name="transpose_set_item">Транспонувати лише в сеті</string>
 +    <string name="transpose_set_item_info">Під час перегляду в поточному сеті пісню буде тимчасово транспоновано. Оригінал залишиться без змін.</string>
      <string name="trigger">Тригер</string>
@@ -4084,10 +4201,11 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
      <string name="user_3">Користувач 3</string>
 -    <string name="user_guide">Керівництво користувача</string>
 -    <string name="utilities">комунальні послуги</string>
+-    <string name="utilities_info">Інші інструменти для музикантів</string>
+-    <string name="utility">корисність</string>
 +    <string name="user_guide">Посібник користувача</string>
 +    <string name="utilities">Інструменти</string>
-     <string name="utilities_info">Інші інструменти для музикантів</string>
--    <string name="utility">корисність</string>
++    <string name="utilities_info">Інші інструменти для музикантів.</string>
 +    <string name="utility">Інструмент</string>
      <string name="uuid_not_valid">UUID недійсний</string>
 -    <string name="variation">Bаріація</string>
@@ -4128,8 +4246,9 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 +    <string name="wah">Wah</string>
      <string name="wait">Зачекайте ....</string>
 -    <string name="wearOS">Надсилати ритми до Wear OS</string>
+-    <string name="wearOS_info">Аудіо- або візуальний метроном має бути ввімкнено, а пристрій Wear OS має бути підключено</string>
 +    <string name="wearOS">Надсилати долі метронома на Wear OS</string>
-     <string name="wearOS_info">Аудіо- або візуальний метроном має бути ввімкнено, а пристрій Wear OS має бути підключено</string>
++    <string name="wearOS_info">Аудіо- або візуальний метроном має бути ввімкнено, а пристрій Wear OS має бути підключено.</string>
      <string name="web">Інтернет</string>
 -    <string name="web_server">Веб-сервер</string>
 -    <string name="web_server_hint">Дозвольте користувачам без OpenSongApp переглядати ваші пісні за допомогою веб-браузера</string>
@@ -4151,12 +4270,13 @@ diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk
 -    <string name="web_view_desktop">Запит на десктопний сайт</string>
 -    <string name="web_view_desktop_info">Це має покращити макет пісень і уникнути спроб веб-сайту змусити вас встановити їхній мобільний додаток</string>
 -    <string name="webserver_messages">Повідомлення веб-сервера</string>
+-    <string name="webserver_messages_info">Надсилання повідомлень на підключені пристрої</string>
+-    <string name="website">веб-сайт</string>
 +    <string name="web_server_port_info">Деякі браузери та маршрутизатори Wi-Fi блокують певні номери портів. Якщо ви або інші користувачі не можуть переглянути вебсторінку за посиланням нижче, спробуйте змінити номер порту.</string>
 +    <string name="web_view_desktop">Відкрити настільну версію сайту</string>
 +    <string name="web_view_desktop_info">Це має покращити відображення пісень і запобігти примусовим пропозиціям встановити мобільний застосунок вебсайту.</string>
 +    <string name="webserver_messages">Повідомлення вебсервера</string>
-     <string name="webserver_messages_info">Надсилання повідомлень на підключені пристрої</string>
--    <string name="website">веб-сайт</string>
++    <string name="webserver_messages_info">Надсилання повідомлень на підключені пристрої.</string>
 +    <string name="website">Вебсайт</string>
      <string name="welcome">Ласкаво просимо до OpenSongApp</string>
      <string name="where">Де</string>
@@ -6854,3 +6974,298 @@ index 0000000..15b3618
 +        android:pathData="M11.4,8.5C8.8,5.8 5.1,7.3 5.3,10.4C5.45,11.9 4.8,12.4 3.6,13.1C0.8,14.9 1.3,19 4.3,21C7.3,23 11.4,21 12,18.1C12.35,16.8 12.8,16.1 14,15.5C16.85,14 16.8,10.6 14.4,8.5 M11.4,8.5L17.6,2.3L20.9,5.6L14.4,12.1 M17.6,2.3L20.15,1L23,3.85L20.9,5.6 M18.3,2L16.9,0.6 M21.5,4.9L22.9,6.3 M6.25,16.4L8.65,18.8" />
 +    <path android:fillColor="#FFFFFFFF" android:pathData="M12.65,12.7A1.65,1.65 0,1 1,9.35 12.7A1.65,1.65 0,0 1,12.65 12.7Z" />
 +</vector>
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java
+index 16baeca..b082a99 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java
+@@ -1,6 +1,8 @@
+ package com.garethevans.church.opensongtablet.screensetup;
+ 
+ import android.content.Context;
++import android.content.res.ColorStateList;
++import android.graphics.Paint;
+ import android.graphics.Typeface;
+ import android.os.Bundle;
+ import android.text.Editable;
+@@ -21,6 +23,7 @@ import com.garethevans.church.opensongtablet.databinding.SettingsDisplayExtraBin
+ import com.garethevans.church.opensongtablet.interfaces.DisplayInterface;
+ import com.garethevans.church.opensongtablet.interfaces.MainActivityInterface;
+ import com.google.android.material.slider.Slider;
++import com.google.android.material.button.MaterialButton;
+ 
+ public class DisplayExtraFragment extends Fragment {
+ 
+@@ -97,7 +100,12 @@ public class DisplayExtraFragment extends Fragment {
+         myView.onscreenAutoscrollHide.setChecked(getChecked("onscreenAutoscrollHide",true));
+         myView.onscreenCapoHide.setChecked(getChecked("onscreenCapoHide", true));
+         myView.onscreenPadHide.setChecked(getChecked("onscreenPadHide",true));
+-        myView.boldChordsHeadings.setChecked(getChecked("displayBoldChordsHeadings",false));
++        boolean legacyBold = getChecked("displayBoldChordsHeadings",false);
++        prepareFormatButton(myView.formatChordsBold, getChecked("displayBoldChords", legacyBold));
++        prepareFormatButton(myView.formatHeadingsBold, getChecked("displayBoldHeadings", legacyBold));
++        prepareFormatButton(myView.formatHeadingsUnderline, getChecked("displayUnderlineHeadings", true));
++        prepareFormatButton(myView.formatHeadingsUppercase, getChecked("displayUppercaseHeadings", false));
++        myView.formatHeadingsUnderline.setPaintFlags(myView.formatHeadingsUnderline.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+         myView.boldChorus.setChecked(getChecked("displayBoldChorus",false));
+         myView.showChords.setChecked(getChecked("displayChords",true));
+         myView.showLyrics.setChecked(getChecked("displayLyrics",true));
+@@ -206,11 +214,10 @@ public class DisplayExtraFragment extends Fragment {
+             updateBooleanPreference("onscreenPadHide", isChecked, null);
+             mainActivityInterface.updateOnScreenInfo("setpreferences");
+         });
+-        myView.boldChordsHeadings.setOnCheckedChangeListener((buttonView, isChecked) -> {
+-            updateBooleanPreference("displayBoldChordsHeadings",isChecked,null);
+-            mainActivityInterface.getProcessSong().updateProcessingPreferences();
+-            displayInterface.updateDisplay("setSongContentPrefs");
+-        });
++        bindFormatButton(myView.formatChordsBold, "displayBoldChords");
++        bindFormatButton(myView.formatHeadingsBold, "displayBoldHeadings");
++        bindFormatButton(myView.formatHeadingsUnderline, "displayUnderlineHeadings");
++        bindFormatButton(myView.formatHeadingsUppercase, "displayUppercaseHeadings");
+         myView.boldChorus.setOnCheckedChangeListener((buttonView, isChecked) -> {
+             updateBooleanPreference("displayBoldChorus", isChecked, null);
+             mainActivityInterface.getProcessSong().updateProcessingPreferences();
+@@ -330,6 +337,24 @@ public class DisplayExtraFragment extends Fragment {
+         myView.pdfHorizontal.setOnCheckedChangeListener((compoundButton, b) -> mainActivityInterface.getPreferences().setMyPreferenceBoolean("pdfLandscapeView", b));
+     }
+ 
++    private void prepareFormatButton(MaterialButton button, boolean checked) {
++        Palette palette = mainActivityInterface.getPalette();
++        int[][] states = new int[][] {{android.R.attr.state_checked}, {}};
++        button.setCheckable(true);
++        button.setBackgroundTintList(new ColorStateList(states, new int[] {palette.primary, palette.surface}));
++        button.setTextColor(new ColorStateList(states, new int[] {palette.onPrimary, palette.textColor}));
++        button.setStrokeColor(new ColorStateList(states, new int[] {palette.primary, palette.hintColor}));
++        button.setStrokeWidth(Math.round(getResources().getDisplayMetrics().density));
++        button.setChecked(checked);
++    }
++
++    private void bindFormatButton(MaterialButton button, String preference) {
++        button.addOnCheckedChangeListener((view, checked) -> {
++            updateBooleanPreference(preference, checked, null);
++            displayInterface.updateDisplay("setSongContentPrefs");
++        });
++    }
++
+     private void updateBooleanPreference(String prefName, boolean isChecked, View viewToShowHide) {
+         mainActivityInterface.getPreferences().setMyPreferenceBoolean(prefName,isChecked);
+         mainActivityInterface.getProcessSong().updateProcessingPreferences();
+diff --git a/app/src/main/res/layout/settings_display_extra.xml b/app/src/main/res/layout/settings_display_extra.xml
+index 04a209b..4bf2e40 100644
+--- a/app/src/main/res/layout/settings_display_extra.xml
++++ b/app/src/main/res/layout/settings_display_extra.xml
+@@ -31,7 +31,7 @@
+                 android:layout_height="wrap_content"
+                 android:layout_marginTop="8dp"
+                 android:layout_marginBottom="8dp"
+-                android:text="@string/songsheet"
++                android:text="@string/songsheet_header"
+                 android:hint="@string/songsheet_info"/>
+ 
+             <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
+@@ -42,7 +42,7 @@
+                 android:layout_marginBottom="8dp"
+                 android:checked="false"
+                 android:text="@string/show_prev_song"
+-                android:hint="@string/page_buttons"/>
++                android:hint="@string/page_buttons_hint"/>
+ 
+             <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
+                 android:id="@+id/nextInSet"
+@@ -52,7 +52,7 @@
+                 android:layout_marginBottom="8dp"
+                 android:checked="true"
+                 android:text="@string/show_next_in_set"
+-                android:hint="@string/page_buttons"/>
++                android:hint="@string/page_buttons_hint"/>
+ 
+             <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
+                 android:id="@+id/prevNextSongMenu"
+@@ -62,7 +62,7 @@
+                 android:layout_marginBottom="8dp"
+                 android:checked="false"
+                 android:text="@string/show_next_prev_in_song_menu"
+-                android:hint="@string/page_buttons"/>
++                android:hint="@string/page_buttons_hint"/>
+ 
+             <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
+                 android:id="@+id/prevNextTextButtons"
+@@ -124,14 +124,91 @@
+                 android:layout_marginTop="16dp"
+                 android:text="@string/song_display" />
+ 
+-            <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
+-                android:id="@+id/boldChordsHeadings"
++            <LinearLayout
+                 android:layout_width="match_parent"
+                 android:layout_height="wrap_content"
+-                android:layout_marginTop="8dp"
+-                android:layout_marginBottom="8dp"
+-                android:text="@string/bold_chords_headings"
+-                android:hint="@string/appearance_change"/>
++                android:layout_marginStart="16dp"
++                android:layout_marginEnd="16dp"
++                android:layout_marginTop="4dp"
++                android:gravity="center_vertical"
++                android:orientation="horizontal">
++
++                <com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView
++                    android:layout_width="0dp"
++                    android:layout_height="wrap_content"
++                    android:layout_weight="1"
++                    android:text="@string/chords" />
++
++                <com.garethevans.church.opensongtablet.customviews.MyMaterialButton
++                    android:id="@+id/formatChordsBold"
++                    android:layout_width="48dp"
++                    android:layout_height="48dp"
++                    android:layout_marginStart="4dp"
++                    android:minWidth="0dp"
++                    android:minHeight="0dp"
++                    android:padding="0dp"
++                    android:text="@string/plus_format_b"
++                    android:textSize="16sp"
++                    android:textStyle="bold"
++                    android:contentDescription="@string/plus_format_chords_bold" />
++
++            </LinearLayout>
++
++            <LinearLayout
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:layout_marginStart="16dp"
++                android:layout_marginEnd="16dp"
++                android:layout_marginTop="4dp"
++                android:gravity="center_vertical"
++                android:orientation="horizontal">
++
++                <com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView
++                    android:layout_width="0dp"
++                    android:layout_height="wrap_content"
++                    android:layout_weight="1"
++                    android:text="@string/plus_format_headings" />
++
++                <com.garethevans.church.opensongtablet.customviews.MyMaterialButton
++                    android:id="@+id/formatHeadingsBold"
++                    android:layout_width="48dp"
++                    android:layout_height="48dp"
++                    android:layout_marginStart="4dp"
++                    android:minWidth="0dp"
++                    android:minHeight="0dp"
++                    android:padding="0dp"
++                    android:text="@string/plus_format_b"
++                    android:textSize="16sp"
++                    android:textStyle="bold"
++                    android:contentDescription="@string/plus_format_headings_bold" />
++
++                <com.garethevans.church.opensongtablet.customviews.MyMaterialButton
++                    android:id="@+id/formatHeadingsUnderline"
++                    android:layout_width="48dp"
++                    android:layout_height="48dp"
++                    android:layout_marginStart="4dp"
++                    android:minWidth="0dp"
++                    android:minHeight="0dp"
++                    android:padding="0dp"
++                    android:text="@string/plus_format_u"
++                    android:textSize="16sp"
++                    android:textStyle="normal"
++                    android:contentDescription="@string/plus_format_headings_underline" />
++
++                <com.garethevans.church.opensongtablet.customviews.MyMaterialButton
++                    android:id="@+id/formatHeadingsUppercase"
++                    android:layout_width="48dp"
++                    android:layout_height="48dp"
++                    android:layout_marginStart="4dp"
++                    android:minWidth="0dp"
++                    android:minHeight="0dp"
++                    android:padding="0dp"
++                    android:text="@string/plus_format_aa"
++                    android:textSize="16sp"
++                    android:textStyle="normal"
++                    android:contentDescription="@string/plus_format_headings_uppercase" />
++
++            </LinearLayout>
+ 
+             <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
+                 android:id="@+id/boldChorus"
+diff --git a/app/src/main/res/values-uk/plus_format.xml b/app/src/main/res/values-uk/plus_format.xml
+new file mode 100644
+index 0000000..a64bf65
+--- /dev/null
++++ b/app/src/main/res/values-uk/plus_format.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_format_headings">Заголовки</string>
++    <string name="plus_format_chords_bold">Акорди жирним шрифтом</string>
++    <string name="plus_format_headings_bold">Заголовки жирним шрифтом</string>
++    <string name="plus_format_headings_underline">Підкреслення заголовків</string>
++    <string name="plus_format_headings_uppercase">Заголовки великими літерами</string>
++</resources>
+diff --git a/app/src/main/res/values/plus_format.xml b/app/src/main/res/values/plus_format.xml
+new file mode 100644
+index 0000000..0d1befe
+--- /dev/null
++++ b/app/src/main/res/values/plus_format.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_format_b" translatable="false">B</string>
++    <string name="plus_format_u" translatable="false">U</string>
++    <string name="plus_format_aa" translatable="false">AA</string>
++    <string name="plus_format_headings">Headings</string>
++    <string name="plus_format_chords_bold">Bold chords</string>
++    <string name="plus_format_headings_bold">Bold headings</string>
++    <string name="plus_format_headings_underline">Underline headings</string>
++    <string name="plus_format_headings_uppercase">Uppercase headings</string>
++</resources>
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java
+index 017f7f2..3ef6266 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java
+@@ -307,7 +307,7 @@ public class SearchSettingsAdapter extends RecyclerView.Adapter<SearchSettingsVi
+         String songactions = c.getString(R.string.song_actions);
+         String songs = c.getString(R.string.songs);
+         String songselect = "SongSelect"; // *
+-        String songsheet = c.getString(R.string.songsheet);
++        String songsheet = c.getString(R.string.songsheet_header);
+         String sound = c.getString(R.string.sound);
+         String source = c.getString(R.string.source);
+         String space = c.getString(R.string.space);
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongSheetHeaders.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongSheetHeaders.java
+index aade344..5fd54ce 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongSheetHeaders.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongSheetHeaders.java
+@@ -122,7 +122,7 @@ public class SongSheetHeaders {
+         }
+ 
+         if (timesig!=null && !timesig.isEmpty()) {
+-            keyCapoTempo += "| " + c.getString(R.string.time) + " - " + timesig + " ";
++            keyCapoTempo += "| " + c.getString(R.string.song_header_time) + " - " + timesig + " ";
+         }
+ 
+         keyCapoTempo = keyCapoTempo.trim().replaceFirst("\\| ","");
+diff --git a/app/src/main/res/values-uk/plus_localization.xml b/app/src/main/res/values-uk/plus_localization.xml
+new file mode 100644
+index 0000000..9e826e4
+--- /dev/null
++++ b/app/src/main/res/values-uk/plus_localization.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="songsheet_header">Заголовок пісні</string>
++    <string name="song_header_time">Розмір</string>
++    <string name="page_buttons_hint">Кнопки сторінок.</string>
++</resources>
+diff --git a/app/src/main/res/values/plus_localization.xml b/app/src/main/res/values/plus_localization.xml
+new file mode 100644
+index 0000000..9e64994
+--- /dev/null
++++ b/app/src/main/res/values/plus_localization.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="songsheet_header">Songsheet</string>
++    <string name="song_header_time">Time</string>
++    <string name="page_buttons_hint">Page buttons</string>
++</resources>
