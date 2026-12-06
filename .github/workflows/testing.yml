@@ -134,16 +134,16 @@ jobs:
           disable-animations: true
           disable-linux-hw-accel: auto
           emulator-boot-timeout: 1800
-          script: cd upstream && bash gradlew :app:connectedDebugAndroidTest --no-daemon --no-configuration-cache --console=plain
+          script: python tests/run_instrumentation.py
       - name: Require executed test results
         if: always()
-        run: python tests/require_results.py upstream/app/build/outputs/androidTest-results/connected
+        run: python tests/require_results.py reports/instrumentation
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: instrumentation-reports
           path: |
-            upstream/app/build/outputs/androidTest-results/
+            reports/instrumentation/
             upstream/app/build/reports/androidTests/
           retention-days: 14
           if-no-files-found: warn
