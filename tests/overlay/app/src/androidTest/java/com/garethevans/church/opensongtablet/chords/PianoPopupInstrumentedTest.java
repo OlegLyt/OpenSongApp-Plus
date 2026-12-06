@@ -145,6 +145,20 @@ public class PianoPopupInstrumentedTest {
         assertEquals("Wrap-forward restores initial fingering", first.shape, assertFretted(1, tuning).shape);
     }
 
+    private static void assertInstrumentIcon(int name) throws Exception {
+        BoundedMainActivity.onMain(() -> {
+            View root = popupRoot();
+            String description=root.getContext().getString(name);
+            View icon=find(root, view -> view instanceof android.widget.ImageView &&
+                    description.contentEquals(view.getContentDescription() == null ? "" : view.getContentDescription()));
+            assertNotNull("Visible instrument icon: "+description,icon);
+            android.widget.ImageView image=(android.widget.ImageView)icon;
+            assertNotNull("Instrument drawable",image.getDrawable());
+            assertNotNull("Instrument icon must be theme-tinted",image.getColorFilter());
+            return null;
+        });
+    }
+
     private static void assertPianoRoot() throws Exception {
         BoundedMainActivity.assertText("1 / 3", false);
         BoundedMainActivity.assertDescription("A 3, C 4, E 4");
@@ -281,6 +295,7 @@ public class PianoPopupInstrumentedTest {
                 BoundedMainActivity.awaitLayout(chordRef.get());
 
                 openPopup(scenario, chordRef.get(), "p");
+                assertInstrumentIcon(R.string.piano);
                 assertPianoRoot();
                 ChordPianoAudio audio=assertPianoPlayback();
                 BoundedMainActivity.clickDescription(R.string.custom_chord_next);
@@ -304,36 +319,51 @@ public class PianoPopupInstrumentedTest {
                 int[] guitar = {40, 45, 50, 55, 59, 64};
                 int[] ukulele = {67, 60, 64, 69};
                 openPopup(scenario, chordRef.get(), "g");
+                assertInstrumentIcon(R.string.guitar);
                 assertFrettedAlternatives(guitar, "x 0 2 2 1 0");
                 assertSampledFrettedPlayback(new int[]{45,52,57,60,64});
                 BoundedMainActivity.dismissPopup();
 
                 openPopup(scenario, chordRef.get(), "u");
+                assertInstrumentIcon(R.string.ukulele);
                 assertFrettedAlternatives(ukulele, "2 0 0 0");
                 assertSampledFrettedPlayback(new int[]{69,60,64,69});
                 BoundedMainActivity.dismissPopup();
 
                 openPopup(scenario, chordRef.get(), "m");
+                assertInstrumentIcon(R.string.mandolin);
                 assertSampledFrettedPlayback(displayedPitches(assertFretted(1, new int[]{55,62,69,76}), new int[]{55,62,69,76}));
                 BoundedMainActivity.dismissPopup();
 
                 openPopup(scenario, chordRef.get(), "c");
+                assertInstrumentIcon(R.string.cavaquinho);
                 assertSampledFrettedPlayback(displayedPitches(assertFretted(1, new int[]{50,55,59,62}), new int[]{50,55,59,62}));
+                BoundedMainActivity.dismissPopup();
+
+                openPopup(scenario, chordRef.get(), "b");
+                assertInstrumentIcon(R.string.banjo4);
+                BoundedMainActivity.dismissPopup();
+
+                openPopup(scenario, chordRef.get(), "B");
+                assertInstrumentIcon(R.string.banjo5);
                 BoundedMainActivity.dismissPopup();
 
                 // "Use default" is stored as an empty song preference in the app.
                 openPopup(scenario, chordRef.get(), "");
+                assertInstrumentIcon(R.string.ukulele);
                 assertFrettedAlternatives(ukulele, "2 0 0 0");
                 BoundedMainActivity.dismissPopup();
 
                 // The specified fallback is piano when the instrument cannot be determined.
                 openPopup(scenario, chordRef.get(), "unsupported");
+                assertInstrumentIcon(R.string.piano);
                 assertPianoRoot();
                 BoundedMainActivity.dismissPopup();
 
                 scenario.onActivity(activity -> activity.getPreferences()
                         .setMyPreferenceString("chordInstrument", "unsupported"));
                 openPopup(scenario, chordRef.get(), "");
+                assertInstrumentIcon(R.string.piano);
                 assertPianoRoot();
                 BoundedMainActivity.dismissPopup();
             } finally {
