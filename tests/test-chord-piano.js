@@ -21,10 +21,10 @@ function harness({ online = true, missing = false, slow = false, timeout = false
         close(){this.state="closed";}
     }
     class SynthSequence {
-        constructor(){this.tracks=[];}
-        addTrack(){return this.tracks.push({})-1;}
+        constructor(){this.tracks=[];this.starts=[];this.totalDuration=0;}
+        addTrack(){this.starts.push(0);return this.tracks.push({})-1;}
         setInstrument(index,program){this.tracks[index].program=program;}
-        appendNote(index,pitch,duration,volume){Object.assign(this.tracks[index],{pitch,duration,volume});}
+        appendNote(index,pitch,duration,volume){Object.assign(this.tracks[index],{pitch,duration,volume}); this.starts[index]+=duration;this.totalDuration=Math.max(this.totalDuration,this.starts[index]);}
     }
     class CreateSynth {
         constructor(){synths.push(this);this.stopped=0;}
@@ -32,7 +32,7 @@ function harness({ online = true, missing = false, slow = false, timeout = false
             this.params=params;
             const programs={0:"acoustic_grand_piano",25:"acoustic_guitar_steel",105:"banjo"};
             const notes=params.sequence.tracks.map(t=>programs[t.program]+":"+names[t.pitch%12]+(Math.floor(t.pitch/12)-1));
-            const result={loaded: missing?notes.slice(1):notes,cached:[],error:[]};
+            const result={loaded: missing?notes.filter(note=>note!==notes[0]):notes,cached:[],error:[]};
             if(timeout) return new Promise(()=>{});
             if(slow) return new Promise(resolve=>pending.push(()=>resolve(result)));
             return Promise.resolve(result);
@@ -121,6 +121,23 @@ function harness({ online = true, missing = false, slow = false, timeout = false
     h.fake.stopChord();
     assert.equal(h.fake.previewResult(3),0);
 
+    h=harness();
+    h.fake.playChordRequest(13,"m",[55,62,69,76]);
+    assert.equal(await waitResult(h,13),1);
+    const mandolin=h.synths[0].params.sequence;
+    assert.ok(mandolin.tracks.every(t=>t.program===25&&t.duration===0.75&&t.volume===55));
+    assert.deepEqual(JSON.parse(JSON.stringify(mandolin.tracks.map(t=>t.pitch))),[55,55,62,62,69,69,76,76]);
+    assert.ok(Math.abs(mandolin.starts[1]-mandolin.starts[0]-8/1200)<1e-12);
+    h.fake.playChordRequest(14,"c",[50,55,59,62]);
+    assert.equal(await waitResult(h,14),1);
+    const cavaquinho=h.synths[1].params.sequence;
+    assert.ok(cavaquinho.tracks.every(t=>t.program===25&&t.duration===0.68&&t.volume===96));
+    assert.deepEqual(JSON.parse(JSON.stringify(cavaquinho.tracks.map(t=>t.pitch))),[50,55,59,62]);
+    h=harness({missing:true});
+    h.fake.playChordRequest(15,"m",[55,62,69]);
+    assert.equal(await waitResult(h,15),0);assert.equal(h.voices.length,0);
+    h.fake.playChordRequest(16,"c",[50,55,59]);
+    assert.equal(await waitResult(h,16),0);assert.equal(h.voices.length,0);
     h=harness({missing:true});
     h.fake.playChordRequest(4,"g",[40,45,52]);
     assert.equal(await waitResult(h,4),0);
@@ -163,5 +180,5 @@ function harness({ online = true, missing = false, slow = false, timeout = false
     assert.deepEqual(h.voices.map(v=>v.buffer.midi),[67,69]);
     h.fake.playChordRequest(12,"x",[60]);
     assert.equal(await waitResult(h,12),0);
-    console.log("Instrument chord routing: piano compatibility, GM guitar and both banjos, recorded ukulele, tuning, cache/offline, sample failure/timeout, status and cancellation passed.");
+    console.log("Instrument chord routing: piano compatibility, GM guitar and both banjos, recorded ukulele, steel-guitar approximations for mandolin and cavaquinho, tuning, cache/offline, sample failure/timeout, status and cancellation passed.");
 })().catch(e=>{console.error(e);process.exit(1);});

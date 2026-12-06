@@ -180,6 +180,16 @@ public class PianoPopupInstrumentedTest {
         return value.get();
     }
 
+    private static int[] displayedPitches(FrettedState state, int[] tuning) {
+        String[] frets=state.shape.trim().split("\\s+");
+        int[] notes=new int[tuning.length];
+        int count=0;
+        for(int i=0;i<frets.length;i++) {
+            if(!"x".equals(frets[i])) notes[count++]=tuning[i]+Integer.parseInt(frets[i]);
+        }
+        return java.util.Arrays.copyOf(notes,count);
+    }
+
     private static void assertSampledFrettedPlayback(int[] notes) throws Exception {
         ChordPianoAudio audio = BoundedMainActivity.onMain(() -> {
             View root = popupRoot();
@@ -301,6 +311,14 @@ public class PianoPopupInstrumentedTest {
                 openPopup(scenario, chordRef.get(), "u");
                 assertFrettedAlternatives(ukulele, "2 0 0 0");
                 assertSampledFrettedPlayback(new int[]{69,60,64,69});
+                BoundedMainActivity.dismissPopup();
+
+                openPopup(scenario, chordRef.get(), "m");
+                assertSampledFrettedPlayback(displayedPitches(assertFretted(1, new int[]{55,62,69,76}), new int[]{55,62,69,76}));
+                BoundedMainActivity.dismissPopup();
+
+                openPopup(scenario, chordRef.get(), "c");
+                assertSampledFrettedPlayback(displayedPitches(assertFretted(1, new int[]{50,55,59,62}), new int[]{50,55,59,62}));
                 BoundedMainActivity.dismissPopup();
 
                 // "Use default" is stored as an empty song preference in the app.

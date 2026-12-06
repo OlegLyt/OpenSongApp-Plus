@@ -4,6 +4,7 @@ All listed changes are modifications of OpenSongApp, originally developed by Gar
 
 | Version | Build | Date | Changes |
 |---|---:|---|---|
+| 7.0.5-plus.18 | 528 | 2026-12-06 | Add approximate steel-string sample playback profiles for mandolin and cavaquinho with native instrument-specific fallback; preserve exact voicing pitches. |
 | 7.0.5-plus.17 | 527 | 2026-12-06 | Add online sampled guitar, four- and five-string banjo and recorded FreePats tenor ukulele chord previews with instrument-specific offline synthesis fallback; preserve piano, mandolin and cavaquinho behavior. |
 | 7.0.5-plus.16 | 526 | 2026-12-06 | Use the score player's ABCJS/FluidR3 acoustic grand piano sound for piano chord previews; decode existing bundled piano samples offline, preserve inversion pitches and stop playback on navigation. String instrument sounds unchanged. |
 | 7.0.5-plus.15 | 525 | 2026-12-06 | Instrument-aware chord popup for all seven supported instruments; alternate fretted voicings, adaptive diagrams and distinct synthesized string timbres; preserve piano inversions. |

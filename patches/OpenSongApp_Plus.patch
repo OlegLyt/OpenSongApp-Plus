@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3a1768b..7f354bf 100644
+index 3a1768b..809ab00 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3a1768b..7f354bf 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 510     // Also change in wear if we need to update that as well
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionCode = 527     // Plus build
-+        versionName = '7.0.5-plus.17' // Plus build
++        versionCode = 528     // Plus build
++        versionName = '7.0.5-plus.18' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -125,10 +125,10 @@ index e7a59ff..0e7ddfa 100644
                      "displayChords", b);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 new file mode 100644
-index 0000000..985ecfc
+index 0000000..34a7abe
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
-@@ -0,0 +1,269 @@
+@@ -0,0 +1,267 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import android.content.Context;
@@ -263,9 +263,7 @@ index 0000000..985ecfc
 +        TextView counter=new TextView(c);counter.setTextColor(textColor);counter.setGravity(Gravity.CENTER);
 +        AppCompatImageButton listen=new AppCompatImageButton(c);listen.setImageResource(android.R.drawable.ic_lock_silent_mode_off);listen.setContentDescription(c.getString(R.string.custom_chord_listen));
 +        listen.setBackgroundColor(android.graphics.Color.TRANSPARENT);listen.setColorFilter(textColor);
-+        final boolean sampled = piano || "g".equals(instrument) || "b".equals(instrument)
-+                || "B".equals(instrument) || "u".equals(instrument);
-+        final ChordPianoAudio pianoAudio = sampled && !variants.isEmpty() ? new ChordPianoAudio(c,panel) : null;
++        final ChordPianoAudio pianoAudio = !variants.isEmpty() ? new ChordPianoAudio(c,panel) : null;
 +        if(!piano && !variants.isEmpty()){
 +            Fretboard board=new Fretboard(c,textColor,anchor.getCurrentTextColor(),instrument);
 +            board.frets=variants.get(0);panel.addView(board,new LinearLayout.LayoutParams(-1,dp(c,172)));
@@ -5957,10 +5955,10 @@ index 0000000..8dc2856
 +}
 diff --git a/app/src/main/assets/ABC/chord-piano.html b/app/src/main/assets/ABC/chord-piano.html
 new file mode 100644
-index 0000000..9db49a3
+index 0000000..a0e1ea6
 --- /dev/null
 +++ b/app/src/main/assets/ABC/chord-piano.html
-@@ -0,0 +1,408 @@
+@@ -0,0 +1,424 @@
 +<!doctype html>
 +<html lang="en">
 +<head>
@@ -5987,6 +5985,10 @@ index 0000000..9db49a3
 +    var GM = {
 +        p: { program: 0, name: "acoustic_grand_piano" },
 +        g: { program: 25, name: "acoustic_guitar_steel" },
++        // Approximate metal-string instruments with available steel guitar
++        // recordings; never change the chord's nominal MIDI pitch.
++        m: { program: 25, name: "acoustic_guitar_steel", duration: 0.75, volume: 55, paired: true },
++        c: { program: 25, name: "acoustic_guitar_steel", duration: 0.68, volume: 96 },
 +        b: { program: 105, name: "banjo" },
 +        B: { program: 105, name: "banjo" }
 +    };
@@ -6093,13 +6095,25 @@ index 0000000..9db49a3
 +        return audio;
 +    }
 +
-+    function trackSequence(pitches, program) {
++    function trackSequence(pitches, profile) {
 +        var sequence = new ABCJS.synth.SynthSequence();
++        var duration = profile.duration || 1;
++        var volume = profile.volume || SCORE_VOLUME;
 +        // Separate tracks are necessary: notes appended to one track start sequentially.
 +        pitches.forEach(function (pitch) {
 +            var track = sequence.addTrack();
-+            sequence.setInstrument(track, program);
-+            sequence.appendNote(track, pitch, 1, SCORE_VOLUME);
++            sequence.setInstrument(track, profile.program);
++            sequence.appendNote(track, pitch, duration, volume);
++            // The mandolin's paired strings are approximated by two unison
++            // recordings, with the second struck about 8ms later. Keep the
++            // original pitch exactly, and divide the volume between the pair.
++            // The bundled SynthSequence uses starts[] in whole-note units.
++            if (profile.paired) {
++                var pair = sequence.addTrack();
++                sequence.setInstrument(pair, profile.program);
++                sequence.starts[pair] = 8 / CHORD_MS;
++                sequence.appendNote(pair, pitch, duration, volume);
++            }
 +        });
 +        return sequence;
 +    }
@@ -6116,7 +6130,7 @@ index 0000000..9db49a3
 +            await deadline((async function () {
 +                var result = await synth.init({
 +                    audioContext: ctx,
-+                    sequence: trackSequence(pitches, profile.program),
++                    sequence: trackSequence(pitches, profile),
 +                    millisecondsPerMeasure: CHORD_MS,
 +                    options: {
 +                        soundFontUrl: SCORE_BANK,

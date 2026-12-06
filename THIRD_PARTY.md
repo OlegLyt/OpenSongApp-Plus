@@ -54,11 +54,11 @@ The APK artifact 15972668236 from CI run 20 was inspected as a ZIP. It contains 
 - ABC uses a remote FluidR3_GM soundfont; [soundfont project documentation](https://github.com/gleitz/midi-js-soundfonts/blob/gh-pages/README.md) identifies a CC BY 3.0 license for FluidR3_GM. The locally embedded MP3 JavaScript has not been matched to that exact source; its license and required attribution remain unconfirmed.
 - No item-level provenance and redistribution permissions have been established for all WAV, MIDI, graphics, sample assets and third-party logos (including Amazon imagery). Do not infer such rights solely from the upstream repository GPL notice. Confirm creation/rights with upstream, obtain permissions or separately approve replacement of unlicensed assets. Retain required attribution and assess trademark use. Plus is not affiliated with or endorsed by upstream.
 
-## Chord preview sample sources (Plus .17)
+## Chord preview sample sources (Plus .17 and .18)
 
 - Guitar (acoustic steel, General MIDI program 25, zero-based) and both banjos (program 105) use the existing score transport's remote [FluidR3_GM soundfont](https://github.com/paulrosen/midi-js-soundfonts/tree/gh-pages/FluidR3_GM). The [soundfont documentation](https://github.com/gleitz/midi-js-soundfonts/blob/gh-pages/README.md) identifies FluidR3_GM as CC BY 3.0; attribution to Frank Wen and contributors is retained here. No new soundfont binaries are bundled in the APK.
 - Ukulele: [FreePats Ukulele](https://github.com/freepats/ukulele1/tree/86d345f6f7b79a106ace98eca0da19b087786dba), recorded by Mateusz Dąbrowski on a Flight Fireball tenor ukulele; the pinned repository's README specifies [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Individual FLAC samples are retrieved from that immutable revision and pitch-shifted using the SFZ tuning corrections. No remote executable script is loaded and the recordings are not included in the APK.
-- Network or decode failures fall back to the existing native instrument-specific synthesis. Mandolin and cavaquinho retain synthesis; no further sample redistribution permissions are asserted. The unresolved distribution review above is unchanged.
+- Network or decode failures fall back to the existing native instrument-specific synthesis. Mandolin and cavaquinho use distinct approximate profiles based on the same FluidR3_GM acoustic steel guitar samples from Plus .18, with their original native synthesis as fallback. These are not recordings of the actual instruments; no further sample redistribution permissions are asserted. The unresolved distribution review above is unchanged.
 
 ## APK notice inspection and next actions
 
