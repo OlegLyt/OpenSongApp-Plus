@@ -1,15 +1,12 @@
 name: Build OpenSongApp Plus APK
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'patches/**'
-      - '.github/workflows/android.yml'
 permissions:
   contents: read
 jobs:
   build:
+    # Do not compile or upload binaries from this public source repository.
+    if: ${{ github.event.repository.private == true }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
