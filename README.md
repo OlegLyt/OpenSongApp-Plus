@@ -6,8 +6,10 @@ Licensed under [GNU General Public License version 3](LICENSE). Original copyrig
 
 ## Features
 
-Current version: **7.0.5-plus.24 (build 534)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
+Current version: **7.0.5-plus.25 (build 535)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
 
+- Startup update checks using GitHub Releases, with verified APK download and user-confirmed installation; automatic update toggle and manual check in About.
+- Song list title metadata follows the performance toolbar (key, capo and optional tempo).
 - Toggle filtered song sections or enable/disable filtering using page buttons, gestures or pedals; preserve the legacy Plus toggle.
 - Independent bold chords and bold, underlined, uppercase section headings; active format buttons use the theme accent and an outline, inactive buttons have no fill or outline.
 - Tap chords to open instrument diagrams with a theme-tinted icon matching the listen speaker and identifying the selected instrument: horizontal diagrams for guitar, ukulele, mandolin, four- and five-string banjo and cavaquinho, with multiple playable fret positions, note labels, open/muted strings and distinct synthesized instrument timbres; piano keyboard diagrams, labeled notes, chord inversions and arrow navigation. Piano chord audio uses the score player's ABCJS/FluidR3_GM acoustic grand piano samples when online, with the existing bundled piano samples as an offline fallback; guitar and both banjos use online FluidR3_GM samples and ukulele uses online FreePats tenor ukulele samples, with existing instrument-specific synthesis as fallback; mandolin and cavaquinho use approximated steel-string guitar sample profiles, not recordings of those instruments, with their existing synthesis as offline fallback. Fretted string chords use a downstroke in displayed string order with 20 ms between attacks (including offline synthesis); piano notes remain simultaneous.
@@ -29,7 +31,7 @@ See the pinned upstream [app build configuration](https://github.com/thebigg73/O
 ```sh
 git clone https://github.com/OlegLyt/OpenSongApp-Plus.git
 cd OpenSongApp-Plus
-git checkout v7.0.5-plus.24
+git checkout v7.0.5-plus.25
 git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
 git -C upstream checkout 4d70eb02d7210218ab3f939b557c59429ed5cb59
 git -C upstream apply --check "$PWD/patches/OpenSongApp_Plus.patch"

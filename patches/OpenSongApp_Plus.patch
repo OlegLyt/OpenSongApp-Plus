@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3a1768b..daf537c 100644
+index 3a1768b92..5eb36d701 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3a1768b..daf537c 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 510     // Also change in wear if we need to update that as well
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionCode = 534     // Plus build
-+        versionName = '7.0.5-plus.24' // Plus build
++        versionCode = 535     // Plus build
++        versionName = '7.0.5-plus.25' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -29,10 +29,18 @@ index 3a1768b..daf537c 100644
          beta {
              initWith release
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index 45a396a..1a66a77 100644
+index 45a396ac7..8431c1cae 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
-@@ -121,7 +121,7 @@
+@@ -98,6 +98,7 @@
+     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+         android:maxSdkVersion="32" />
+     <uses-permission android:name="android.permission.INTERNET"/>
++    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
+     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+@@ -121,7 +122,7 @@
          android:allowBackup="true"
          android:fullBackupContent="@xml/backup_rules"
          android:dataExtractionRules="@xml/data_extraction_rules"
@@ -41,7 +49,7 @@ index 45a396a..1a66a77 100644
          android:label="@string/app_name"
          android:largeHeap="false"
          android:networkSecurityConfig="@xml/network_security_config"
-@@ -343,10 +343,10 @@
+@@ -343,10 +344,10 @@
  
          <!-- Used to advertise share recipient when getting YouTube link audio -->
          <activity-alias
@@ -56,7 +64,7 @@ index 45a396a..1a66a77 100644
              <intent-filter>
 diff --git a/app/src/main/assets/ABC/chord-piano.html b/app/src/main/assets/ABC/chord-piano.html
 new file mode 100644
-index 0000000..49b4129
+index 000000000..49b41299e
 --- /dev/null
 +++ b/app/src/main/assets/ABC/chord-piano.html
 @@ -0,0 +1,430 @@
@@ -491,10 +499,22 @@ index 0000000..49b4129
 +</body>
 +</html>
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java b/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
-index 0563d18..3332bc5 100644
+index 0563d18ed..8c5d1cd6d 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
-@@ -1294,6 +1294,9 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+@@ -1283,7 +1283,10 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+         // Tell the second screen we are ready
+         bootUpCompleted = true;
+ 
+-        mainLooper.post(() -> myView.myAppBarLayout.setVisibility(View.VISIBLE));
++        mainLooper.post(() -> {
++            myView.myAppBarLayout.setVisibility(View.VISIBLE);
++            com.garethevans.church.opensongtablet.appdata.PlusUpdater.startup(this);
++        });
+     }
+ 
+     @Override
+@@ -1294,6 +1297,9 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
          if (storedThemePref.isEmpty()) {
              getPreferences().setMyPreferenceString("appTheme", initialBasicTheme);
              storedThemePref = initialBasicTheme;
@@ -504,7 +524,7 @@ index 0563d18..3332bc5 100644
          } else if ((storedThemePref.equals("dark") || storedThemePref.equals("custom1")) &&
                  !initialBasicTheme.equals("dark")) {
              // We have a dark style colour preference but the basic theme is wrong.  Update it
-@@ -3494,7 +3497,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+@@ -3494,7 +3500,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
      // Capo
      @Override
      public void dealWithCapo() {
@@ -513,8 +533,17 @@ index 0563d18..3332bc5 100644
          myView.onScreenInfo.dealWithCapo(this, this);
      }
  
+@@ -5437,6 +5443,8 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+         }
+ 
+         if (bootUpCompleted) {
++            // This is guarded by PlusUpdater's once-per-process startup flag.
++            com.garethevans.church.opensongtablet.appdata.PlusUpdater.startup(this);
+             // Just check the actionbar and navigation work
+             // Set up the action bar
+             setupActionbar();
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java b/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java
-index ef4478a..e8425fb 100644
+index ef4478a8e..e8425fb3a 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java
 @@ -245,7 +245,8 @@ public class ABCEditorBottomSheet extends BottomSheetCommon {
@@ -528,10 +557,23 @@ index ef4478a..e8425fb 100644
              } else {
                  darkPref = darkPref + "0";
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java
-index 14bf0b4..d1ea76e 100644
+index 14bf0b48e..75f31b208 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java
-@@ -92,6 +92,7 @@ public class AboutAppFragment extends Fragment {
+@@ -85,6 +85,12 @@ public class AboutAppFragment extends Fragment {
+     private void setListeners() {
+         myView.visitWebsite.setOnClickListener(v -> mainActivityInterface.openDocument(website_address));
+         myView.latestVersion.setOnClickListener(v -> mainActivityInterface.openDocument(website_latest));
++        myView.plusAutoUpdate.setChecked(PlusUpdater.enabled(requireContext()));
++        myView.plusAutoUpdate.setOnCheckedChangeListener((button, checked) ->
++                PlusUpdater.setEnabled(requireContext(), checked));
++        myView.plusCheckUpdate.setOnClickListener(v -> {
++            if (getActivity()!=null) PlusUpdater.check(getActivity(), true);
++        });
+         // Was going to use a webView to force desktop site, but unsupported!!
+         //myView.forumButton.setOnClickListener(v -> mainActivityInterface.navigateToFragment(deeplink_forum,0));
+         myView.forumButton.setOnClickListener(v -> {
+@@ -92,6 +98,7 @@ public class AboutAppFragment extends Fragment {
              informationBottomSheet.show(mainActivityInterface.getMyFragmentManager(),"Forum");
          });
          myView.rateButton.setOnClickListener(v -> mainActivityInterface.openDocument(website_rate+packageName));
@@ -540,7 +582,7 @@ index 14bf0b4..d1ea76e 100644
          myView.languageButton.setOnClickListener(v -> mainActivityInterface.navigateToFragment(null,R.id.languageFragment));
          myView.logsButton.setOnClickListener(v -> mainActivityInterface.navigateToFragment(deeplink_logs,0));
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
-index 13f65c4..b6abfc0 100644
+index 13f65c4f2..b6abfc0b2 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
 @@ -64,7 +64,7 @@ public class LanguageFragment extends Fragment {
@@ -552,8 +594,333 @@ index 13f65c4..b6abfc0 100644
          int id;
          // Define colors for different states
          int[][] states = new int[][]{
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/PlusUpdater.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/PlusUpdater.java
+new file mode 100644
+index 000000000..c45a0ac95
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/PlusUpdater.java
+@@ -0,0 +1,319 @@
++package com.garethevans.church.opensongtablet.appdata;
++
++import android.app.Activity;
++import android.content.Context;
++import android.content.Intent;
++import android.content.SharedPreferences;
++import android.content.pm.ApplicationInfo;
++import android.content.pm.PackageInfo;
++import android.content.pm.PackageManager;
++import android.content.pm.Signature;
++import android.net.Uri;
++import android.os.Build;
++import android.provider.Settings;
++import android.widget.Toast;
++
++import androidx.appcompat.app.AlertDialog;
++import androidx.core.content.FileProvider;
++import androidx.lifecycle.Lifecycle;
++import androidx.lifecycle.LifecycleOwner;
++
++import com.garethevans.church.opensongtablet.R;
++
++import org.json.JSONArray;
++import org.json.JSONObject;
++
++import java.io.ByteArrayOutputStream;
++import java.io.File;
++import java.io.FileOutputStream;
++import java.io.IOException;
++import java.io.InputStream;
++import java.net.URL;
++import java.security.MessageDigest;
++import java.util.Locale;
++import java.util.concurrent.atomic.AtomicBoolean;
++import java.util.regex.Pattern;
++
++import javax.net.ssl.HttpsURLConnection;
++
++/** Downloads only the official, signed Plus release; Android always owns installation. */
++public final class PlusUpdater {
++    private static final String REPO = "https://github.com/OlegLyt/OpenSongApp-Plus";
++    private static final String API = "https://api.github.com/repos/OlegLyt/OpenSongApp-Plus/releases/latest";
++    private static final String PACKAGE = "com.garethevans.church.opensongtablet.plus";
++    private static final String SIGNER_SHA256 = "3620478c7b3767fd2064142a8d3238aecb6a50aad06c975583a3b64bec1106c6";
++    private static final Pattern VERSION = Pattern.compile("[0-9]+\\.[0-9]+\\.[0-9]+-plus\\.[0-9]+");
++    private static final long APK_LIMIT = 512L * 1024 * 1024;
++    private static final AtomicBoolean startup = new AtomicBoolean();
++    private static final AtomicBoolean busy = new AtomicBoolean();
++    private static final String AUTO = "automatic";
++    private PlusUpdater() {}
++
++    private static SharedPreferences prefs(Context context) {
++        return context.getSharedPreferences("plus_updates", Context.MODE_PRIVATE);
++    }
++
++    public static boolean enabled(Context context) {
++        return prefs(context).getBoolean(AUTO, true);
++    }
++
++    public static void setEnabled(Context context, boolean enabled) {
++        prefs(context).edit().putBoolean(AUTO, enabled).apply();
++    }
++
++    /** Invoked once per running process at startup, never on every resume or via scheduled work. */
++    public static void startup(Activity activity) {
++        if (startup.compareAndSet(false, true) && enabled(activity)) {
++            check(activity, false);
++        }
++    }
++
++    public static void check(Activity activity, boolean manual) {
++        if (!busy.compareAndSet(false, true)) {
++            if (manual) toast(activity, R.string.plus_update_busy);
++            return;
++        }
++        final Context context = activity.getApplicationContext();
++        new Thread(() -> {
++            File apk = null;
++            try {
++                PackageManager pm = context.getPackageManager();
++                PackageInfo installed = pm.getPackageInfo(PACKAGE, signingFlags());
++                if (!isProductionSigner(installed)) {
++                    throw new IOException("Installed APK uses a different signature");
++                }
++
++                JSONObject release = new JSONObject(readText(API, 2 * 1024 * 1024));
++                String tag = release.getString("tag_name");
++                if (!tag.startsWith("v") || !VERSION.matcher(tag.substring(1)).matches()
++                        || release.optBoolean("draft") || release.optBoolean("prerelease")) {
++                    throw new IOException("Not a stable Plus release");
++                }
++                String name = tag.substring(1);
++                if (compareVersions(name, installed.versionName) <= 0) {
++                    if (manual) toast(activity, R.string.plus_update_current);
++                    return;
++                }
++                if (!manual && !enabled(context)) return;
++                String apkName = "OpenSongApp-Plus-" + name + ".apk";
++                String assetBase = REPO + "/releases/download/" + tag + "/";
++                JSONArray assets = release.getJSONArray("assets");
++                boolean foundApk = false;
++                boolean foundSums = false;
++                for (int i = 0; i < assets.length(); i++) {
++                    JSONObject item = assets.getJSONObject(i);
++                    String fileName = item.optString("name");
++                    String url = item.optString("browser_download_url");
++                    if (apkName.equals(fileName) && (assetBase + apkName).equals(url)) foundApk = true;
++                    if ("SHA256SUMS.txt".equals(fileName) && (assetBase + fileName).equals(url)) foundSums = true;
++                }
++                if (!foundApk || !foundSums) throw new IOException("Missing release assets");
++                String expected = checksumFor(readText(assetBase + "SHA256SUMS.txt", 128 * 1024), apkName);
++                File directory = new File(context.getCacheDir(), "plus_updates");
++                if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Cache unavailable");
++                apk = new File(directory, apkName);
++                if (!apk.isFile() || !expected.equals(hashFile(apk))) {
++                    if (apk.exists() && !apk.delete()) throw new IOException("Old cache unavailable");
++                    download(context, manual, assetBase + apkName, apk, expected);
++                }
++                if (!manual && !enabled(context)) return;
++                PackageInfo candidate = pm.getPackageArchiveInfo(apk.getAbsolutePath(), signingFlags());
++                if (candidate == null || !PACKAGE.equals(candidate.packageName)
++                        || !name.equals(candidate.versionName)
++                        || versionCode(candidate) <= versionCode(installed)
++                        || candidate.applicationInfo == null
++                        || (candidate.applicationInfo.flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0
++                        || !isProductionSigner(candidate)) {
++                    throw new IOException("APK identity, version or signer mismatch");
++                }
++                File verified = apk;
++                activity.runOnUiThread(() -> {
++                    if (active(activity) && (manual || enabled(context))) {
++                        new AlertDialog.Builder(activity)
++                                .setTitle(R.string.plus_update_available)
++                                .setMessage(activity.getString(R.string.plus_update_ready, name))
++                                .setPositiveButton(R.string.plus_update_install, (dialog, which) -> install(activity, verified))
++                                .setNegativeButton(android.R.string.cancel, null)
++                                .show();
++                    }
++                });
++            } catch (Exception e) {
++                if (apk != null) apk.delete();
++                if (manual) toast(activity, R.string.plus_update_failed);
++            } finally {
++                busy.set(false);
++            }
++        }, "PlusUpdater").start();
++    }
++
++    private static boolean active(Activity activity) {
++        return !activity.isFinishing()
++                && (Build.VERSION.SDK_INT < 17 || !activity.isDestroyed())
++                && (!(activity instanceof LifecycleOwner) ||
++                ((LifecycleOwner) activity).getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED));
++    }
++
++    private static void toast(Activity activity, int message) {
++        activity.runOnUiThread(() -> {
++            if (active(activity)) Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
++        });
++    }
++
++    private static void install(Activity activity, File apk) {
++        try {
++            if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
++                new AlertDialog.Builder(activity)
++                        .setTitle(R.string.plus_update_permission)
++                        .setMessage(R.string.plus_update_permission_explain)
++                        .setPositiveButton(R.string.plus_update_open_settings, (dialog, which) -> {
++                            try {
++                                Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
++                                        Uri.parse("package:" + PACKAGE));
++                                activity.startActivity(settings);
++                            } catch (Exception e) {
++                                toast(activity, R.string.plus_update_failed);
++                            }
++                        })
++                        .setNegativeButton(android.R.string.cancel, null).show();
++                return;
++            }
++            Intent installer = new Intent(Intent.ACTION_VIEW);
++            installer.setDataAndType(FileProvider.getUriForFile(activity, PACKAGE + ".fileprovider", apk),
++                    "application/vnd.android.package-archive");
++            installer.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
++            activity.startActivity(installer);
++        } catch (Exception e) {
++            toast(activity, R.string.plus_update_failed);
++        }
++    }
++
++    private static int signingFlags() {
++        return Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
++    }
++
++    private static long versionCode(PackageInfo info) {
++        return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
++    }
++
++    private static boolean isProductionSigner(PackageInfo info) throws Exception {
++        Signature[] signatures;
++        if (Build.VERSION.SDK_INT >= 28) {
++            signatures = info.signingInfo == null ? null : info.signingInfo.getApkContentsSigners();
++        } else {
++            signatures = info.signatures;
++        }
++        return signatures != null && signatures.length == 1 &&
++                SIGNER_SHA256.equals(hex(MessageDigest.getInstance("SHA-256").digest(signatures[0].toByteArray())));
++    }
++
++    static int compareVersions(String left, String right) throws IOException {
++        if (right == null || !VERSION.matcher(right).matches()) throw new IOException("Unsupported installed version");
++        String[] a = left.replace("-plus.", ".").split("\\.");
++        String[] b = right.replace("-plus.", ".").split("\\.");
++        for (int i = 0; i < a.length; i++) {
++            int cmp = Integer.compare(Integer.parseInt(a[i]), Integer.parseInt(b[i]));
++            if (cmp != 0) return cmp;
++        }
++        return 0;
++    }
++
++    static String checksumFor(String text, String fileName) throws IOException {
++        String found = null;
++        for (String line : text.split("\\r?\\n")) {
++            String[] fields = line.trim().split("\\s+", 2);
++            if (fields.length == 2 && (fileName.equals(fields[1]) || ("*" + fileName).equals(fields[1]))) {
++                if (found != null || !fields[0].matches("[0-9a-fA-F]{64}")) throw new IOException("Invalid checksum");
++                found = fields[0].toLowerCase(Locale.ROOT);
++            }
++        }
++        if (found == null) throw new IOException("Checksum missing");
++        return found;
++    }
++
++    private static HttpsURLConnection connect(String url) throws IOException {
++        URL endpoint = new URL(url);
++        if (!"https".equals(endpoint.getProtocol())) throw new IOException("HTTPS required");
++        for (int attempt = 0; attempt < 5; attempt++) {
++            String host = endpoint.getHost();
++            if (!(host.equals("api.github.com") || host.equals("github.com")
++                    || host.equals("release-assets.githubusercontent.com") || host.equals("objects.githubusercontent.com"))) {
++                throw new IOException("Unexpected origin");
++            }
++            HttpsURLConnection c = (HttpsURLConnection) endpoint.openConnection();
++            c.setInstanceFollowRedirects(false);
++            c.setRequestProperty("User-Agent", "OpenSongApp-Plus");
++            c.setConnectTimeout(15000);
++            c.setReadTimeout(30000);
++            int status = c.getResponseCode();
++            if (status >= 300 && status < 400) {
++                String redirect = c.getHeaderField("Location");
++                c.disconnect();
++                if (redirect == null) throw new IOException("Missing redirect");
++                endpoint = new URL(endpoint, redirect);
++                if (!"https".equals(endpoint.getProtocol())) throw new IOException("HTTPS required");
++            } else if (status == 200) {
++                return c;
++            } else {
++                c.disconnect();
++                throw new IOException("Release HTTP " + status);
++            }
++        }
++        throw new IOException("Too many redirects");
++    }
++
++    private static String readText(String url, long limit) throws IOException {
++        HttpsURLConnection c = connect(url);
++        try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
++            byte[] buffer = new byte[4096];
++            int n;
++            while ((n = in.read(buffer)) != -1) {
++                if ((long) out.size() + n > limit) throw new IOException("Response too large");
++                out.write(buffer, 0, n);
++            }
++            return out.toString("UTF-8");
++        } finally {
++            c.disconnect();
++        }
++    }
++
++    private static void download(Context context, boolean manual, String url, File apk, String expected) throws Exception {
++        File partial = new File(apk.getPath() + ".part");
++        HttpsURLConnection c = connect(url);
++        try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(partial)) {
++            byte[] buffer = new byte[65536];
++            MessageDigest digest = MessageDigest.getInstance("SHA-256");
++            long size = 0;
++            int n;
++            while ((n = in.read(buffer)) != -1) {
++                if (!manual && !enabled(context)) throw new IOException("Updates disabled");
++                size += n;
++                if (size > APK_LIMIT) throw new IOException("APK too large");
++                digest.update(buffer, 0, n);
++                out.write(buffer, 0, n);
++            }
++            if (!expected.equals(hex(digest.digest()))) throw new IOException("Checksum mismatch");
++            out.getFD().sync();
++            if (!partial.renameTo(apk)) throw new IOException("Cache move failed");
++        } finally {
++            c.disconnect();
++            partial.delete();
++        }
++    }
++
++    private static String hashFile(File file) throws Exception {
++        if (file.length() > APK_LIMIT) throw new IOException("APK too large");
++        MessageDigest digest = MessageDigest.getInstance("SHA-256");
++        try (InputStream in = new java.io.FileInputStream(file)) {
++            byte[] buffer = new byte[65536];
++            int n;
++            while ((n = in.read(buffer)) != -1) digest.update(buffer, 0, n);
++        }
++        return hex(digest.digest());
++    }
++
++    private static String hex(byte[] bytes) {
++        StringBuilder out = new StringBuilder(bytes.length * 2);
++        for (byte b : bytes) out.append(String.format(Locale.ROOT, "%02x", b & 0xff));
++        return out.toString();
++    }
++}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java
-index 017f7f2..ecab295 100644
+index 017f7f202..ecab295bc 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java
 @@ -307,7 +307,7 @@ public class SearchSettingsAdapter extends RecyclerView.Adapter<SearchSettingsVi
@@ -575,7 +942,7 @@ index 017f7f2..ecab295 100644
                          settings+"/"+display+"/"+c.getString(R.string.song_display)),
  
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
-index 1011513..16325b0 100644
+index 101151337..16325b076 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
 @@ -495,7 +495,7 @@ public class BackupOSBFragment extends Fragment {
@@ -587,8 +954,42 @@ index 1011513..16325b0 100644
  
                  Intent intent = mainActivityInterface.getExportActions().exportBackup(newUri, backupFilename);
                  startActivity(Intent.createChooser(intent, string_backup_info));
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordDisplayProcessing.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordDisplayProcessing.java
+index ff906cab1..e3a5ab6cb 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordDisplayProcessing.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordDisplayProcessing.java
+@@ -21,6 +21,7 @@ import androidx.vectordrawable.graphics.drawable.VectorDrawableCompat;
+ import com.garethevans.church.opensongtablet.R;
+ import com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView;
+ import com.garethevans.church.opensongtablet.interfaces.MainActivityInterface;
++import com.garethevans.church.opensongtablet.songprocessing.SongTitleFields;
+ 
+ import java.io.File;
+ import java.io.FileOutputStream;
+@@ -298,19 +299,8 @@ public class ChordDisplayProcessing {
+         }
+     }
+     public String getCapoPosition() {
+-        // Decide if the capo position is a number or a numeral
+-        String capoPosition = mainActivityInterface.getSong().getCapo();
+-        if (mainActivityInterface.getPreferences().getMyPreferenceBoolean("capoInfoAsNumerals", false)) {
+-            String[] numerals = new String[] {"","I","II","III","IV","V","VI","VII","VIII","IX","X","XI,","XII"};
+-            int pos = Integer.parseInt(capoPosition);
+-            if (pos>=0 && pos<=12) {
+-                return numerals[pos];
+-            } else {
+-                return capoPosition;
+-            }
+-        } else {
+-            return capoPosition;
+-        }
++        return SongTitleFields.capoPosition(mainActivityInterface.getSong().getCapo(),
++                mainActivityInterface.getPreferences().getMyPreferenceBoolean("capoInfoAsNumerals", false));
+     }
+ 
+     // The display for stringed instruments
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java
-index e7a59ff..0e7ddfa 100644
+index e7a59fff6..545079493 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java
 @@ -84,6 +84,7 @@ public class ChordFormatFragment extends Fragment {
@@ -607,9 +1008,25 @@ index e7a59ff..0e7ddfa 100644
          myView.displayChords.setOnCheckedChangeListener((compoundButton, b) -> {
              mainActivityInterface.getPreferences().setMyPreferenceBoolean(
                      "displayChords", b);
+@@ -283,9 +285,12 @@ public class ChordFormatFragment extends Fragment {
+             // Update the processing preferences so they get used
+             mainActivityInterface.getProcessSong().updateProcessingPreferences();
+         });
+-        myView.capoStyle.setOnCheckedChangeListener((compoundButton, b) -> mainActivityInterface.
+-                getPreferences().setMyPreferenceBoolean(
+-                "capoInfoAsNumerals", b));
++        myView.capoStyle.setOnCheckedChangeListener((compoundButton, b) -> {
++            mainActivityInterface.getPreferences().setMyPreferenceBoolean("capoInfoAsNumerals", b);
++            if (mainActivityInterface.getSongMenuFragment() != null) {
++                mainActivityInterface.getSongMenuFragment().refreshSongListDisplay();
++            }
++        });
+         myView.onscreenCapoHide.setOnCheckedChangeListener((compoundButton, b) -> {
+             mainActivityInterface.getPreferences().setMyPreferenceBoolean(
+                     "onscreenCapoHide",b);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java
 new file mode 100644
-index 0000000..d980a85
+index 000000000..d980a8562
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java
 @@ -0,0 +1,254 @@
@@ -869,7 +1286,7 @@ index 0000000..d980a85
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPianoAudio.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPianoAudio.java
 new file mode 100644
-index 0000000..3570c37
+index 000000000..3570c3711
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPianoAudio.java
 @@ -0,0 +1,285 @@
@@ -1160,7 +1577,7 @@ index 0000000..3570c37
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 new file mode 100644
-index 0000000..df2f772
+index 000000000..df2f77287
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 @@ -0,0 +1,329 @@
@@ -1495,7 +1912,7 @@ index 0000000..df2f772
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java
 new file mode 100644
-index 0000000..8dc2856
+index 000000000..8dc28565a
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java
 @@ -0,0 +1,265 @@
@@ -1766,7 +2183,7 @@ index 0000000..8dc2856
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java
 new file mode 100644
-index 0000000..816e6f8
+index 000000000..816e6f80a
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java
 @@ -0,0 +1,184 @@
@@ -1956,7 +2373,7 @@ index 0000000..816e6f8
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoKeyboard.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoKeyboard.java
 new file mode 100644
-index 0000000..d23cf4f
+index 000000000..d23cf4fad
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoKeyboard.java
 @@ -0,0 +1,180 @@
@@ -2142,7 +2559,7 @@ index 0000000..d23cf4f
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoVoicings.java
 new file mode 100644
-index 0000000..b7d41d3
+index 000000000..b7d41d3af
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoVoicings.java
 @@ -0,0 +1,205 @@
@@ -2351,8 +2768,45 @@ index 0000000..b7d41d3
 +        return -1;
 +    }
 +}
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/Transpose.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/Transpose.java
+index 674f78846..60546e851 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/chords/Transpose.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/Transpose.java
+@@ -731,16 +731,23 @@ public class Transpose {
+     }
+ 
+     public String capoKeyTranspose(Song thisSong) {
+-        if (thisSong.getKey()!=null &&
+-                thisSong.getCapo()!=null &&
+-                !thisSong.getKey().isEmpty() &&
+-                !thisSong.getCapo().isEmpty()) {
+-            capoKey = numberToKey(transposeNumber(keyToNumber(thisSong.getKey()),
+-                    "-1", Integer.parseInt("0" + thisSong.getCapo().replaceAll("\\D",""))));
+-            return capoKey;
+-        } else {
+-            return "";
++        String result = getCapoKeyForDisplay(thisSong);
++        if (!result.isEmpty()) capoKey = result;
++        return result;
++    }
++
++    // Song-list rendering must not change the capo key used to transpose the current song.
++    public String getCapoKeyForDisplay(Song thisSong) {
++        if (thisSong.getKey() != null && thisSong.getCapo() != null &&
++                !thisSong.getKey().isEmpty() && !thisSong.getCapo().isEmpty()) {
++            try {
++                int fret = Integer.parseInt("0" + thisSong.getCapo().replaceAll("\\D", ""));
++                return numberToKey(transposeNumber(keyToNumber(thisSong.getKey()), "-1", fret % 12));
++            } catch (NumberFormatException ignored) {
++                // A malformed capo value must not prevent the list or toolbar from rendering.
++            }
+         }
++        return "";
+     }
+ 
+     private ArrayList<String> quickCapoKey(String key) {
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java b/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java
-index 8178570..4352e77 100644
+index 817857013..4352e774f 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java
 @@ -109,6 +109,7 @@ public class CommonControls {
@@ -2364,7 +2818,7 @@ index 8178570..4352e77 100644
          addString("curlybracketsdevice",c.getString(R.string.curly_brackets_hide)+" - "+c.getString(R.string.device)+" "+showhide);
          addString("filtersection",c.getString(R.string.filter_section) + " - "+ c.getString(R.string.on) +" / " + c.getString(R.string.off));
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java b/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java
-index 0a546d6..58ddb70 100644
+index 0a546d69c..58ddb70bb 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java
 @@ -28,6 +28,15 @@ public class GestureListener extends GestureDetector.SimpleOnGestureListener {
@@ -2384,7 +2838,7 @@ index 0a546d6..58ddb70 100644
      public boolean onDoubleTap(@NonNull MotionEvent e) {
          // Make sure this isn't sent while we are already dealing with it
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java b/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java
-index 5e22ea8..571e11d 100644
+index 5e22ea84b..571e11dd0 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java
 @@ -246,6 +246,7 @@ public class PageButtons {
@@ -2396,7 +2850,7 @@ index 5e22ea8..571e11d 100644
          prepareOption("curlybracketsdevice",c.getString(R.string.curly_brackets_hide)+" ("+c.getString(R.string.device)+")",c.getString(R.string.show) + " / " + c.getString(R.string.hide),"",R.drawable.curly_brackets_device);
          prepareOption("filtershow",c.getString(R.string.filter_section),c.getString(R.string.show)+" / "+c.getString(R.string.hide),c.getString(R.string.on)+" / "+c.getString(R.string.off),R.drawable.filter_on);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyRecyclerView.java b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyRecyclerView.java
-index 075a075..f42781e 100644
+index 075a0758c..f42781ea6 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyRecyclerView.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyRecyclerView.java
 @@ -484,6 +484,12 @@ public class MyRecyclerView extends RecyclerView  implements RecyclerView.Smooth
@@ -2412,8 +2866,60 @@ index 075a075..f42781e 100644
      @Override
      protected void dispatchDraw(@NonNull Canvas canvas) {
          canvas.save();
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyToolbar.java b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyToolbar.java
+index c39c274ef..ee7e46a0e 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyToolbar.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyToolbar.java
+@@ -25,6 +25,7 @@ import com.garethevans.church.opensongtablet.MainActivity;
+ import com.garethevans.church.opensongtablet.R;
+ import com.garethevans.church.opensongtablet.interfaces.MainActivityInterface;
+ import com.garethevans.church.opensongtablet.songprocessing.SongDetailsBottomSheet;
++import com.garethevans.church.opensongtablet.songprocessing.SongTitleFields;
+ 
+ import java.util.ArrayList;
+ import java.util.List;
+@@ -301,12 +302,13 @@ public class MyToolbar extends Toolbar {
+             }
+             if (key != null && mainActivityInterface.getSong().getKey() != null &&
+                     !mainActivityInterface.getSong().getKey().isEmpty()) {
+-                keyString = " (" + mainActivityInterface.getSong().getKey() + ")";
++                keyString = SongTitleFields.keySuffix(mainActivityInterface.getSong().getKey());
+                 key.setTextSize(mainsize);
+                 capo.setTextSize(mainsize);
+                 key.setText(keyString);
+                 hideView(key, false);
+             } else if (key!=null) {
++                keyString = "";
+                 hideView(key, true);
+             }
+             if (capo != null && mainActivityInterface.getSong().getCapo() !=null &&
+@@ -317,12 +319,10 @@ public class MyToolbar extends Toolbar {
+             }
+ 
+             if (!capoString.isEmpty() && !keyString.isEmpty()) {
+-                capoString += (" (" + mainActivityInterface.getTranspose().capoKeyTranspose(mainActivityInterface.getSong()) + ")").replace(" ()","");
+-            }
+-            String thisCapoString = "";
+-            if (!capoString.isEmpty()) {
+-                thisCapoString = " ["+capoString+"]";
++                capoString = SongTitleFields.capoDetails(capoString,
++                        mainActivityInterface.getTranspose().capoKeyTranspose(mainActivityInterface.getSong()));
+             }
++            String thisCapoString = SongTitleFields.capoSuffix(capoString);
+             if (thisCapoString.isEmpty() && capo!=null) {
+                 hideView(capo,true);
+             } else if (capo!=null) {
+@@ -332,7 +332,7 @@ public class MyToolbar extends Toolbar {
+ 
+             if (actionBarTempo && tempo!=null && mainActivityInterface.getSong().getTempo() != null &&
+                 !mainActivityInterface.getSong().getTempo().isEmpty()) {
+-                String tempoString = " " + mainActivityInterface.getSong().getTempo() + " bpm";
++                String tempoString = SongTitleFields.tempoSuffix(mainActivityInterface.getSong().getTempo(), actionBarTempo);
+                 tempo.setTextSize(mainsize);
+                 tempo.setText(tempoString);
+                 hideView(tempo, false);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java
-index 3b0932c..5d6c158 100644
+index 3b0932cdd..5d6c158a5 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java
 @@ -28,7 +28,7 @@ public class OnScreenInfo extends LinearLayout {
@@ -2494,7 +3000,7 @@ index 3b0932c..5d6c158 100644
              capo.clearAnimation();
              capo.setVisibility(View.GONE);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportActions.java b/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportActions.java
-index cb48166..91fb388 100644
+index cb4816670..91fb3881e 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportActions.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportActions.java
 @@ -6,6 +6,7 @@ import android.net.Uri;
@@ -2525,7 +3031,7 @@ index cb48166..91fb388 100644
                                          String key = "";
                                          String author = "";
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java
-index 09861a1..2d9e129 100644
+index 09861a1c6..2d9e12904 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java
 @@ -1039,7 +1039,7 @@ public class ExportFragment extends Fragment {
@@ -2538,7 +3044,7 @@ index 09861a1..2d9e129 100644
                              newFilenames.add(file.getName());
                          }
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/LoadSong.java b/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/LoadSong.java
-index bcb33f9..99abe7e 100644
+index bcb33f9dd..99abe7e11 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/LoadSong.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/LoadSong.java
 @@ -5,6 +5,7 @@ import android.net.Uri;
@@ -2558,7 +3064,7 @@ index bcb33f9..99abe7e 100644
          if (folder.equals(c.getString(R.string.mainfoldername)) || folder.equals("MAIN") || folder.isEmpty()) {
              where = file;
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/StorageAccess.java b/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/StorageAccess.java
-index 9d5d6f7..194fecf 100644
+index 9d5d6f7c2..194fecfb2 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/StorageAccess.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/StorageAccess.java
 @@ -26,6 +26,7 @@ import androidx.annotation.RequiresApi;
@@ -2586,7 +3092,7 @@ index 9d5d6f7..194fecf 100644
          location[0] = "Songs";
          location[1] = folder;
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOnlineFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOnlineFragment.java
-index 753a4fd..78e1af8 100644
+index 753a4fd6a..78e1af886 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOnlineFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOnlineFragment.java
 @@ -420,7 +420,8 @@ public class ImportOnlineFragment extends Fragment {
@@ -2610,7 +3116,7 @@ index 753a4fd..78e1af8 100644
              AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
          } else {
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java
-index dc1b3f5..1a65760 100644
+index dc1b3f580..1a65760de 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java
 @@ -291,12 +291,12 @@ public class ImportOptionsFragment extends Fragment {
@@ -2629,7 +3135,7 @@ index dc1b3f5..1a65760 100644
              }
          }
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/midi/MidiShortHandBottomSheet.java b/app/src/main/java/com/garethevans/church/opensongtablet/midi/MidiShortHandBottomSheet.java
-index 75a35ff..ec26829 100644
+index 75a35ff18..ec26829d1 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/midi/MidiShortHandBottomSheet.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/midi/MidiShortHandBottomSheet.java
 @@ -145,7 +145,8 @@ public class MidiShortHandBottomSheet extends BottomSheetCommon {
@@ -2643,7 +3149,7 @@ index 75a35ff..ec26829 100644
              string_midi_shorthand_website = c.getString(R.string.website_midi_shorthand);
              string_program_change = c.getString(R.string.midi_program);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/openchords/OpenChordsAPI.java b/app/src/main/java/com/garethevans/church/opensongtablet/openchords/OpenChordsAPI.java
-index 9a6386f..b72b98e 100644
+index 9a6386f9b..b72b98e7d 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/openchords/OpenChordsAPI.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/openchords/OpenChordsAPI.java
 @@ -17,6 +17,7 @@ import androidx.annotation.Nullable;
@@ -2663,7 +3169,7 @@ index 9a6386f..b72b98e 100644
                      itemTitle = mainActivityInterface.getStorageAccess().removeWhiteSpaceFromFilename(itemTitle);
                      byte[] decodedString = Base64.decode(itemCustomData, Base64.DEFAULT);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
-index 189aad7..a3d2db6 100644
+index 189aad736..a3d2db663 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
 @@ -1830,8 +1830,10 @@ public class PerformanceFragment extends Fragment {
@@ -2680,7 +3186,7 @@ index 189aad7..a3d2db6 100644
              // Any interaction with the screen should trigger the display prev/next (if required)
              // It should also show the action bar
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java
-index fb40d4d..1b34fd6 100644
+index fb40d4dc1..1b34fd6e8 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java
 @@ -335,12 +335,16 @@ public class PerformanceGestures {
@@ -2716,9 +3222,23 @@ index fb40d4d..1b34fd6 100644
      // Curly brackets
      public void showCurlyBrackets() {
          mainActivityInterface.getPreferences().setMyPreferenceBoolean("curlyBrackets",!mainActivityInterface.getPreferences().getMyPreferenceBoolean("curlyBrackets",true));
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ActionBarSettingsFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ActionBarSettingsFragment.java
+index d29fab464..8fbe7c8b8 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ActionBarSettingsFragment.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ActionBarSettingsFragment.java
+@@ -128,6 +128,9 @@ public class ActionBarSettingsFragment extends Fragment {
+         myView.actionBarTempo.setOnCheckedChangeListener((buttonView, isChecked) -> {
+             mainActivityInterface.getPreferences().setMyPreferenceBoolean("actionBarTempo",isChecked);
+             updateActionBar("actionBarTempo",0,isChecked);
++            if (mainActivityInterface.getSongMenuFragment() != null) {
++                mainActivityInterface.getSongMenuFragment().refreshSongListDisplay();
++            }
+         });
+         myView.autohideActionBar.setOnCheckedChangeListener((buttonView, isChecked) -> {
+             updateActionBar("hideActionBar",0.0f,!isChecked);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/CustomDarkThemes.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/CustomDarkThemes.java
 new file mode 100644
-index 0000000..fe182a3
+index 000000000..fe182a323
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/CustomDarkThemes.java
 @@ -0,0 +1,47 @@
@@ -2770,7 +3290,7 @@ index 0000000..fe182a3
 +    }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java
-index 16baeca..e5eb514 100644
+index 16baeca87..e5eb514ba 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java
 @@ -1,6 +1,9 @@
@@ -2859,7 +3379,7 @@ index 16baeca..e5eb514 100644
          mainActivityInterface.getPreferences().setMyPreferenceBoolean(prefName,isChecked);
          mainActivityInterface.getProcessSong().updateProcessingPreferences();
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayMenuFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayMenuFragment.java
-index 4da1ca5..5d96b56 100644
+index 4da1ca5a9..5d96b5637 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayMenuFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayMenuFragment.java
 @@ -73,7 +73,8 @@ public class DisplayMenuFragment extends Fragment {
@@ -2873,7 +3393,7 @@ index 4da1ca5..5d96b56 100644
                  themeName = theme_light_string;
                  break;
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/FontSetupPreviewFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/FontSetupPreviewFragment.java
-index 210fc19..4507cec 100644
+index 210fc198a..4507cec90 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/FontSetupPreviewFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/FontSetupPreviewFragment.java
 @@ -5,6 +5,7 @@ import android.content.Context;
@@ -2937,7 +3457,7 @@ index 210fc19..4507cec 100644
          }
          return rows;
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/Palette.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/Palette.java
-index d9a25b9..4aab9cf 100644
+index d9a25b98c..4aab9cfbe 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/Palette.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/Palette.java
 @@ -14,6 +14,7 @@ import com.garethevans.church.opensongtablet.R;
@@ -3011,7 +3531,7 @@ index d9a25b9..4aab9cf 100644
              background = 0xFF121212;
              onBackground = 0xFFFFFFFF;
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeColors.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeColors.java
-index 5f215ec..bd8d4ff 100644
+index 5f215ec71..bd8d4ff67 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeColors.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeColors.java
 @@ -277,37 +277,25 @@ public class ThemeColors {
@@ -3117,7 +3637,7 @@ index 5f215ec..bd8d4ff 100644
          setInvertPDF(mainActivityInterface.getPreferences().getMyPreferenceBoolean("dark_invertPDF",             true));
          setMetronomeColor(mainActivityInterface.getPreferences().getMyPreferenceInt("dark_metronomeColor",               darkishred));
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java
-index 22836f1..fb4e35c 100644
+index 22836f1bb..fb4e35ca4 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java
 @@ -99,6 +99,7 @@ public class ThemeSetupFragment extends Fragment {
@@ -3168,7 +3688,7 @@ index 22836f1..fb4e35c 100644
              myView.resetTheme.setPalette(mainActivityInterface.getPalette());
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/LegacyUkrainianSetLabels.java b/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/LegacyUkrainianSetLabels.java
 new file mode 100644
-index 0000000..ef86885
+index 000000000..ef868858e
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/LegacyUkrainianSetLabels.java
 @@ -0,0 +1,56 @@
@@ -3229,7 +3749,7 @@ index 0000000..ef86885
 +    }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/SetActions.java b/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/SetActions.java
-index 808bea0..057177c 100644
+index 808bea04c..057177c4a 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/SetActions.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/SetActions.java
 @@ -124,6 +124,7 @@ public class SetActions {
@@ -3269,8 +3789,62 @@ index 808bea0..057177c 100644
          // Deal with the different OpenSongApp variations of custom slides
          String noteStringOpt1 = "# " + c.getResources().getString(R.string.note) + " # - ";
          String noteStringOpt2 = "# Note # - ";
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongListAdapter.java b/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongListAdapter.java
+index 4a0f33a67..9ebe338b0 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongListAdapter.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongListAdapter.java
+@@ -15,6 +15,7 @@ import com.garethevans.church.opensongtablet.customviews.MyMaterialCheckbox;
+ import com.garethevans.church.opensongtablet.interfaces.MainActivityInterface;
+ import com.garethevans.church.opensongtablet.setmenu.SetItemInfo;
+ import com.garethevans.church.opensongtablet.songprocessing.Song;
++import com.garethevans.church.opensongtablet.songprocessing.SongTitleFields;
+ 
+ import java.util.LinkedHashMap;
+ import java.util.List;
+@@ -137,10 +138,17 @@ public class SongListAdapter extends RecyclerView.Adapter<SongItemViewHolder> {
+                         key = "";
+                     }
+ 
+-                    // Add the key if it exists
+-                    if (!key.isEmpty()) {
+-                        displayname += " (" + key + ")";
++                    // Match the musical fields in the toolbar; never change the opened song.
++                    displayname += SongTitleFields.keySuffix(key);
++                    String capoPosition = SongTitleFields.capoPosition(song.getCapo(),
++                            mainActivityInterface.getPreferences().getMyPreferenceBoolean("capoInfoAsNumerals", false));
++                    if (!capoPosition.isEmpty()) {
++                        String capoKey = key.isEmpty() ? "" :
++                                mainActivityInterface.getTranspose().getCapoKeyForDisplay(song);
++                        displayname += SongTitleFields.capoSuffix(SongTitleFields.capoDetails(capoPosition, capoKey));
+                     }
++                    displayname += SongTitleFields.tempoSuffix(song.getTempo(),
++                            mainActivityInterface.getPreferences().getMyPreferenceBoolean("actionBarTempo", false));
+ 
+                     // Set the display name
+                     songItemViewHolder.itemTitle.setTextSize(titleSize);
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongMenuFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongMenuFragment.java
+index bd690960d..703f0c1d2 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongMenuFragment.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongMenuFragment.java
+@@ -89,6 +89,7 @@ public class SongMenuFragment extends Fragment implements SongListAdapter.Adapte
+         prepareStrings();
+         getSongListSearchByFolder();
+         getSongListSearchByFolderValue();
++        refreshSongListDisplay();
+ 
+         //initialiseRecyclerView();
+         try {
+@@ -968,7 +969,7 @@ public class SongMenuFragment extends Fragment implements SongListAdapter.Adapte
+     }
+ 
+     public void refreshSongListDisplay() {
+-        if (songListAdapter!=null) {
++        if (songListAdapter!=null && mainActivityInterface!=null) {
+             songListAdapter.getUpdatedPreferences();
+             mainActivityInterface.getMainHandler().post(() -> songListAdapter.notifyDataSetChanged());
+         }
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
-index 7cef675..bbb5181 100644
+index 7cef6755f..bbb518150 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
 @@ -44,6 +44,7 @@ import com.bumptech.glide.Glide;
@@ -3374,7 +3948,7 @@ index 7cef675..bbb5181 100644
              textView.setPaintFlags(textView.getPaintFlags() | Paint.FAKE_BOLD_TEXT_FLAG);
              textView.setTypeface(textView.getTypeface(), Typeface.BOLD);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongActionsMenuFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongActionsMenuFragment.java
-index 76f3d6d..8cc6811 100644
+index 76f3d6d7e..8cc68116b 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongActionsMenuFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongActionsMenuFragment.java
 @@ -108,6 +108,7 @@ public class SongActionsMenuFragment extends Fragment {
@@ -3386,7 +3960,7 @@ index 76f3d6d..8cc6811 100644
          myView.mutitrackPlayer.setVisibility(Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP ? View.VISIBLE:View.GONE);
      }
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongSheetHeaders.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongSheetHeaders.java
-index aade344..5fd54ce 100644
+index aade3444c..5fd54ce7a 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongSheetHeaders.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongSheetHeaders.java
 @@ -122,7 +122,7 @@ public class SongSheetHeaders {
@@ -3398,8 +3972,53 @@ index aade344..5fd54ce 100644
          }
  
          keyCapoTempo = keyCapoTempo.trim().replaceFirst("\\| ","");
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFields.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFields.java
+new file mode 100644
+index 000000000..42509ccfc
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFields.java
+@@ -0,0 +1,39 @@
++package com.garethevans.church.opensongtablet.songprocessing;
++
++/** Shared formatting of musical fields in the toolbar and song list. */
++public final class SongTitleFields {
++
++    private static final String[] ROMAN = {"", "I", "II", "III", "IV", "V", "VI",
++            "VII", "VIII", "IX", "X", "XI", "XII"};
++
++    private SongTitleFields() {}
++
++    public static String keySuffix(String key) {
++        return key == null || key.isEmpty() ? "" : " (" + key + ")";
++    }
++
++    public static String capoPosition(String position, boolean roman) {
++        if (position == null || position.isEmpty()) return "";
++        if (roman) {
++            try {
++                int fret = Integer.parseInt(position);
++                if (fret >= 0 && fret < ROMAN.length) return ROMAN[fret];
++            } catch (NumberFormatException ignored) {
++                // Keep non-numeric labels displayable rather than failing to render.
++            }
++        }
++        return position;
++    }
++
++    public static String capoDetails(String position, String capoKey) {
++        return position == null || position.isEmpty() ? "" : position + keySuffix(capoKey);
++    }
++
++    public static String capoSuffix(String capoDetails) {
++        return capoDetails == null || capoDetails.isEmpty() ? "" : " [" + capoDetails + "]";
++    }
++
++    public static String tempoSuffix(String tempo, boolean showTempo) {
++        return showTempo && tempo != null && !tempo.isEmpty() ? " " + tempo + " bpm" : "";
++    }
++}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/sqlite/CommonSQL.java b/app/src/main/java/com/garethevans/church/opensongtablet/sqlite/CommonSQL.java
-index dabbcc1..ea3fc02 100644
+index dabbcc103..f90e1f3eb 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/sqlite/CommonSQL.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/sqlite/CommonSQL.java
 @@ -10,6 +10,7 @@ import android.net.Uri;
@@ -3410,7 +4029,35 @@ index dabbcc1..ea3fc02 100644
  import com.garethevans.church.opensongtablet.analytics.AnalyticsItem;
  import com.garethevans.church.opensongtablet.drummer.DrumCalculations;
  import com.garethevans.church.opensongtablet.interfaces.MainActivityInterface;
-@@ -948,7 +949,8 @@ public class CommonSQL {
+@@ -496,6 +497,8 @@ public class CommonSQL {
+                 String fo = cursor.getString(cursor.getColumnIndexOrThrow(SQLite.COLUMN_FOLDER));
+                 String au = cursor.getString(cursor.getColumnIndexOrThrow(SQLite.COLUMN_AUTHOR));
+                 String ke = cursor.getString(cursor.getColumnIndexOrThrow(SQLite.COLUMN_KEY));
++                String ca = cursor.getString(cursor.getColumnIndexOrThrow(SQLite.COLUMN_CAPO));
++                String te = cursor.getString(cursor.getColumnIndexOrThrow(SQLite.COLUMN_TEMPO));
+                 String ti = cursor.getString(cursor.getColumnIndexOrThrow(SQLite.COLUMN_TITLE));
+                 String th = cursor.getString(cursor.getColumnIndexOrThrow(SQLite.COLUMN_THEME));
+                 String at = cursor.getString(cursor.getColumnIndexOrThrow(SQLite.COLUMN_ALTTHEME));
+@@ -517,6 +520,8 @@ public class CommonSQL {
+                 song.setFolder(fo);
+                 song.setAuthor(au);
+                 song.setKey(ke);
++                song.setCapo(ca);
++                song.setTempo(te);
+                 song.setTitle(ti);
+                 song.setTheme(th);
+                 song.setAlttheme(at);
+@@ -707,7 +712,8 @@ public class CommonSQL {
+         String getOrderBySQL = " ORDER BY " + listname + " COLLATE NOCASE ASC";
+         String getBasicSQLQueryStart = "SELECT " + SQLite.COLUMN_FILENAME + ", " + SQLite.COLUMN_AUTHOR +
+                 ", IFNULL(NULLIF(" + SQLite.COLUMN_TITLE + ",'')," + SQLite.COLUMN_FILENAME + ") AS " + SQLite.COLUMN_TITLE + ", " +
+-                SQLite.COLUMN_KEY + ", " + SQLite.COLUMN_FOLDER + ", " + SQLite.COLUMN_THEME + ", " +
++                SQLite.COLUMN_KEY + ", " + SQLite.COLUMN_CAPO + ", " + SQLite.COLUMN_TEMPO + ", " +
++                SQLite.COLUMN_FOLDER + ", " + SQLite.COLUMN_THEME + ", " +
+                 SQLite.COLUMN_ALTTHEME + ", " + SQLite.COLUMN_USER1 + ", " + SQLite.COLUMN_USER2 + ", " +
+                 SQLite.COLUMN_USER3 + ", " + SQLite.COLUMN_LYRICS + ", " + SQLite.COLUMN_HYMNNUM + ", " +
+                 SQLite.COLUMN_UUID + ", " + SQLite.COLUMN_ABC +
+@@ -948,7 +954,8 @@ public class CommonSQL {
              while (cursor.moveToNext()) {
                  String folder = cursor.getString(folderIndex);
                  // Basic cleanup: remove _cache and variation folders immediately
@@ -3421,7 +4068,7 @@ index dabbcc1..ea3fc02 100644
                      folder = folder.replace("MAIN/", mainFolder).replace(mainFolder + "/", mainFolder);
                      folderSet.add(folder);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/variations/Variations.java b/app/src/main/java/com/garethevans/church/opensongtablet/variations/Variations.java
-index fcca20c..57367aa 100644
+index fcca20c0c..57367aa98 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/variations/Variations.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/variations/Variations.java
 @@ -8,6 +8,7 @@ import android.util.Log;
@@ -3458,7 +4105,7 @@ index fcca20c..57367aa 100644
                  filename.contains("_");
 diff --git a/app/src/main/res/drawable/custom_chord_next.xml b/app/src/main/res/drawable/custom_chord_next.xml
 new file mode 100644
-index 0000000..9ccdb18
+index 000000000..9ccdb18d5
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_chord_next.xml
 @@ -0,0 +1,7 @@
@@ -3471,7 +4118,7 @@ index 0000000..9ccdb18
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_chord_prev.xml b/app/src/main/res/drawable/custom_chord_prev.xml
 new file mode 100644
-index 0000000..3978064
+index 000000000..397806455
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_chord_prev.xml
 @@ -0,0 +1,7 @@
@@ -3484,7 +4131,7 @@ index 0000000..3978064
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_banjo4.xml b/app/src/main/res/drawable/custom_instrument_banjo4.xml
 new file mode 100644
-index 0000000..58f6187
+index 000000000..58f618740
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_banjo4.xml
 @@ -0,0 +1,11 @@
@@ -3501,7 +4148,7 @@ index 0000000..58f6187
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_banjo5.xml b/app/src/main/res/drawable/custom_instrument_banjo5.xml
 new file mode 100644
-index 0000000..073dd75
+index 000000000..073dd7551
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_banjo5.xml
 @@ -0,0 +1,12 @@
@@ -3519,7 +4166,7 @@ index 0000000..073dd75
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_cavaquinho.xml b/app/src/main/res/drawable/custom_instrument_cavaquinho.xml
 new file mode 100644
-index 0000000..09027c8
+index 000000000..09027c8da
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_cavaquinho.xml
 @@ -0,0 +1,11 @@
@@ -3536,7 +4183,7 @@ index 0000000..09027c8
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_mandolin.xml b/app/src/main/res/drawable/custom_instrument_mandolin.xml
 new file mode 100644
-index 0000000..57c8321
+index 000000000..57c832118
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_mandolin.xml
 @@ -0,0 +1,11 @@
@@ -3553,7 +4200,7 @@ index 0000000..57c8321
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_piano.xml b/app/src/main/res/drawable/custom_instrument_piano.xml
 new file mode 100644
-index 0000000..658e0b7
+index 000000000..658e0b73f
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_piano.xml
 @@ -0,0 +1,10 @@
@@ -3569,7 +4216,7 @@ index 0000000..658e0b7
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_ukulele.xml b/app/src/main/res/drawable/custom_instrument_ukulele.xml
 new file mode 100644
-index 0000000..15b3618
+index 000000000..15b361813
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_ukulele.xml
 @@ -0,0 +1,9 @@
@@ -3584,7 +4231,7 @@ index 0000000..15b3618
 +</vector>
 diff --git a/app/src/main/res/drawable/plus_launcher_background.xml b/app/src/main/res/drawable/plus_launcher_background.xml
 new file mode 100644
-index 0000000..820ea64
+index 000000000..820ea64a1
 --- /dev/null
 +++ b/app/src/main/res/drawable/plus_launcher_background.xml
 @@ -0,0 +1,3 @@
@@ -3593,7 +4240,7 @@ index 0000000..820ea64
 +</shape>
 diff --git a/app/src/main/res/drawable/plus_launcher_foreground.xml b/app/src/main/res/drawable/plus_launcher_foreground.xml
 new file mode 100644
-index 0000000..2352217
+index 000000000..2352217df
 --- /dev/null
 +++ b/app/src/main/res/drawable/plus_launcher_foreground.xml
 @@ -0,0 +1,16 @@
@@ -3615,7 +4262,7 @@ index 0000000..2352217
 +</vector>
 diff --git a/app/src/main/res/drawable/plus_launcher_monochrome.xml b/app/src/main/res/drawable/plus_launcher_monochrome.xml
 new file mode 100644
-index 0000000..9c7fced
+index 000000000..9c7fced1a
 --- /dev/null
 +++ b/app/src/main/res/drawable/plus_launcher_monochrome.xml
 @@ -0,0 +1,15 @@
@@ -3635,7 +4282,7 @@ index 0000000..9c7fced
 +    </group>
 +</vector>
 diff --git a/app/src/main/res/layout/bottom_sheet_midi_board.xml b/app/src/main/res/layout/bottom_sheet_midi_board.xml
-index c43bfc4..204a707 100644
+index c43bfc42b..204a7072f 100644
 --- a/app/src/main/res/layout/bottom_sheet_midi_board.xml
 +++ b/app/src/main/res/layout/bottom_sheet_midi_board.xml
 @@ -35,7 +35,7 @@
@@ -3666,7 +4313,7 @@ index c43bfc4..204a707 100644
                      android:text="@string/number_3"
                      tools:ignore="HardcodedText" />
 diff --git a/app/src/main/res/layout/item_drum_track.xml b/app/src/main/res/layout/item_drum_track.xml
-index e7eeb26..c10a2ee 100644
+index e7eeb2600..c10a2eec8 100644
 --- a/app/src/main/res/layout/item_drum_track.xml
 +++ b/app/src/main/res/layout/item_drum_track.xml
 @@ -10,7 +10,7 @@
@@ -3679,10 +4326,36 @@ index e7eeb26..c10a2ee 100644
          android:textSize="12sp"
          app:layout_constraintBottom_toBottomOf="parent"
 diff --git a/app/src/main/res/layout/settings_about.xml b/app/src/main/res/layout/settings_about.xml
-index 6d22bd8..15b7386 100644
+index 6d22bd848..1cb8155b1 100644
 --- a/app/src/main/res/layout/settings_about.xml
 +++ b/app/src/main/res/layout/settings_about.xml
-@@ -66,6 +66,16 @@
+@@ -36,6 +36,25 @@
+             <com.garethevans.church.opensongtablet.customviews.MyDivider
+                 style="@style/MyDividerLine"/>
+ 
++            <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
++                android:id="@+id/plusAutoUpdate"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:text="@string/plus_update_auto"
++                android:hint="@string/plus_update_auto_hint"/>
++            <com.garethevans.church.opensongtablet.customviews.MyDivider
++                style="@style/MyDividerLine"/>
++
++            <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
++                android:id="@+id/plusCheckUpdate"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:text="@string/plus_update_check"
++                android:hint="@string/plus_update_check_hint"
++                app:size="large"/>
++            <com.garethevans.church.opensongtablet.customviews.MyDivider
++                style="@style/MyDividerLine"/>
++
+             <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
+                 android:id="@+id/forumButton"
+                 android:layout_width="match_parent"
+@@ -66,6 +85,16 @@
              <com.garethevans.church.opensongtablet.customviews.MyDivider
                  style="@style/MyDividerLine"/>
  
@@ -3699,7 +4372,7 @@ index 6d22bd8..15b7386 100644
              <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
                  android:id="@+id/githubButton"
                  android:layout_width="match_parent"
-@@ -97,6 +107,13 @@
+@@ -97,6 +126,13 @@
              <com.garethevans.church.opensongtablet.customviews.MyDivider
                  style="@style/MyDividerLine"/>
  
@@ -3715,7 +4388,7 @@ index 6d22bd8..15b7386 100644
  </LinearLayout>
 \ No newline at end of file
 diff --git a/app/src/main/res/layout/settings_chords_format.xml b/app/src/main/res/layout/settings_chords_format.xml
-index 70bfcf3..6c85940 100644
+index 70bfcf38a..6c859407a 100644
 --- a/app/src/main/res/layout/settings_chords_format.xml
 +++ b/app/src/main/res/layout/settings_chords_format.xml
 @@ -22,6 +22,13 @@
@@ -3733,7 +4406,7 @@ index 70bfcf3..6c85940 100644
                  android:layout_width="match_parent"
                  android:layout_height="wrap_content"
 diff --git a/app/src/main/res/layout/settings_display_extra.xml b/app/src/main/res/layout/settings_display_extra.xml
-index 04a209b..4bf2e40 100644
+index 04a209b27..4bf2e4052 100644
 --- a/app/src/main/res/layout/settings_display_extra.xml
 +++ b/app/src/main/res/layout/settings_display_extra.xml
 @@ -31,7 +31,7 @@
@@ -3871,7 +4544,7 @@ index 04a209b..4bf2e40 100644
              <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
                  android:id="@+id/boldChorus"
 diff --git a/app/src/main/res/layout/settings_songactions.xml b/app/src/main/res/layout/settings_songactions.xml
-index 649b2f5..8e5bcfa 100644
+index 649b2f58c..8e5bcfa3b 100644
 --- a/app/src/main/res/layout/settings_songactions.xml
 +++ b/app/src/main/res/layout/settings_songactions.xml
 @@ -242,8 +242,8 @@
@@ -3887,7 +4560,7 @@ index 649b2f5..8e5bcfa 100644
                  style="@style/MyDividerLine"/>
 diff --git a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 deleted file mode 100644
-index 7353dbd..0000000
+index 7353dbd1f..000000000
 --- a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 +++ /dev/null
 @@ -1,5 +0,0 @@
@@ -3899,7 +4572,7 @@ index 7353dbd..0000000
 \ No newline at end of file
 diff --git a/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml b/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 deleted file mode 100644
-index 7353dbd..0000000
+index 7353dbd1f..000000000
 --- a/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 +++ /dev/null
 @@ -1,5 +0,0 @@
@@ -3911,7 +4584,7 @@ index 7353dbd..0000000
 \ No newline at end of file
 diff --git a/app/src/main/res/mipmap-anydpi-v26/plus_launcher.xml b/app/src/main/res/mipmap-anydpi-v26/plus_launcher.xml
 new file mode 100644
-index 0000000..205d64e
+index 000000000..205d64e47
 --- /dev/null
 +++ b/app/src/main/res/mipmap-anydpi-v26/plus_launcher.xml
 @@ -0,0 +1,5 @@
@@ -5683,9 +6356,273 @@ v-!{*$1#+qK02bzj{_hMtZTZ&YJFGhaGkA>bWCJ?14<jd~ELksZ8v6eL%hFKN
 literal 0
 HcmV?d00001
 
+diff --git a/app/src/main/res/values-af/plus_updates.xml b/app/src/main/res/values-af/plus_updates.xml
+new file mode 100644
+index 000000000..7db799da6
+--- /dev/null
++++ b/app/src/main/res/values-af/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">Outomatiese opdaterings</string>
++    <string name="plus_update_auto_hint">Kyk by aanskakeling en laai ’n nuwe weergawe outomaties af</string>
++    <string name="plus_update_check">Kyk vir opdaterings</string>
++    <string name="plus_update_check_hint">Kyk vir OpenSongApp Plus-vrystellings op GitHub</string>
++    <string name="plus_update_busy">Daar word reeds vir opdaterings gekyk.</string>
++    <string name="plus_update_current">Jy het die nuutste weergawe.</string>
++    <string name="plus_update_available">Opdatering beskikbaar</string>
++    <string name="plus_update_ready">Weergawe %1$s is afgelaai en geverifieer. Installeer dit nou?</string>
++    <string name="plus_update_install">Installeer opdatering</string>
++    <string name="plus_update_permission">Installeringstoestemming vereis</string>
++    <string name="plus_update_permission_explain">Laat hierdie toepassing toe om pakkette in Android-instellings te installeer en kies dan weer Kyk vir opdaterings. Android sal jou vra om die installering te bevestig.</string>
++    <string name="plus_update_open_settings">Maak instellings oop</string>
++    <string name="plus_update_failed">Kon nie vir die opdatering kyk of dit installeer nie. Probeer asseblief weer.</string>
++</resources>
+diff --git a/app/src/main/res/values-cs/plus_updates.xml b/app/src/main/res/values-cs/plus_updates.xml
+new file mode 100644
+index 000000000..8aa9dabec
+--- /dev/null
++++ b/app/src/main/res/values-cs/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">Automatické aktualizace</string>
++    <string name="plus_update_auto_hint">Při spuštění kontrolovat a automaticky stáhnout novou verzi</string>
++    <string name="plus_update_check">Zkontrolovat aktualizace</string>
++    <string name="plus_update_check_hint">Zkontrolovat vydání OpenSongApp Plus na GitHubu</string>
++    <string name="plus_update_busy">Kontrola aktualizací již probíhá.</string>
++    <string name="plus_update_current">Máte nejnovější verzi.</string>
++    <string name="plus_update_available">Aktualizace je k dispozici</string>
++    <string name="plus_update_ready">Verze %1$s byla stažena a ověřena. Nainstalovat ji nyní?</string>
++    <string name="plus_update_install">Nainstalovat aktualizaci</string>
++    <string name="plus_update_permission">Je vyžadováno oprávnění k instalaci</string>
++    <string name="plus_update_permission_explain">Povolte této aplikaci instalaci balíčků v nastavení Androidu a poté znovu zvolte Zkontrolovat aktualizace. Android vás požádá o potvrzení instalace.</string>
++    <string name="plus_update_open_settings">Otevřít nastavení</string>
++    <string name="plus_update_failed">Aktualizaci nelze zkontrolovat nebo nainstalovat. Zkuste to znovu.</string>
++</resources>
+diff --git a/app/src/main/res/values-de/plus_updates.xml b/app/src/main/res/values-de/plus_updates.xml
+new file mode 100644
+index 000000000..94a85c09b
+--- /dev/null
++++ b/app/src/main/res/values-de/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">Automatische Updates</string>
++    <string name="plus_update_auto_hint">Beim Start prüfen und neue Version automatisch herunterladen</string>
++    <string name="plus_update_check">Nach Updates suchen</string>
++    <string name="plus_update_check_hint">OpenSongApp Plus-Versionen auf GitHub prüfen</string>
++    <string name="plus_update_busy">Eine Updateprüfung läuft bereits.</string>
++    <string name="plus_update_current">Sie haben die neueste Version.</string>
++    <string name="plus_update_available">Update verfügbar</string>
++    <string name="plus_update_ready">Version %1$s wurde heruntergeladen und überprüft. Jetzt installieren?</string>
++    <string name="plus_update_install">Update installieren</string>
++    <string name="plus_update_permission">Installationsberechtigung erforderlich</string>
++    <string name="plus_update_permission_explain">Erlauben Sie dieser App in den Android-Einstellungen, Pakete zu installieren. Wählen Sie dann erneut Nach Updates suchen. Android fordert Sie auf, die Installation zu bestätigen.</string>
++    <string name="plus_update_open_settings">Einstellungen öffnen</string>
++    <string name="plus_update_failed">Das Update konnte nicht geprüft oder installiert werden. Bitte versuchen Sie es erneut.</string>
++</resources>
+diff --git a/app/src/main/res/values-el/plus_updates.xml b/app/src/main/res/values-el/plus_updates.xml
+new file mode 100644
+index 000000000..dc621106a
+--- /dev/null
++++ b/app/src/main/res/values-el/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">Αυτόματες ενημερώσεις</string>
++    <string name="plus_update_auto_hint">Έλεγχος κατά την εκκίνηση και αυτόματη λήψη νέας έκδοσης</string>
++    <string name="plus_update_check">Έλεγχος για ενημερώσεις</string>
++    <string name="plus_update_check_hint">Έλεγχος εκδόσεων του OpenSongApp Plus στο GitHub</string>
++    <string name="plus_update_busy">Ο έλεγχος ενημερώσεων βρίσκεται ήδη σε εξέλιξη.</string>
++    <string name="plus_update_current">Έχετε την πιο πρόσφατη έκδοση.</string>
++    <string name="plus_update_available">Διαθέσιμη ενημέρωση</string>
++    <string name="plus_update_ready">Η έκδοση %1$s έχει ληφθεί και επαληθευτεί. Να εγκατασταθεί τώρα;</string>
++    <string name="plus_update_install">Εγκατάσταση ενημέρωσης</string>
++    <string name="plus_update_permission">Απαιτείται άδεια εγκατάστασης</string>
++    <string name="plus_update_permission_explain">Επιτρέψτε σε αυτήν την εφαρμογή να εγκαθιστά πακέτα στις ρυθμίσεις του Android και επιλέξτε ξανά Έλεγχος για ενημερώσεις. Το Android θα σας ζητήσει να επιβεβαιώσετε την εγκατάσταση.</string>
++    <string name="plus_update_open_settings">Άνοιγμα ρυθμίσεων</string>
++    <string name="plus_update_failed">Αδυναμία ελέγχου ή εγκατάστασης της ενημέρωσης. Δοκιμάστε ξανά.</string>
++</resources>
+diff --git a/app/src/main/res/values-es/plus_updates.xml b/app/src/main/res/values-es/plus_updates.xml
+new file mode 100644
+index 000000000..a367cce58
+--- /dev/null
++++ b/app/src/main/res/values-es/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">Actualizaciones automáticas</string>
++    <string name="plus_update_auto_hint">Comprobar al iniciar y descargar automáticamente la nueva versión</string>
++    <string name="plus_update_check">Buscar actualizaciones</string>
++    <string name="plus_update_check_hint">Consultar las versiones de OpenSongApp Plus en GitHub</string>
++    <string name="plus_update_busy">Ya se está buscando una actualización.</string>
++    <string name="plus_update_current">Tienes la versión más reciente.</string>
++    <string name="plus_update_available">Actualización disponible</string>
++    <string name="plus_update_ready">La versión %1$s se ha descargado y verificado. ¿Instalarla ahora?</string>
++    <string name="plus_update_install">Instalar actualización</string>
++    <string name="plus_update_permission">Se requiere permiso de instalación</string>
++    <string name="plus_update_permission_explain">Permite que esta aplicación instale paquetes en los ajustes de Android y vuelve a seleccionar Buscar actualizaciones. Android te pedirá que confirmes la instalación.</string>
++    <string name="plus_update_open_settings">Abrir ajustes</string>
++    <string name="plus_update_failed">No se ha podido comprobar o instalar la actualización. Inténtalo de nuevo.</string>
++</resources>
+diff --git a/app/src/main/res/values-fr/plus_updates.xml b/app/src/main/res/values-fr/plus_updates.xml
+new file mode 100644
+index 000000000..67e624147
+--- /dev/null
++++ b/app/src/main/res/values-fr/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">Mises à jour automatiques</string>
++    <string name="plus_update_auto_hint">Vérifier au démarrage et télécharger automatiquement une nouvelle version</string>
++    <string name="plus_update_check">Rechercher des mises à jour</string>
++    <string name="plus_update_check_hint">Consulter les versions de OpenSongApp Plus sur GitHub</string>
++    <string name="plus_update_busy">Une recherche de mises à jour est déjà en cours.</string>
++    <string name="plus_update_current">Vous disposez de la version la plus récente.</string>
++    <string name="plus_update_available">Mise à jour disponible</string>
++    <string name="plus_update_ready">La version %1$s a été téléchargée et vérifiée. Installer maintenant ?</string>
++    <string name="plus_update_install">Installer la mise à jour</string>
++    <string name="plus_update_permission">Autorisation pour installer requise</string>
++    <string name="plus_update_permission_explain">Autorisez cette application à installer des paquets dans les paramètres Android, puis sélectionnez à nouveau Rechercher des mises à jour. Android vous demandera de confirmer la procédure.</string>
++    <string name="plus_update_open_settings">Ouvrir les paramètres</string>
++    <string name="plus_update_failed">Impossible de vérifier ou de procéder à la mise à jour. Réessayez.</string>
++</resources>
+diff --git a/app/src/main/res/values-hu/plus_updates.xml b/app/src/main/res/values-hu/plus_updates.xml
+new file mode 100644
+index 000000000..9735858b4
+--- /dev/null
++++ b/app/src/main/res/values-hu/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">Automatikus frissítések</string>
++    <string name="plus_update_auto_hint">Indításkor ellenőrizze és automatikusan töltse le az új verziót</string>
++    <string name="plus_update_check">Frissítések keresése</string>
++    <string name="plus_update_check_hint">OpenSongApp Plus-kiadások ellenőrzése a GitHubon</string>
++    <string name="plus_update_busy">Már folyamatban van a frissítések keresése.</string>
++    <string name="plus_update_current">A legújabb verziót használja.</string>
++    <string name="plus_update_available">Frissítés érhető el</string>
++    <string name="plus_update_ready">A(z) %1$s verzió letöltése és ellenőrzése megtörtént. Telepíti most?</string>
++    <string name="plus_update_install">Frissítés telepítése</string>
++    <string name="plus_update_permission">Telepítési engedély szükséges</string>
++    <string name="plus_update_permission_explain">Engedélyezze az alkalmazás csomagtelepítését az Android beállításaiban, majd válassza ismét a Frissítések keresése lehetőséget. Az Android a telepítés megerősítését kéri.</string>
++    <string name="plus_update_open_settings">Beállítások megnyitása</string>
++    <string name="plus_update_failed">A frissítés ellenőrzése vagy telepítése nem sikerült. Próbálja újra.</string>
++</resources>
+diff --git a/app/src/main/res/values-it/plus_updates.xml b/app/src/main/res/values-it/plus_updates.xml
+new file mode 100644
+index 000000000..1b722ae19
+--- /dev/null
++++ b/app/src/main/res/values-it/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">Aggiornamenti automatici</string>
++    <string name="plus_update_auto_hint">Controlla all’avvio e scarica automaticamente una nuova versione</string>
++    <string name="plus_update_check">Controlla aggiornamenti</string>
++    <string name="plus_update_check_hint">Controlla le versioni di OpenSongApp Plus su GitHub</string>
++    <string name="plus_update_busy">È già in corso un controllo degli aggiornamenti.</string>
++    <string name="plus_update_current">Hai la versione più recente.</string>
++    <string name="plus_update_available">Aggiornamento disponibile</string>
++    <string name="plus_update_ready">La versione %1$s è stata scaricata e verificata. Installarla ora?</string>
++    <string name="plus_update_install">Installa aggiornamento</string>
++    <string name="plus_update_permission">Autorizzazione per installare necessaria</string>
++    <string name="plus_update_permission_explain">Consenti a questa app di installare pacchetti nelle impostazioni di Android, quindi seleziona di nuovo Controlla aggiornamenti. Android ti chiederà di confermare la procedura.</string>
++    <string name="plus_update_open_settings">Apri impostazioni</string>
++    <string name="plus_update_failed">Impossibile controllare o installare l’aggiornamento. Riprova.</string>
++</resources>
+diff --git a/app/src/main/res/values-iw/plus_updates.xml b/app/src/main/res/values-iw/plus_updates.xml
+new file mode 100644
+index 000000000..90fade3a2
+--- /dev/null
++++ b/app/src/main/res/values-iw/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">עדכונים אוטומטיים</string>
++    <string name="plus_update_auto_hint">בדיקה בעת ההפעלה והורדה אוטומטית של גרסה חדשה</string>
++    <string name="plus_update_check">בדיקת עדכונים</string>
++    <string name="plus_update_check_hint">בדיקת גרסאות OpenSongApp Plus ב-GitHub</string>
++    <string name="plus_update_busy">בדיקת עדכונים כבר מתבצעת.</string>
++    <string name="plus_update_current">יש לך את הגרסה העדכנית ביותר.</string>
++    <string name="plus_update_available">עדכון זמין</string>
++    <string name="plus_update_ready">גרסה %1$s הורדה ואומתה. להתקין אותה עכשיו?</string>
++    <string name="plus_update_install">התקנת עדכון</string>
++    <string name="plus_update_permission">נדרשת הרשאת התקנה</string>
++    <string name="plus_update_permission_explain">אפשרו ליישום זה להתקין חבילות בהגדרות Android, ולאחר מכן בחרו שוב בדיקת עדכונים. Android יבקש לאשר את ההתקנה.</string>
++    <string name="plus_update_open_settings">פתיחת הגדרות</string>
++    <string name="plus_update_failed">לא ניתן לבדוק או להתקין את העדכון. נא לנסות שוב.</string>
++</resources>
+diff --git a/app/src/main/res/values-ja/plus_updates.xml b/app/src/main/res/values-ja/plus_updates.xml
+new file mode 100644
+index 000000000..21cd1a134
+--- /dev/null
++++ b/app/src/main/res/values-ja/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">自動更新</string>
++    <string name="plus_update_auto_hint">起動時に確認し、新しいバージョンを自動的にダウンロードする</string>
++    <string name="plus_update_check">更新を確認</string>
++    <string name="plus_update_check_hint">GitHub で OpenSongApp Plus のリリースを確認する</string>
++    <string name="plus_update_busy">すでに更新を確認しています。</string>
++    <string name="plus_update_current">最新バージョンを使用しています。</string>
++    <string name="plus_update_available">更新があります</string>
++    <string name="plus_update_ready">バージョン %1$s のダウンロードと検証が完了しました。今すぐインストールしますか？</string>
++    <string name="plus_update_install">更新をインストール</string>
++    <string name="plus_update_permission">インストールの許可が必要です</string>
++    <string name="plus_update_permission_explain">Android の設定でこのアプリによるパッケージのインストールを許可し、もう一度「更新を確認」を選択してください。Android からインストールの確認を求められます。</string>
++    <string name="plus_update_open_settings">設定を開く</string>
++    <string name="plus_update_failed">更新の確認またはインストールができませんでした。もう一度お試しください。</string>
++</resources>
+diff --git a/app/src/main/res/values-pl/plus_updates.xml b/app/src/main/res/values-pl/plus_updates.xml
+new file mode 100644
+index 000000000..f7fea2187
+--- /dev/null
++++ b/app/src/main/res/values-pl/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">Automatyczne aktualizacje</string>
++    <string name="plus_update_auto_hint">Sprawdzaj przy uruchomieniu i automatycznie pobieraj nową wersję</string>
++    <string name="plus_update_check">Sprawdź aktualizacje</string>
++    <string name="plus_update_check_hint">Sprawdź wydania OpenSongApp Plus w serwisie GitHub</string>
++    <string name="plus_update_busy">Sprawdzanie aktualizacji już trwa.</string>
++    <string name="plus_update_current">Masz najnowszą wersję.</string>
++    <string name="plus_update_available">Aktualizacja dostępna</string>
++    <string name="plus_update_ready">Wersja %1$s została pobrana i zweryfikowana. Zainstalować teraz?</string>
++    <string name="plus_update_install">Zainstaluj aktualizację</string>
++    <string name="plus_update_permission">Wymagane uprawnienie do instalacji</string>
++    <string name="plus_update_permission_explain">Zezwól tej aplikacji na instalowanie pakietów w ustawieniach Androida, a następnie ponownie wybierz Sprawdź aktualizacje. Android poprosi o potwierdzenie instalacji.</string>
++    <string name="plus_update_open_settings">Otwórz ustawienia</string>
++    <string name="plus_update_failed">Nie można sprawdzić ani zainstalować aktualizacji. Spróbuj ponownie.</string>
++</resources>
+diff --git a/app/src/main/res/values-pt/plus_updates.xml b/app/src/main/res/values-pt/plus_updates.xml
+new file mode 100644
+index 000000000..624c7813f
+--- /dev/null
++++ b/app/src/main/res/values-pt/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">Atualizações automáticas</string>
++    <string name="plus_update_auto_hint">Verificar ao iniciar e transferir uma nova versão automaticamente</string>
++    <string name="plus_update_check">Verificar atualizações</string>
++    <string name="plus_update_check_hint">Consultar as versões de OpenSongApp Plus no GitHub</string>
++    <string name="plus_update_busy">Já está em curso uma verificação de atualizações.</string>
++    <string name="plus_update_current">Tem a versão mais recente.</string>
++    <string name="plus_update_available">Atualização disponível</string>
++    <string name="plus_update_ready">A versão %1$s foi transferida e verificada. Instalar agora?</string>
++    <string name="plus_update_install">Instalar atualização</string>
++    <string name="plus_update_permission">É necessária autorização para instalar</string>
++    <string name="plus_update_permission_explain">Permita que esta aplicação instale pacotes nas definições do Android e selecione novamente Verificar atualizações. O Android pedirá a confirmação da instalação.</string>
++    <string name="plus_update_open_settings">Abrir definições</string>
++    <string name="plus_update_failed">Não foi possível verificar ou instalar a atualização. Tente novamente.</string>
++</resources>
 diff --git a/app/src/main/res/values-ru/custom_chord_popup.xml b/app/src/main/res/values-ru/custom_chord_popup.xml
 new file mode 100644
-index 0000000..ddd109d
+index 000000000..ddd109d80
 --- /dev/null
 +++ b/app/src/main/res/values-ru/custom_chord_popup.xml
 @@ -0,0 +1,7 @@
@@ -5698,7 +6635,7 @@ index 0000000..ddd109d
 +</resources>
 diff --git a/app/src/main/res/values-ru/custom_dark_themes.xml b/app/src/main/res/values-ru/custom_dark_themes.xml
 new file mode 100644
-index 0000000..a82bc9e
+index 000000000..a82bc9e1d
 --- /dev/null
 +++ b/app/src/main/res/values-ru/custom_dark_themes.xml
 @@ -0,0 +1,5 @@
@@ -5707,8 +6644,30 @@ index 0000000..a82bc9e
 +    <string name="theme_midnight_cyan">Полночь и лазурь</string>
 +    <string name="theme_charcoal_sage">Уголь и шалфей</string>
 +</resources>
+diff --git a/app/src/main/res/values-ru/plus_updates.xml b/app/src/main/res/values-ru/plus_updates.xml
+new file mode 100644
+index 000000000..2ab0b20b7
+--- /dev/null
++++ b/app/src/main/res/values-ru/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">Автоматическое обновление</string>
++    <string name="plus_update_auto_hint">Проверять при запуске и автоматически загружать новую версию</string>
++    <string name="plus_update_check">Проверить обновления</string>
++    <string name="plus_update_check_hint">Проверить релизы OpenSongApp Plus на GitHub</string>
++    <string name="plus_update_busy">Проверка обновлений уже выполняется.</string>
++    <string name="plus_update_current">У вас последняя версия.</string>
++    <string name="plus_update_available">Доступно обновление</string>
++    <string name="plus_update_ready">Версия %1$s загружена и проверена. Установить ее сейчас?</string>
++    <string name="plus_update_install">Установить обновление</string>
++    <string name="plus_update_permission">Требуется разрешение на установку</string>
++    <string name="plus_update_permission_explain">Разрешите приложению устанавливать пакеты в настройках Android, затем снова выберите «Проверить обновления». Android попросит подтвердить установку.</string>
++    <string name="plus_update_open_settings">Открыть настройки</string>
++    <string name="plus_update_failed">Не удалось проверить или установить обновление. Попробуйте снова.</string>
++</resources>
 diff --git a/app/src/main/res/values-ru/strings.xml b/app/src/main/res/values-ru/strings.xml
-index 8a0619e..0d21bb7 100644
+index 8a0619e9b..10361b53b 100644
 --- a/app/src/main/res/values-ru/strings.xml
 +++ b/app/src/main/res/values-ru/strings.xml
 @@ -1558,4 +1558,11 @@
@@ -5720,12 +6679,78 @@ index 8a0619e..0d21bb7 100644
 +    <string name="midi_board_page_1">Страница 1</string>
 +    <string name="midi_board_page_2">Страница 2</string>
 +    <string name="midi_board_page_3">Страница 3</string>
-+    <string name="plus_about_notice">Неофициальная модификация OpenSongApp, оригинальное приложение разработано Gareth Evans. Не связана с оригинальным разработчиком и не одобрена им официально. Лицензия GNU GPL v3.0.</string>
++    <string name="plus_about_notice">Неофициальная модификация OpenSongApp, оригинальное приложение разработано Gareth Evans. Не связана с оригинальным разработчиком. Лицензия GNU GPL v3.0.</string>
 +    <string name="plus_github_title">GitHub — OpenSongApp Plus</string>
  </resources>
+diff --git a/app/src/main/res/values-si/plus_updates.xml b/app/src/main/res/values-si/plus_updates.xml
+new file mode 100644
+index 000000000..00c198232
+--- /dev/null
++++ b/app/src/main/res/values-si/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">ස්වයංක්‍රීය යාවත්කාලීන</string>
++    <string name="plus_update_auto_hint">ආරම්භයේදී පරීක්ෂා කර නව අනුවාදය ස්වයංක්‍රීයව බාගන්න</string>
++    <string name="plus_update_check">යාවත්කාලීන පරීක්ෂා කරන්න</string>
++    <string name="plus_update_check_hint">GitHub හි OpenSongApp Plus නිකුතු පරීක්ෂා කරන්න</string>
++    <string name="plus_update_busy">යාවත්කාලීන පරීක්ෂාවක් දැනටමත් සිදුවෙමින් පවතී.</string>
++    <string name="plus_update_current">ඔබ සතුව නවතම අනුවාදය ඇත.</string>
++    <string name="plus_update_available">යාවත්කාලීනයක් තිබේ</string>
++    <string name="plus_update_ready">%1$s අනුවාදය බාගත කර තහවුරු කර ඇත. දැන් ස්ථාපනය කරන්නද?</string>
++    <string name="plus_update_install">යාවත්කාලීනය ස්ථාපනය කරන්න</string>
++    <string name="plus_update_permission">ස්ථාපනය සඳහා අවසර අවශ්‍යයි</string>
++    <string name="plus_update_permission_explain">Android සැකසුම් තුළ මෙම යෙදුමට පැකේජ ස්ථාපනය කිරීමට අවසර දෙන්න. ඉන්පසු යාවත්කාලීන පරීක්ෂා කරන්න යන්න නැවත තෝරන්න. Android ස්ථාපනය තහවුරු කරන ලෙස ඉල්ලනු ඇත.</string>
++    <string name="plus_update_open_settings">සැකසුම් විවෘත කරන්න</string>
++    <string name="plus_update_failed">යාවත්කාලීනය පරීක්ෂා කිරීමට හෝ ස්ථාපනය කිරීමට නොහැකි විය. නැවත උත්සාහ කරන්න.</string>
++</resources>
+diff --git a/app/src/main/res/values-sr/plus_updates.xml b/app/src/main/res/values-sr/plus_updates.xml
+new file mode 100644
+index 000000000..d14018dd0
+--- /dev/null
++++ b/app/src/main/res/values-sr/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">Аутоматска ажурирања</string>
++    <string name="plus_update_auto_hint">Провери при покретању и аутоматски преузми нову верзију</string>
++    <string name="plus_update_check">Провери ажурирања</string>
++    <string name="plus_update_check_hint">Провери издања OpenSongApp Plus на GitHub-у</string>
++    <string name="plus_update_busy">Провера ажурирања је већ у току.</string>
++    <string name="plus_update_current">Имате најновију верзију.</string>
++    <string name="plus_update_available">Ажурирање је доступно</string>
++    <string name="plus_update_ready">Верзија %1$s је преузета и проверена. Желите ли да је инсталирате сада?</string>
++    <string name="plus_update_install">Инсталирај ажурирање</string>
++    <string name="plus_update_permission">Потребна је дозвола за инсталацију</string>
++    <string name="plus_update_permission_explain">Дозволите овој апликацији да инсталира пакете у подешавањима Android-а, затим поново изаберите Провери ажурирања. Android ће тражити да потврдите инсталацију.</string>
++    <string name="plus_update_open_settings">Отвори подешавања</string>
++    <string name="plus_update_failed">Није могуће проверити или инсталирати ажурирање. Покушајте поново.</string>
++</resources>
+diff --git a/app/src/main/res/values-sv/plus_updates.xml b/app/src/main/res/values-sv/plus_updates.xml
+new file mode 100644
+index 000000000..58885efa8
+--- /dev/null
++++ b/app/src/main/res/values-sv/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">Automatiska uppdateringar</string>
++    <string name="plus_update_auto_hint">Sök vid start och hämta en ny version automatiskt</string>
++    <string name="plus_update_check">Sök efter uppdateringar</string>
++    <string name="plus_update_check_hint">Sök efter OpenSongApp Plus-versioner på GitHub</string>
++    <string name="plus_update_busy">En uppdateringskontroll pågår redan.</string>
++    <string name="plus_update_current">Du har den senaste versionen.</string>
++    <string name="plus_update_available">Uppdatering tillgänglig</string>
++    <string name="plus_update_ready">Version %1$s har hämtats och verifierats. Installera den nu?</string>
++    <string name="plus_update_install">Installera uppdateringen</string>
++    <string name="plus_update_permission">Installationstillstånd krävs</string>
++    <string name="plus_update_permission_explain">Tillåt den här appen att installera paket i Android-inställningarna och välj sedan Sök efter uppdateringar igen. Android ber dig bekräfta installationen.</string>
++    <string name="plus_update_open_settings">Öppna inställningar</string>
++    <string name="plus_update_failed">Det gick inte att söka efter eller installera uppdateringen. Försök igen.</string>
++</resources>
 diff --git a/app/src/main/res/values-uk/custom_chord_popup.xml b/app/src/main/res/values-uk/custom_chord_popup.xml
 new file mode 100644
-index 0000000..ce34fa4
+index 000000000..ce34fa447
 --- /dev/null
 +++ b/app/src/main/res/values-uk/custom_chord_popup.xml
 @@ -0,0 +1,7 @@
@@ -5738,7 +6763,7 @@ index 0000000..ce34fa4
 +</resources>
 diff --git a/app/src/main/res/values-uk/custom_dark_themes.xml b/app/src/main/res/values-uk/custom_dark_themes.xml
 new file mode 100644
-index 0000000..407f5d9
+index 000000000..407f5d9b5
 --- /dev/null
 +++ b/app/src/main/res/values-uk/custom_dark_themes.xml
 @@ -0,0 +1,5 @@
@@ -5749,7 +6774,7 @@ index 0000000..407f5d9
 +</resources>
 diff --git a/app/src/main/res/values-uk/plus_format.xml b/app/src/main/res/values-uk/plus_format.xml
 new file mode 100644
-index 0000000..a64bf65
+index 000000000..a64bf659b
 --- /dev/null
 +++ b/app/src/main/res/values-uk/plus_format.xml
 @@ -0,0 +1,8 @@
@@ -5763,7 +6788,7 @@ index 0000000..a64bf65
 +</resources>
 diff --git a/app/src/main/res/values-uk/plus_localization.xml b/app/src/main/res/values-uk/plus_localization.xml
 new file mode 100644
-index 0000000..9e826e4
+index 000000000..9e826e4c5
 --- /dev/null
 +++ b/app/src/main/res/values-uk/plus_localization.xml
 @@ -0,0 +1,6 @@
@@ -5773,8 +6798,30 @@ index 0000000..9e826e4
 +    <string name="song_header_time">Розмір</string>
 +    <string name="page_buttons_hint">Кнопки сторінок.</string>
 +</resources>
+diff --git a/app/src/main/res/values-uk/plus_updates.xml b/app/src/main/res/values-uk/plus_updates.xml
+new file mode 100644
+index 000000000..303867bac
+--- /dev/null
++++ b/app/src/main/res/values-uk/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">Автоматичне оновлення</string>
++    <string name="plus_update_auto_hint">Перевіряти під час запуску й автоматично завантажувати нову версію</string>
++    <string name="plus_update_check">Перевірити оновлення</string>
++    <string name="plus_update_check_hint">Перевірити релізи OpenSongApp Plus на GitHub</string>
++    <string name="plus_update_busy">Перевірка оновлень уже триває.</string>
++    <string name="plus_update_current">У вас найновіша версія.</string>
++    <string name="plus_update_available">Доступне оновлення</string>
++    <string name="plus_update_ready">Версію %1$s завантажено й перевірено. Встановити її зараз?</string>
++    <string name="plus_update_install">Встановити оновлення</string>
++    <string name="plus_update_permission">Потрібен дозвіл на встановлення</string>
++    <string name="plus_update_permission_explain">Дозвольте застосунку встановлювати пакети в налаштуваннях Android, а потім знову виберіть «Перевірити оновлення». Android попросить підтвердити встановлення.</string>
++    <string name="plus_update_open_settings">Відкрити налаштування</string>
++    <string name="plus_update_failed">Не вдалося перевірити або встановити оновлення. Спробуйте ще раз.</string>
++</resources>
 diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk/strings.xml
-index a90e42f..da7d42a 100644
+index a90e42f6d..094fd108a 100644
 --- a/app/src/main/res/values-uk/strings.xml
 +++ b/app/src/main/res/values-uk/strings.xml
 @@ -1,152 +1,152 @@
@@ -8293,12 +9340,34 @@ index a90e42f..da7d42a 100644
 +    <string name="midi_board_page_1">Сторінка 1</string>
 +    <string name="midi_board_page_2">Сторінка 2</string>
 +    <string name="midi_board_page_3">Сторінка 3</string>
-+    <string name="plus_about_notice">Неофіційна модифікація OpenSongApp, оригінальний застосунок створив Gareth Evans. Не пов’язана з оригінальним розробником і не має його офіційного схвалення. Ліцензія GNU GPL v3.0.</string>
++    <string name="plus_about_notice">Неофіційна модифікація OpenSongApp, оригінальний застосунок створив Gareth Evans. Не пов’язана з оригінальним розробником. Ліцензія GNU GPL v3.0.</string>
 +    <string name="plus_github_title">GitHub — OpenSongApp Plus</string>
  </resources>
+diff --git a/app/src/main/res/values-zh/plus_updates.xml b/app/src/main/res/values-zh/plus_updates.xml
+new file mode 100644
+index 000000000..688129a05
+--- /dev/null
++++ b/app/src/main/res/values-zh/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">自动更新</string>
++    <string name="plus_update_auto_hint">启动时检查并自动下载新版本</string>
++    <string name="plus_update_check">检查更新</string>
++    <string name="plus_update_check_hint">在 GitHub 上检查 OpenSongApp Plus 发布版本</string>
++    <string name="plus_update_busy">正在检查更新。</string>
++    <string name="plus_update_current">您已使用最新版本。</string>
++    <string name="plus_update_available">有可用更新</string>
++    <string name="plus_update_ready">版本 %1$s 已下载并验证。现在安装吗？</string>
++    <string name="plus_update_install">安装更新</string>
++    <string name="plus_update_permission">需要安装权限</string>
++    <string name="plus_update_permission_explain">请在 Android 设置中允许此应用安装软件包，然后再次选择检查更新。Android 将要求您确认安装。</string>
++    <string name="plus_update_open_settings">打开设置</string>
++    <string name="plus_update_failed">无法检查或安装更新。请重试。</string>
++</resources>
 diff --git a/app/src/main/res/values/custom_chord_popup.xml b/app/src/main/res/values/custom_chord_popup.xml
 new file mode 100644
-index 0000000..5c9fa89
+index 000000000..5c9fa8969
 --- /dev/null
 +++ b/app/src/main/res/values/custom_chord_popup.xml
 @@ -0,0 +1,9 @@
@@ -8313,7 +9382,7 @@ index 0000000..5c9fa89
 +</resources>
 diff --git a/app/src/main/res/values/custom_dark_themes.xml b/app/src/main/res/values/custom_dark_themes.xml
 new file mode 100644
-index 0000000..5dcbf91
+index 000000000..5dcbf9147
 --- /dev/null
 +++ b/app/src/main/res/values/custom_dark_themes.xml
 @@ -0,0 +1,5 @@
@@ -8324,7 +9393,7 @@ index 0000000..5dcbf91
 +</resources>
 diff --git a/app/src/main/res/values/ic_launcher_background.xml b/app/src/main/res/values/ic_launcher_background.xml
 deleted file mode 100644
-index c5d5899..0000000
+index c5d5899fd..000000000
 --- a/app/src/main/res/values/ic_launcher_background.xml
 +++ /dev/null
 @@ -1,4 +0,0 @@
@@ -8335,7 +9404,7 @@ index c5d5899..0000000
 \ No newline at end of file
 diff --git a/app/src/main/res/values/plus_format.xml b/app/src/main/res/values/plus_format.xml
 new file mode 100644
-index 0000000..5791c59
+index 000000000..5791c59fa
 --- /dev/null
 +++ b/app/src/main/res/values/plus_format.xml
 @@ -0,0 +1,12 @@
@@ -8353,7 +9422,7 @@ index 0000000..5791c59
 +</resources>
 diff --git a/app/src/main/res/values/plus_localization.xml b/app/src/main/res/values/plus_localization.xml
 new file mode 100644
-index 0000000..7bac553
+index 000000000..7bac55345
 --- /dev/null
 +++ b/app/src/main/res/values/plus_localization.xml
 @@ -0,0 +1,7 @@
@@ -8364,8 +9433,30 @@ index 0000000..7bac553
 +    <string name="song_header_time" tools:ignore="MissingTranslation">@string/time</string>
 +    <string name="page_buttons_hint" tools:ignore="MissingTranslation">@string/page_buttons</string>
 +</resources>
+diff --git a/app/src/main/res/values/plus_updates.xml b/app/src/main/res/values/plus_updates.xml
+new file mode 100644
+index 000000000..e035a323b
+--- /dev/null
++++ b/app/src/main/res/values/plus_updates.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_update_auto">Automatic updates</string>
++    <string name="plus_update_auto_hint">Check at launch and download a new release automatically</string>
++    <string name="plus_update_check">Check for updates</string>
++    <string name="plus_update_check_hint">Check the OpenSongApp Plus releases on GitHub</string>
++    <string name="plus_update_busy">An update check is already in progress.</string>
++    <string name="plus_update_current">You have the latest version.</string>
++    <string name="plus_update_available">Update available</string>
++    <string name="plus_update_ready">Version %1$s is downloaded and verified. Install it now?</string>
++    <string name="plus_update_install">Install update</string>
++    <string name="plus_update_permission">Installation permission required</string>
++    <string name="plus_update_permission_explain">Allow this app to install packages in Android settings, then select Check for updates again. Android will ask you to confirm installation.</string>
++    <string name="plus_update_open_settings">Open settings</string>
++    <string name="plus_update_failed">Unable to check or install the update. Please try again.</string>
++</resources>
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index 67de734..af667ad 100644
+index 67de73459..0d95eb29f 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
 @@ -69,7 +69,7 @@
@@ -8394,7 +9485,99 @@ index 67de734..af667ad 100644
 +    <string name="midi_board_page_1">Page 1</string>
 +    <string name="midi_board_page_2">Page 2</string>
 +    <string name="midi_board_page_3">Page 3</string>
-+    <string name="plus_about_notice">Unofficial modification of OpenSongApp, originally developed by Gareth Evans. Not affiliated with or endorsed by the original developer. Licensed under GNU GPL v3.0.</string>
++    <string name="plus_about_notice">Unofficial modification of OpenSongApp, originally developed by Gareth Evans. Not affiliated with the original developer. Licensed under GNU GPL v3.0.</string>
 +    <string name="plus_github_title">GitHub — OpenSongApp Plus</string>
 +    <string name="plus_github_url" translatable="false">https://github.com/OlegLyt/OpenSongApp-Plus</string>
  </resources>
+diff --git a/app/src/test/java/com/garethevans/church/opensongtablet/appdata/PlusUpdaterTest.java b/app/src/test/java/com/garethevans/church/opensongtablet/appdata/PlusUpdaterTest.java
+new file mode 100644
+index 000000000..8121b7bf6
+--- /dev/null
++++ b/app/src/test/java/com/garethevans/church/opensongtablet/appdata/PlusUpdaterTest.java
+@@ -0,0 +1,38 @@
++package com.garethevans.church.opensongtablet.appdata;
++
++import org.junit.Test;
++
++import java.io.IOException;
++
++import static org.junit.Assert.assertEquals;
++import static org.junit.Assert.assertTrue;
++
++public class PlusUpdaterTest {
++    private static final String HASH = "3620478c7b3767fd2064142a8d3238aecb6a50aad06c975583a3b64bec1106c6";
++    private static final String APK = "OpenSongApp-Plus-7.0.5-plus.25.apk";
++
++    @Test public void numericVersionOrdering() throws IOException {
++        assertTrue(PlusUpdater.compareVersions("7.0.5-plus.25", "7.0.5-plus.9") > 0);
++        assertTrue(PlusUpdater.compareVersions("7.0.5-plus.24", "7.0.5-plus.25") < 0);
++        assertEquals(0, PlusUpdater.compareVersions("7.0.5-plus.25", "7.0.5-plus.25"));
++        assertTrue(PlusUpdater.compareVersions("7.1.0-plus.1", "7.0.5-plus.25") > 0);
++    }
++
++    @Test public void exactChecksumSelection() throws IOException {
++        String contents = HASH + "  " + APK + "-source.zip\n" + HASH + "  " + APK + "\n";
++        assertEquals(HASH, PlusUpdater.checksumFor(contents, APK));
++        assertEquals(HASH, PlusUpdater.checksumFor(HASH.toUpperCase(java.util.Locale.ROOT) + " *" + APK, APK));
++    }
++
++    @Test(expected = IOException.class) public void rejectsMissingChecksum() throws IOException {
++        PlusUpdater.checksumFor(HASH + "  " + APK + "-source.zip", APK);
++    }
++
++    @Test(expected = IOException.class) public void rejectsMalformedChecksum() throws IOException {
++        PlusUpdater.checksumFor("bad  " + APK, APK);
++    }
++
++    @Test(expected = IOException.class) public void rejectsDuplicateChecksum() throws IOException {
++        PlusUpdater.checksumFor(HASH + "  " + APK + "\n" + HASH + "  " + APK, APK);
++    }
++}
+diff --git a/app/src/test/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFieldsTest.java b/app/src/test/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFieldsTest.java
+new file mode 100644
+index 000000000..1b738fd41
+--- /dev/null
++++ b/app/src/test/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFieldsTest.java
+@@ -0,0 +1,42 @@
++package com.garethevans.church.opensongtablet.songprocessing;
++
++import org.junit.Test;
++
++import static org.junit.Assert.assertEquals;
++
++public class SongTitleFieldsTest {
++
++    @Test
++    public void rendersSameMusicalSuffixAsToolbar() {
++        assertEquals(" (Dm) [5 (Am)] 100 bpm",
++                SongTitleFields.keySuffix("Dm")
++                        + SongTitleFields.capoSuffix(SongTitleFields.capoDetails(
++                                SongTitleFields.capoPosition("5", false), "Am"))
++                        + SongTitleFields.tempoSuffix("100", true));
++        assertEquals(" (Dm) [V (Am)]",
++                SongTitleFields.keySuffix("Dm")
++                        + SongTitleFields.capoSuffix(SongTitleFields.capoDetails(
++                                SongTitleFields.capoPosition("5", true), "Am"))
++                        + SongTitleFields.tempoSuffix("100", false));
++    }
++
++    @Test
++    public void noEmptyDelimitersOrTempoWhenNotSet() {
++        assertEquals("", SongTitleFields.keySuffix(null));
++        assertEquals("", SongTitleFields.keySuffix(""));
++        assertEquals("", SongTitleFields.capoPosition(null, true));
++        assertEquals("", SongTitleFields.capoSuffix(SongTitleFields.capoDetails("", "Am")));
++        assertEquals(" [5]", SongTitleFields.capoSuffix(SongTitleFields.capoDetails("5", "")));
++        assertEquals("", SongTitleFields.tempoSuffix("", true));
++        assertEquals("", SongTitleFields.tempoSuffix(null, true));
++    }
++
++    @Test
++    public void capoNumeralsAndFallback() {
++        assertEquals("XI", SongTitleFields.capoPosition("11", true));
++        assertEquals("XII", SongTitleFields.capoPosition("12", true));
++        assertEquals("11", SongTitleFields.capoPosition("11", false));
++        assertEquals("13", SongTitleFields.capoPosition("13", true));
++        assertEquals("bad", SongTitleFields.capoPosition("bad", true));
++    }
++}
