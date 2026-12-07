@@ -6,8 +6,9 @@ Licensed under [GNU General Public License version 3](LICENSE). Original copyrig
 
 ## Features
 
-Current version: **7.0.5-plus.25 (build 535)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
+Current version: **7.0.5-plus.26 (build 536)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
 
+- Capo metadata in the song list and toolbar uses the configured capo-chord color, including its brackets.
 - Startup update checks using GitHub Releases, with verified APK download and user-confirmed installation; automatic update toggle and manual check in About.
 - Song list title metadata follows the performance toolbar (key, capo and optional tempo).
 - Toggle filtered song sections or enable/disable filtering using page buttons, gestures or pedals; preserve the legacy Plus toggle.
@@ -31,7 +32,7 @@ See the pinned upstream [app build configuration](https://github.com/thebigg73/O
 ```sh
 git clone https://github.com/OlegLyt/OpenSongApp-Plus.git
 cd OpenSongApp-Plus
-git checkout v7.0.5-plus.25
+git checkout v7.0.5-plus.26
 git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
 git -C upstream checkout 4d70eb02d7210218ab3f939b557c59429ed5cb59
 git -C upstream apply --check "$PWD/patches/OpenSongApp_Plus.patch"
