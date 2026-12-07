@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3a1768b92..5eb36d701 100644
+index 3a1768b92..8c4d8694b 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3a1768b92..5eb36d701 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 510     // Also change in wear if we need to update that as well
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionCode = 535     // Plus build
-+        versionName = '7.0.5-plus.25' // Plus build
++        versionCode = 536     // Plus build
++        versionName = '7.0.5-plus.26' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -557,30 +557,70 @@ index ef4478a8e..e8425fb3a 100644
              } else {
                  darkPref = darkPref + "0";
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java
-index 14bf0b48e..75f31b208 100644
+index 14bf0b48e..e14d00178 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java
-@@ -85,6 +85,12 @@ public class AboutAppFragment extends Fragment {
+@@ -20,9 +20,7 @@ public class AboutAppFragment extends Fragment {
+     private final String TAG = "AboutAppFragment";
+     private SettingsAboutBinding myView;
+     private MainActivityInterface mainActivityInterface;
+-    private String about="", website="", user_guide="", website_address="", website_latest="",
+-            website_forum="", website_rate="", packageName="", continue_string="",
+-            website_github="", deeplink_logs="", forum_string="", forum_desktop_string="";
++    private String about="", deeplink_logs="";
+ 
+     @Override
+     public void onAttach(@NonNull Context context) {
+@@ -57,20 +55,7 @@ public class AboutAppFragment extends Fragment {
+     private void prepareStrings() {
+         if (getContext()!=null) {
+             about = getString(R.string.about);
+-            website = getString(R.string.website);
+-            user_guide = getString(R.string.user_guide);
+-            website_address = getString(R.string.website_address);
+-            website_latest = getString(R.string.website_latest);
+-            website_forum = getString(R.string.website_forum);
+-            website_rate = getString(R.string.website_rate);
+-            website_github =  getString(R.string.website_github);
+             deeplink_logs = getString(R.string.deeplink_logs);
+-            continue_string = getString(R.string.continue_text);
+-            forum_string = getString(R.string.forum);
+-            forum_desktop_string = getString(R.string.forum_desktop);
+-        }
+-        if (getActivity()!=null) {
+-            packageName = getActivity().getPackageName();
+         }
+     }
+     private void updateMenuText() {
+@@ -78,21 +63,17 @@ public class AboutAppFragment extends Fragment {
+             mainActivityInterface.getVersionNumber().updateMenuVersionNumber(getContext(), myView.latestVersion);
+         }
+         myView.languageButton.setHint(mainActivityInterface.getLocale().getDisplayLanguage());
+-        String text = website + " / " + user_guide;
+-        myView.visitWebsite.setText(text);
+     }
+ 
      private void setListeners() {
-         myView.visitWebsite.setOnClickListener(v -> mainActivityInterface.openDocument(website_address));
-         myView.latestVersion.setOnClickListener(v -> mainActivityInterface.openDocument(website_latest));
+-        myView.visitWebsite.setOnClickListener(v -> mainActivityInterface.openDocument(website_address));
+-        myView.latestVersion.setOnClickListener(v -> mainActivityInterface.openDocument(website_latest));
+-        // Was going to use a webView to force desktop site, but unsupported!!
+-        //myView.forumButton.setOnClickListener(v -> mainActivityInterface.navigateToFragment(deeplink_forum,0));
+-        myView.forumButton.setOnClickListener(v -> {
+-            InformationBottomSheet informationBottomSheet = new InformationBottomSheet(forum_string, forum_desktop_string,continue_string,website_forum);
+-            informationBottomSheet.show(mainActivityInterface.getMyFragmentManager(),"Forum");
++        myView.latestVersion.setOnClickListener(v -> mainActivityInterface.openDocument(getString(R.string.plus_github_url) + "/releases"));
 +        myView.plusAutoUpdate.setChecked(PlusUpdater.enabled(requireContext()));
 +        myView.plusAutoUpdate.setOnCheckedChangeListener((button, checked) ->
 +                PlusUpdater.setEnabled(requireContext(), checked));
 +        myView.plusCheckUpdate.setOnClickListener(v -> {
 +            if (getActivity()!=null) PlusUpdater.check(getActivity(), true);
-+        });
-         // Was going to use a webView to force desktop site, but unsupported!!
-         //myView.forumButton.setOnClickListener(v -> mainActivityInterface.navigateToFragment(deeplink_forum,0));
-         myView.forumButton.setOnClickListener(v -> {
-@@ -92,6 +98,7 @@ public class AboutAppFragment extends Fragment {
-             informationBottomSheet.show(mainActivityInterface.getMyFragmentManager(),"Forum");
          });
-         myView.rateButton.setOnClickListener(v -> mainActivityInterface.openDocument(website_rate+packageName));
+-        myView.rateButton.setOnClickListener(v -> mainActivityInterface.openDocument(website_rate+packageName));
+-        myView.githubButton.setOnClickListener(v -> mainActivityInterface.openDocument(website_github));
 +        myView.plusGithubButton.setOnClickListener(v -> mainActivityInterface.openDocument(getString(R.string.plus_github_url)));
-         myView.githubButton.setOnClickListener(v -> mainActivityInterface.openDocument(website_github));
          myView.languageButton.setOnClickListener(v -> mainActivityInterface.navigateToFragment(null,R.id.languageFragment));
          myView.logsButton.setOnClickListener(v -> mainActivityInterface.navigateToFragment(deeplink_logs,0));
+     }
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
 index 13f65c4f2..b6abfc0b2 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
@@ -2867,7 +2907,7 @@ index 075a0758c..f42781ea6 100644
      protected void dispatchDraw(@NonNull Canvas canvas) {
          canvas.save();
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyToolbar.java b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyToolbar.java
-index c39c274ef..ee7e46a0e 100644
+index c39c274ef..51ccc5ba4 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyToolbar.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyToolbar.java
 @@ -25,6 +25,7 @@ import com.garethevans.church.opensongtablet.MainActivity;
@@ -2893,7 +2933,7 @@ index c39c274ef..ee7e46a0e 100644
                  hideView(key, true);
              }
              if (capo != null && mainActivityInterface.getSong().getCapo() !=null &&
-@@ -317,12 +319,10 @@ public class MyToolbar extends Toolbar {
+@@ -317,22 +319,21 @@ public class MyToolbar extends Toolbar {
              }
  
              if (!capoString.isEmpty() && !keyString.isEmpty()) {
@@ -2909,7 +2949,10 @@ index c39c274ef..ee7e46a0e 100644
              if (thisCapoString.isEmpty() && capo!=null) {
                  hideView(capo,true);
              } else if (capo!=null) {
-@@ -332,7 +332,7 @@ public class MyToolbar extends Toolbar {
+                 capo.setText(thisCapoString);
++                updateCapoColor();
+                 hideView(capo,false);
+             }
  
              if (actionBarTempo && tempo!=null && mainActivityInterface.getSong().getTempo() != null &&
                  !mainActivityInterface.getSong().getTempo().isEmpty()) {
@@ -2918,6 +2961,26 @@ index c39c274ef..ee7e46a0e 100644
                  tempo.setTextSize(mainsize);
                  tempo.setText(tempoString);
                  hideView(tempo, false);
+@@ -683,6 +684,10 @@ public class MyToolbar extends Toolbar {
+         });
+     }
+ 
++    public void updateCapoColor() {
++        capo.setTextColor(mainActivityInterface.getMyThemeColors().getLyricsCapoColor());
++    }
++
+     public void changeTheme() {
+         Log.d(TAG,"changeTheme() called");
+         this.setTitleTextColor(mainActivityInterface.getPalette().textColor);
+@@ -706,7 +711,7 @@ public class MyToolbar extends Toolbar {
+         title.setTextColor(mainActivityInterface.getPalette().textColor);
+         author.setTextColor(mainActivityInterface.getPalette().textColor);
+         key.setTextColor(mainActivityInterface.getPalette().textColor);
+-        capo.setTextColor(mainActivityInterface.getPalette().textColor);
++        updateCapoColor();
+         tempo.setTextColor(mainActivityInterface.getPalette().textColor);
+         clock.setTextColor(mainActivityInterface.getPalette().textColor);
+         setIcon.setColorFilter(mainActivityInterface.getPalette().textColor);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java
 index 3b0932cdd..5d6c158a5 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java
@@ -3637,7 +3700,7 @@ index 5f215ec71..bd8d4ff67 100644
          setInvertPDF(mainActivityInterface.getPreferences().getMyPreferenceBoolean("dark_invertPDF",             true));
          setMetronomeColor(mainActivityInterface.getPreferences().getMyPreferenceInt("dark_metronomeColor",               darkishred));
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java
-index 22836f1bb..fb4e35ca4 100644
+index 22836f1bb..3f16b1484 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java
 @@ -99,6 +99,7 @@ public class ThemeSetupFragment extends Fragment {
@@ -3669,7 +3732,18 @@ index 22836f1bb..fb4e35ca4 100644
                              if (getContext() != null) {
                                  mainActivityInterface.getPalette().savePref(getContext(),myTheme);
                                  mainActivityInterface.getToolbar().changeTheme();
-@@ -275,6 +281,8 @@ public class ThemeSetupFragment extends Fragment {
+@@ -179,6 +185,10 @@ public class ThemeSetupFragment extends Fragment {
+ 
+     public void updateColors() {
+         mainActivityInterface.getMyThemeColors().getDefaultColors();
++        mainActivityInterface.getToolbar().updateCapoColor();
++        if (mainActivityInterface.getSongMenuFragment() != null) {
++            mainActivityInterface.getSongMenuFragment().refreshSongListDisplay();
++        }
+     }
+ 
+     public void updateButtons() {
+@@ -275,6 +285,8 @@ public class ThemeSetupFragment extends Fragment {
          // dark and custom1 are dark based, light and custom2 are light based
          boolean refreshActivity = false;
          String currentTheme = mainActivityInterface.getPreferences().getMyPreferenceString("appTheme","dark");
@@ -3678,7 +3752,7 @@ index 22836f1bb..fb4e35ca4 100644
          switch (currentTheme) {
              case "dark":
              case "custom1":
-@@ -294,6 +302,7 @@ public class ThemeSetupFragment extends Fragment {
+@@ -294,6 +306,7 @@ public class ThemeSetupFragment extends Fragment {
  
      private void invalidateViews() {
          mainActivityInterface.getMainHandler().post(() -> {
@@ -3790,10 +3864,20 @@ index 808bea04c..057177c4a 100644
          String noteStringOpt1 = "# " + c.getResources().getString(R.string.note) + " # - ";
          String noteStringOpt2 = "# Note # - ";
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongListAdapter.java b/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongListAdapter.java
-index 4a0f33a67..9ebe338b0 100644
+index 4a0f33a67..9dff97dc7 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongListAdapter.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongListAdapter.java
-@@ -15,6 +15,7 @@ import com.garethevans.church.opensongtablet.customviews.MyMaterialCheckbox;
+@@ -2,6 +2,9 @@ package com.garethevans.church.opensongtablet.songmenu;
+ 
+ import android.content.Context;
+ import android.os.Build;
++import android.text.SpannableString;
++import android.text.Spanned;
++import android.text.style.ForegroundColorSpan;
+ import android.util.Log;
+ import android.view.LayoutInflater;
+ import android.view.View;
+@@ -15,6 +18,7 @@ import com.garethevans.church.opensongtablet.customviews.MyMaterialCheckbox;
  import com.garethevans.church.opensongtablet.interfaces.MainActivityInterface;
  import com.garethevans.church.opensongtablet.setmenu.SetItemInfo;
  import com.garethevans.church.opensongtablet.songprocessing.Song;
@@ -3801,7 +3885,7 @@ index 4a0f33a67..9ebe338b0 100644
  
  import java.util.LinkedHashMap;
  import java.util.List;
-@@ -137,10 +138,17 @@ public class SongListAdapter extends RecyclerView.Adapter<SongItemViewHolder> {
+@@ -137,15 +141,34 @@ public class SongListAdapter extends RecyclerView.Adapter<SongItemViewHolder> {
                          key = "";
                      }
  
@@ -3810,18 +3894,36 @@ index 4a0f33a67..9ebe338b0 100644
 -                        displayname += " (" + key + ")";
 +                    // Match the musical fields in the toolbar; never change the opened song.
 +                    displayname += SongTitleFields.keySuffix(key);
++                    String capoSuffix = "";
 +                    String capoPosition = SongTitleFields.capoPosition(song.getCapo(),
 +                            mainActivityInterface.getPreferences().getMyPreferenceBoolean("capoInfoAsNumerals", false));
 +                    if (!capoPosition.isEmpty()) {
 +                        String capoKey = key.isEmpty() ? "" :
 +                                mainActivityInterface.getTranspose().getCapoKeyForDisplay(song);
-+                        displayname += SongTitleFields.capoSuffix(SongTitleFields.capoDetails(capoPosition, capoKey));
++                        capoSuffix = SongTitleFields.capoSuffix(SongTitleFields.capoDetails(capoPosition, capoKey));
                      }
++                    int capoStart = displayname.length();
++                    displayname += capoSuffix;
++                    int capoEnd = displayname.length();
 +                    displayname += SongTitleFields.tempoSuffix(song.getTempo(),
 +                            mainActivityInterface.getPreferences().getMyPreferenceBoolean("actionBarTempo", false));
  
                      // Set the display name
                      songItemViewHolder.itemTitle.setTextSize(titleSize);
+                     songItemViewHolder.itemTitle.setTextColor(mainActivityInterface.getPalette().textColor);
+-                    songItemViewHolder.itemTitle.setText(displayname);
++                    if (!capoSuffix.isEmpty()) {
++                        SpannableString styledTitle = new SpannableString(displayname);
++                        // The suffix starts with a space; only paint the bracketed capo field.
++                        styledTitle.setSpan(new ForegroundColorSpan(mainActivityInterface.getMyThemeColors().getLyricsCapoColor()),
++                                capoStart + 1, capoEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
++                        songItemViewHolder.itemTitle.setText(styledTitle);
++                    } else {
++                        songItemViewHolder.itemTitle.setText(displayname);
++                    }
+ 
+                     if (subtitleSizeFile == 7) {
+                         // This is the 'off' value
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongMenuFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongMenuFragment.java
 index bd690960d..703f0c1d2 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongMenuFragment.java
@@ -4326,53 +4428,72 @@ index e7eeb2600..c10a2eec8 100644
          android:textSize="12sp"
          app:layout_constraintBottom_toBottomOf="parent"
 diff --git a/app/src/main/res/layout/settings_about.xml b/app/src/main/res/layout/settings_about.xml
-index 6d22bd848..1cb8155b1 100644
+index 6d22bd848..a099d93f1 100644
 --- a/app/src/main/res/layout/settings_about.xml
 +++ b/app/src/main/res/layout/settings_about.xml
-@@ -36,6 +36,25 @@
+@@ -16,16 +16,6 @@
+             android:orientation="vertical"
+             android:paddingBottom="@dimen/extra_scroll_space_large">
+ 
+-            <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
+-                android:id="@+id/visitWebsite"
+-                android:layout_width="match_parent"
+-                android:layout_height="wrap_content"
+-                android:text="@string/website"
+-                android:hint="@string/website_address"
+-                app:size="large"/>
+-            <com.garethevans.church.opensongtablet.customviews.MyDivider
+-                style="@style/MyDividerLine"/>
+-
+             <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
+                 android:id="@+id/latestVersion"
+                 android:layout_width="match_parent"
+@@ -36,22 +26,21 @@
              <com.garethevans.church.opensongtablet.customviews.MyDivider
                  style="@style/MyDividerLine"/>
  
+-            <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
+-                android:id="@+id/forumButton"
 +            <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
 +                android:id="@+id/plusAutoUpdate"
-+                android:layout_width="match_parent"
-+                android:layout_height="wrap_content"
+                 android:layout_width="match_parent"
+                 android:layout_height="wrap_content"
+-                android:text="@string/forum"
+-                android:hint="@string/forum_description"
+-                app:size="large"/>
 +                android:text="@string/plus_update_auto"
 +                android:hint="@string/plus_update_auto_hint"/>
-+            <com.garethevans.church.opensongtablet.customviews.MyDivider
-+                style="@style/MyDividerLine"/>
-+
-+            <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
-+                android:id="@+id/plusCheckUpdate"
-+                android:layout_width="match_parent"
-+                android:layout_height="wrap_content"
-+                android:text="@string/plus_update_check"
-+                android:hint="@string/plus_update_check_hint"
-+                app:size="large"/>
-+            <com.garethevans.church.opensongtablet.customviews.MyDivider
-+                style="@style/MyDividerLine"/>
-+
-             <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
-                 android:id="@+id/forumButton"
-                 android:layout_width="match_parent"
-@@ -66,6 +85,16 @@
              <com.garethevans.church.opensongtablet.customviews.MyDivider
                  style="@style/MyDividerLine"/>
  
-+            <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
+             <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
+-                android:id="@+id/rateButton"
++                android:id="@+id/plusCheckUpdate"
+                 android:layout_width="match_parent"
+                 android:layout_height="wrap_content"
+-                android:text="@string/rate"
+-                android:hint="@string/rate_description"
++                android:text="@string/plus_update_check"
++                android:hint="@string/plus_update_check_hint"
+                 app:size="large"/>
+             <com.garethevans.church.opensongtablet.customviews.MyDivider
+                 style="@style/MyDividerLine"/>
+@@ -67,11 +56,11 @@
+                 style="@style/MyDividerLine"/>
+ 
+             <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
+-                android:id="@+id/githubButton"
 +                android:id="@+id/plusGithubButton"
-+                android:layout_width="match_parent"
-+                android:layout_height="wrap_content"
+                 android:layout_width="match_parent"
+                 android:layout_height="wrap_content"
+-                android:text="@string/github"
+-                android:hint="@string/github_description"
 +                android:text="@string/plus_github_title"
 +                android:hint="@string/plus_github_url"
-+                app:size="large"/>
-+            <com.garethevans.church.opensongtablet.customviews.MyDivider
-+                style="@style/MyDividerLine"/>
-+
-             <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
-                 android:id="@+id/githubButton"
-                 android:layout_width="match_parent"
-@@ -97,6 +126,13 @@
+                 app:size="large"/>
+             <com.garethevans.church.opensongtablet.customviews.MyDivider
+                 style="@style/MyDividerLine"/>
+@@ -97,6 +86,13 @@
              <com.garethevans.church.opensongtablet.customviews.MyDivider
                  style="@style/MyDividerLine"/>
  
