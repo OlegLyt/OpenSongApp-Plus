@@ -94,12 +94,12 @@ class StaticCheckerTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "app").mkdir()
-            (root / "README.md").write_text("Current version: **7.0.5-plus.13 (build 523)**")
+            (root / "README.md").write_text("Current version: **7.0.6-plus.29 (build 539)**")
             gradle = root / "app/build.gradle"
             gradle.write_text('applicationId = "' + checker.APP_ID + '"\n'
-                              "versionName = '7.0.5-plus.13'\nversionCode = 523\n")
+                              "versionName = '7.0.6-plus.29'\nversionCode = 539\n")
             self.assertEqual(checker.version_audit(root, root), {})
-            gradle.write_text(gradle.read_text().replace("523", "999"))
+            gradle.write_text(gradle.read_text().replace("539", "999"))
             self.assertTrue(checker.version_audit(root, root))
 
 

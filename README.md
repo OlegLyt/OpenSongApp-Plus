@@ -6,7 +6,7 @@ Licensed under [GNU General Public License version 3](LICENSE). Original copyrig
 
 ## Features
 
-Current version: **7.0.5-plus.28 (build 538)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
+Current version: **7.0.6-plus.29 (build 539)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
 
 - Capo metadata in the song list and toolbar uses the configured capo-chord color, including its brackets.
 - GitHub Releases update checks on startup or manually in About: show the installed and available versions, release changes and APK size before downloading. Users can defer updates or cancel a download, follow its progress, and continue after granting Android installation permission. The downloaded APK is verified before passing it to the system installer for user confirmation.
@@ -27,14 +27,14 @@ Use the exact Plus release tag and pinned upstream revision. The downloadable ma
 
 The pinned upstream build configuration declares Gradle Wrapper 9.8.2, Android Gradle Plugin 9.5.3, Kotlin Gradle plugin 2.4.0 (Kotlin stdlib 2.2.10), Kotlin JVM toolchain 17, Java source/target 1.8, compileSdk/targetSdk 37 and minSdk 19 (a configured minimum, not a tested compatibility guarantee). CI uses Temurin JDK 21 and Ubuntu 24.04. Install JDK 21, provision the Java 17 toolchain as required by Gradle, and install Android SDK packages `platform-tools`, `platforms;android-37.0` and `build-tools;37.0.0`.
 
-See the pinned upstream [app build configuration](https://github.com/thebigg73/OpenSongTablet/blob/4d70eb02d7210218ab3f939b557c59429ed5cb59/app/build.gradle), [root build configuration](https://github.com/thebigg73/OpenSongTablet/blob/4d70eb02d7210218ab3f939b557c59429ed5cb59/build.gradle), [Gradle wrapper](https://github.com/thebigg73/OpenSongTablet/blob/4d70eb02d7210218ab3f939b557c59429ed5cb59/gradle/wrapper/gradle-wrapper.properties) and [CI workflow](.github/workflows/android.yml).
+See the pinned upstream [app build configuration](https://github.com/thebigg73/OpenSongTablet/blob/528eac10fd91afe2648e37ac623aa0652fb545a1/app/build.gradle), [root build configuration](https://github.com/thebigg73/OpenSongTablet/blob/528eac10fd91afe2648e37ac623aa0652fb545a1/build.gradle), [Gradle wrapper](https://github.com/thebigg73/OpenSongTablet/blob/528eac10fd91afe2648e37ac623aa0652fb545a1/gradle/wrapper/gradle-wrapper.properties) and [CI workflow](.github/workflows/android.yml).
 
 ```sh
 git clone https://github.com/OlegLyt/OpenSongApp-Plus.git
 cd OpenSongApp-Plus
-git checkout v7.0.5-plus.28
+git checkout v7.0.6-plus.29
 git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
-git -C upstream checkout 4d70eb02d7210218ab3f939b557c59429ed5cb59
+git -C upstream checkout 528eac10fd91afe2648e37ac623aa0652fb545a1
 git -C upstream apply --check "$PWD/patches/OpenSongApp_Plus.patch"
 git -C upstream apply "$PWD/patches/OpenSongApp_Plus.patch"
 cd upstream

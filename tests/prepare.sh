@@ -3,7 +3,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
-pin=4d70eb02d7210218ab3f939b557c59429ed5cb59
+pin=528eac10fd91afe2648e37ac623aa0652fb545a1
 git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
 git -C upstream checkout --detach "$pin"
 test "$(git -C upstream rev-parse HEAD)" = "$pin"
