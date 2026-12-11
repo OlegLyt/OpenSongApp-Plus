@@ -6,10 +6,10 @@ Licensed under [GNU General Public License version 3](LICENSE). Original copyrig
 
 ## Features
 
-Current version: **7.0.6-plus.30 (build 540)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
+Current version: **7.0.6-plus.31 (build 541)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
 
 - Capo metadata in the song list and toolbar uses the configured capo-chord color, including its brackets.
-- GitHub Releases update checks on startup or manually in About: show the installed and available versions, release changes and APK size before downloading. Users can defer updates or cancel a download, follow its progress with high-contrast controls across themes, and continue after granting Android installation permission. The downloaded APK is verified before passing it to the system installer for user confirmation.
+- GitHub Releases update checks on startup or manually in About: show the installed and available versions, release changes and APK size before downloading. Users can defer updates or cancel a download, follow its progress with high-contrast controls across themes, and continue after granting Android installation permission. The downloaded APK is verified before passing it to the system installer for user confirmation. The redundant post-installation version notice is omitted; important startup warnings remain.
 - Song list title metadata follows the performance toolbar (key, capo and optional tempo).
 - Toggle filtered song sections or enable/disable filtering using page buttons, gestures or pedals; preserve the legacy Plus toggle.
 - Independent bold chords and bold, underlined, uppercase section headings; active format buttons use the theme accent and an outline, inactive buttons have no fill or outline.
@@ -32,7 +32,7 @@ See the pinned upstream [app build configuration](https://github.com/thebigg73/O
 ```sh
 git clone https://github.com/OlegLyt/OpenSongApp-Plus.git
 cd OpenSongApp-Plus
-git checkout v7.0.6-plus.30
+git checkout v7.0.6-plus.31
 git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
 git -C upstream checkout 528eac10fd91afe2648e37ac623aa0652fb545a1
 git -C upstream apply --check "$PWD/patches/OpenSongApp_Plus.patch"

@@ -66,3 +66,5 @@ The full update transaction still requires physical-device validation: offer an 
 ## Current verification status
 
 The static and CI helper validation is executable locally. Android Lint, JVM and emulator execution must be confirmed from actual GitHub Actions runs; source review alone does not establish a pass.
+
+The startup-alert regression test verifies that an installed update alone does not trigger the information sheet, that an upgrade still requires indexing until successful boot, and that backup, Google Play Services and moved-song alert sources remain available.

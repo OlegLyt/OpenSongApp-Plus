@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3028901..d08ea7c 100644
+index 3028901..54faf6a 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3028901..d08ea7c 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 512     // Also change in wear if we need to update that as well
 -        versionName = '7.0.6' // Also change in wear if we need to update that as well
-+        versionCode = 540     // Plus build
-+        versionName = '7.0.6-plus.30' // Plus build
++        versionCode = 541     // Plus build
++        versionName = '7.0.6-plus.31' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -692,6 +692,151 @@ index 14bf0b4..e14d001 100644
          myView.languageButton.setOnClickListener(v -> mainActivityInterface.navigateToFragment(null,R.id.languageFragment));
          myView.logsButton.setOnClickListener(v -> mainActivityInterface.navigateToFragment(deeplink_logs,0));
      }
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AlertChecks.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AlertChecks.java
+index 2e8006b..5b5716a 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AlertChecks.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AlertChecks.java
+@@ -22,7 +22,6 @@ public class AlertChecks {
+         ignorePlayServicesWarning = mainActivityInterface.getPreferences().getMyPreferenceBoolean("ignorePlayServicesWarning",false);
+         // Run the checks so other helpers can directly call results stored here
+         showPlayServicesAlert();
+-        showUpdateInfo();
+         showBackup();
+         setAlreadySeen(false);
+     }
+@@ -55,10 +54,21 @@ public class AlertChecks {
+         return ignorePlayServicesWarning;
+     }
+ 
+-    public boolean showUpdateInfo() {
+-        // Decide if the current app version is newer than the previous version.
+-        // If so, we want the user to be notified of changed.  The prefs are updated when the button is clicked
+-        return !alreadySeen && appHasUpdated();
++    // Plus shows release changes before installation. Keep only the important startup alerts.
++    public boolean hasImportantAlerts() {
++        return showPlayServicesAlert() || showBackup() || showBadSongMoved();
++    }
++
++    public boolean canSkipIndex(boolean indexSkipAllowed) {
++        return indexSkipAllowed && !appHasUpdated();
++    }
++
++    /** Persist the installed version only after storage setup and basic indexing succeed. */
++    public void recordCompletedBoot(boolean indexReady) {
++        if (indexReady && appHasUpdated()) {
++            mainActivityInterface.getPreferences().setMyPreferenceInt("lastUsedVersion",
++                    mainActivityInterface.getVersionNumber().getVersionCode());
++        }
+     }
+ 
+     public boolean appHasUpdated() {
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AlertInfoBottomSheet.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AlertInfoBottomSheet.java
+index 9cd450f..71843c6 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AlertInfoBottomSheet.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AlertInfoBottomSheet.java
+@@ -23,7 +23,6 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
+ /*
+ This file shows the user any appropriate warnings.  These can be
+ - A reminder to create a backup file of songs
+-- Information about a recent update
+ - A warning about not having Google Play Services installed
+  */
+ 
+@@ -32,7 +31,7 @@ public class AlertInfoBottomSheet extends BottomSheetCommon {
+     private MainActivityInterface mainActivityInterface;
+     private BottomSheetAlertInfoBinding myView;
+     private final String TAG = "AlertInfoBottomSheet";
+-    private String website_latest="", promptbackup="", deeplink_backup="",
++    private String promptbackup="", deeplink_backup="",
+             website_play_services_help="", deeplink_import_multiple="";
+ 
+     @Override
+@@ -67,7 +66,6 @@ public class AlertInfoBottomSheet extends BottomSheetCommon {
+ 
+     private void prepareStrings() {
+         if (getContext()!=null) {
+-            website_latest = getString(R.string.website_latest);
+             promptbackup = getString(R.string.promptbackup);
+             deeplink_backup = getString(R.string.deeplink_backup);
+             website_play_services_help = getString(R.string.website_play_services_help);
+@@ -78,7 +76,6 @@ public class AlertInfoBottomSheet extends BottomSheetCommon {
+     private void alertsRequired() {
+         boolean required = mainActivityInterface.getAlertChecks().showBackup() ||
+                 mainActivityInterface.getAlertChecks().showPlayServicesAlert() ||
+-                mainActivityInterface.getAlertChecks().showUpdateInfo() ||
+                 mainActivityInterface.getAlertChecks().showBadSongMoved();
+         if (!required) {
+             try {
+@@ -90,27 +87,6 @@ public class AlertInfoBottomSheet extends BottomSheetCommon {
+     }
+     private void whatAlerts() {
+         // This decides which alerts are appropriate
+-        // Check for app updates
+-        if (mainActivityInterface.getAlertChecks().showUpdateInfo()) {
+-            myView.appUpdated.setVisibility(View.VISIBLE);
+-            myView.showUpdates.setText(mainActivityInterface.getVersionNumber().getFullVersionInfo());
+-            myView.showUpdates.setOnClickListener(b -> webLink(website_latest));
+-
+-            // We've seen the warning, so update the preference
+-            mainActivityInterface.getPreferences().setMyPreferenceInt("lastUsedVersion",
+-                    mainActivityInterface.getVersionNumber().getVersionCode());
+-
+-            // Hide the divider if nothing below is required
+-            myView.updatedDivider.setVisibility(
+-                    mainActivityInterface.getAlertChecks().getHasPlayServices() ||
+-                    mainActivityInterface.getAlertChecks().showBackup() ||
+-                    mainActivityInterface.getAlertChecks().showBadSongMoved() ?
+-                    View.VISIBLE : View.GONE);
+-
+-        } else {
+-            myView.appUpdated.setVisibility(View.GONE);
+-        }
+-
+         // Check for Google Play Service error
+         if (mainActivityInterface.getAlertChecks().showPlayServicesAlert()) {
+             Log.d(TAG, "onresume()  Play store isn't installed");
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/BootUpFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/BootUpFragment.java
+index c0826b9..3f65e02 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/BootUpFragment.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/BootUpFragment.java
+@@ -113,8 +113,8 @@ public class BootUpFragment extends Fragment {
+             Log.d(TAG,"now runningStartOrSetup()");
+ 
+             if (storageIsCorrectlySet()) {
+-                if (!mainActivityInterface.getAlertChecks().showUpdateInfo() &&
+-                        mainActivityInterface.getPreferences().getMyPreferenceBoolean("indexSkipAllowed", false)) {
++                if (mainActivityInterface.getAlertChecks().canSkipIndex(
++                        mainActivityInterface.getPreferences().getMyPreferenceBoolean("indexSkipAllowed", false))) {
+                     try {
+                         BootUpIndexBottomSheet bootUpIndexBottomSheet = new BootUpIndexBottomSheet(this);
+                         bootUpIndexBottomSheet.show(mainActivityInterface.getMyFragmentManager(), "BootUpIndexing");
+@@ -222,6 +222,7 @@ public class BootUpFragment extends Fragment {
+                     message = success;
+                     updateMessage();
+ 
++                    boolean indexReady = !needIndex;
+                     if (needIndex) {
+                         // We want to rebuild the index, either fully or quickly
+                         mainActivityInterface.getSongListBuildIndex().setIndexComplete(false);
+@@ -230,7 +231,7 @@ public class BootUpFragment extends Fragment {
+                         mainActivityInterface.getSQLiteHelper();
+                         // Now run the insertFast to prepare the database with the basics
+                         // Once the app starts and the fullIndex begins, we can still query
+-                        mainActivityInterface.getSQLiteHelper().insertFast();
++                        indexReady = mainActivityInterface.getSQLiteHelper().insertFast();
+ 
+                     } else {
+                         mainActivityInterface.getSongListBuildIndex().setIndexComplete(true);
+@@ -261,6 +262,9 @@ public class BootUpFragment extends Fragment {
+                         mainActivityInterface.getMidi().setupBluetoothManager();
+                     }
+ 
++                    // Do not consume the upgrade before the database and basic index are ready.
++                    mainActivityInterface.getAlertChecks().recordCompletedBoot(indexReady);
++
+                     // Set up the rest of the main activity (on the main thread)
+                     mainActivityInterface.getMainHandler().post(() -> {
+                         mainActivityInterface.navHome();
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
 index 13f65c4..b6abfc0 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
@@ -3850,10 +3995,31 @@ index 9a6386f..b72b98e 100644
                      itemTitle = mainActivityInterface.getStorageAccess().removeWhiteSpaceFromFilename(itemTitle);
                      byte[] decodedString = Base64.decode(itemCustomData, Base64.DEFAULT);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
-index 189aad7..a3d2db6 100644
+index 189aad7..d19a09f 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
-@@ -1830,8 +1830,10 @@ public class PerformanceFragment extends Fragment {
+@@ -267,13 +267,16 @@ public class PerformanceFragment extends Fragment {
+         }
+ 
+         // Check if we need to show an alert
+-        if (mainActivityInterface.getAlertChecks().showPlayServicesAlert() ||
+-                mainActivityInterface.getAlertChecks().showBackup() ||
+-                mainActivityInterface.getAlertChecks().showUpdateInfo() ||
+-                mainActivityInterface.getAlertChecks().showBadSongMoved()) {
++        if (mainActivityInterface.getAlertChecks().hasImportantAlerts()) {
+                     AlertInfoBottomSheet alertInfoBottomSheet = new AlertInfoBottomSheet();
+                     alertInfoBottomSheet.show(mainActivityInterface.getMyFragmentManager(), "AlertInfoBottomSheet");
+                     // When we close the alert, we check again
++        } else if (mainActivityInterface.getAlertChecks().getIsShowing()) {
++            // With no startup alert the dismissal callback will not run.
++            mainActivityInterface.getAlertChecks().setIsShowing(false);
++            mainActivityInterface.getMainHandler().post(() -> {
++                if (isAdded()) mainActivityInterface.showTutorial("performanceView", null);
++            });
+         }
+ 
+         // Pass a reference of the zoom layout to the next/prev so we can stop fling scrolls
+@@ -1830,8 +1833,10 @@ public class PerformanceFragment extends Fragment {
      private void setGestureListeners(){
          // get the gesture detector
          if (getContext()!=null) {
@@ -3903,6 +4069,27 @@ index fb40d4d..1b34fd6 100644
      // Curly brackets
      public void showCurlyBrackets() {
          mainActivityInterface.getPreferences().setMyPreferenceBoolean("curlyBrackets",!mainActivityInterface.getPreferences().getMyPreferenceBoolean("curlyBrackets",true));
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/presenter/PresenterFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/presenter/PresenterFragment.java
+index 414c3a9..9fe83f7 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/presenter/PresenterFragment.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/presenter/PresenterFragment.java
+@@ -155,12 +155,12 @@ public class PresenterFragment extends Fragment {
+         }
+ 
+         // Check if we need to show an alert
+-        if (mainActivityInterface.getAlertChecks().showPlayServicesAlert() ||
+-                mainActivityInterface.getAlertChecks().showBackup() ||
+-                mainActivityInterface.getAlertChecks().showUpdateInfo() ||
+-                mainActivityInterface.getAlertChecks().showBadSongMoved()) {
++        if (mainActivityInterface.getAlertChecks().hasImportantAlerts()) {
+             AlertInfoBottomSheet alertInfoBottomSheet = new AlertInfoBottomSheet();
+             alertInfoBottomSheet.show(mainActivityInterface.getMyFragmentManager(), "AlertInfoBottomSheet");
++        } else {
++            // Let the existing presenter tutorial run when no alert is shown.
++            mainActivityInterface.getAlertChecks().setIsShowing(false);
+         }
+ 
+         return myView.getRoot();
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ActionBarSettingsFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ActionBarSettingsFragment.java
 index d29fab4..8fbe7c8 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ActionBarSettingsFragment.java
@@ -5038,6 +5225,42 @@ index 0000000..9c7fced
 +            android:strokeWidth="5" android:strokeLineCap="round"/>
 +    </group>
 +</vector>
+diff --git a/app/src/main/res/layout/bottom_sheet_alert_info.xml b/app/src/main/res/layout/bottom_sheet_alert_info.xml
+index 1f78a4e..c7f111a 100644
+--- a/app/src/main/res/layout/bottom_sheet_alert_info.xml
++++ b/app/src/main/res/layout/bottom_sheet_alert_info.xml
+@@ -20,31 +20,6 @@
+             android:orientation="vertical"
+             android:paddingBottom="@dimen/extra_scroll_space">
+ 
+-            <LinearLayout
+-                android:id="@+id/appUpdated"
+-                android:layout_width="match_parent"
+-                android:layout_height="wrap_content"
+-                android:orientation="vertical">
+-
+-                <com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView
+-                    android:layout_width="match_parent"
+-                    android:layout_height="wrap_content"
+-                    android:padding="16dp"
+-                    android:text="@string/latest_updates" />
+-
+-                <com.garethevans.church.opensongtablet.customviews.MyMaterialButton
+-                    android:id="@+id/showUpdates"
+-                    android:layout_width="match_parent"
+-                    android:layout_height="wrap_content"
+-                    android:layout_margin="16dp"
+-                    android:padding="16dp"
+-                    android:text="@string/information" />
+-
+-                <com.garethevans.church.opensongtablet.customviews.MyDivider
+-                    android:id="@+id/updatedDivider"
+-                    style="@style/MyDividerLine" />
+-            </LinearLayout>
+-
+             <LinearLayout
+                 android:id="@+id/playServices"
+                 android:layout_width="match_parent"
 diff --git a/app/src/main/res/layout/bottom_sheet_midi_board.xml b/app/src/main/res/layout/bottom_sheet_midi_board.xml
 index c43bfc4..204a707 100644
 --- a/app/src/main/res/layout/bottom_sheet_midi_board.xml
