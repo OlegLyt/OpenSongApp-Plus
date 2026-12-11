@@ -57,6 +57,12 @@ The local static comparison found 538 XML files and translations for 1573 of 157
 
 The emulator exercises actual production classes, but the local song reader and constructed chord text view do not verify the complete import or display UI flows. Full settings screens (including font preview), real restart/upgrade from a signed APK, external storage, MIDI, Bluetooth, pedals, gestures, audio and live font downloads are not fully covered. Record actual physical-device results separately. For new features, add deterministic tests under tests/overlay/app/src/test or tests/overlay/app/src/androidTest, use synthetic songs and controlled network responses, avoid release keys, and run the complete workflow. Document new tests and known limitations instead of treating unexecuted cases as passed.
 
+## Update mechanism (Plus 27)
+
+The JVM tests cover version ordering, stable release tags, exact release asset selection, checksum parsing, progress percentage bounds and Ukrainian/English release-note selection with skipped-version filtering and compatibility with older release bodies. Device-side fixtures check the Android update preference, localized formatting, exact APK/checksum asset selection and release-note filtering/merging with actual Android JSON objects. Tests use no maintainer signing secrets or live release downloads.
+
+The full update transaction still requires physical-device validation: offer an update without downloading before consent, choose Later and continue using the installed app, cancel an in-progress transfer, recover after an interrupted network connection, reject unverified content, grant installation permission and return to the app, confirm installation in the system UI, then verify the version, saved settings and songs after restart. Run this with backed-up real data and two consecutive maintainer-signed releases. Emulator fixture and source-level success alone cannot prove that Google Play Protect will omit a warning.
+
 ## Current verification status
 
 The static and CI helper validation is executable locally. Android Lint, JVM and emulator execution must be confirmed from actual GitHub Actions runs; source review alone does not establish a pass.

@@ -6,10 +6,10 @@ Licensed under [GNU General Public License version 3](LICENSE). Original copyrig
 
 ## Features
 
-Current version: **7.0.5-plus.26 (build 536)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
+Current version: **7.0.5-plus.27 (build 537)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
 
 - Capo metadata in the song list and toolbar uses the configured capo-chord color, including its brackets.
-- Startup update checks using GitHub Releases, with verified APK download and user-confirmed installation; automatic update toggle and manual check in About.
+- GitHub Releases update checks on startup or manually in About: show the installed and available versions, release changes and APK size before downloading. Users can defer updates or cancel a download, follow its progress, and continue after granting Android installation permission. The downloaded APK is verified before passing it to the system installer for user confirmation.
 - Song list title metadata follows the performance toolbar (key, capo and optional tempo).
 - Toggle filtered song sections or enable/disable filtering using page buttons, gestures or pedals; preserve the legacy Plus toggle.
 - Independent bold chords and bold, underlined, uppercase section headings; active format buttons use the theme accent and an outline, inactive buttons have no fill or outline.
@@ -18,7 +18,7 @@ Current version: **7.0.5-plus.26 (build 536)**. See [CHANGELOG](CHANGELOG.md) fo
 - Capo reminder independent of chord display, with optional five-second auto-hide.
 - Revised Ukrainian localization, including drummer controls and preservation of legacy Ukrainian set labels.
 - Dynamic Google Fonts Developer API catalog, valid initial-letter preview and original Google Play services font downloading.
-- Plus launcher icon and dedicated repository link in About, preserving the upstream link.
+- Plus launcher icon and dedicated repository link in About, retaining original developer attribution and licence information.
 - YouTube sharing startup fix.
 
 ## Source and local build instructions
@@ -32,7 +32,7 @@ See the pinned upstream [app build configuration](https://github.com/thebigg73/O
 ```sh
 git clone https://github.com/OlegLyt/OpenSongApp-Plus.git
 cd OpenSongApp-Plus
-git checkout v7.0.5-plus.26
+git checkout v7.0.5-plus.27
 git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
 git -C upstream checkout 4d70eb02d7210218ab3f939b557c59429ed5cb59
 git -C upstream apply --check "$PWD/patches/OpenSongApp_Plus.patch"
@@ -61,7 +61,7 @@ The [Actions workflow](.github/workflows/android.yml) runs on changes to patches
 
 Public APKs have already been released, including [Plus 13](https://github.com/OlegLyt/OpenSongApp-Plus/releases/tag/v7.0.5-plus.13). The flag and successful CI are technical controls, not evidence of redistribution clearance. The outstanding legal conditions and recommended next actions are recorded in [THIRD_PARTY.md](THIRD_PARTY.md); public binary distribution is not established to be fully cleared. Further public binary releases should be deferred pending resolution and maintainer approval of the appropriate remediation.
 
-The workflow archives the patched source before inserting the Google Fonts API key, assembles Release, signs with the permanent maintainer key, verifies signature/certificate fingerprint, application ID and the absence of the debuggable flag, and uploads APK and source artifacts. A new public release includes the signed APK, modified source ZIP and SHA256SUMS.txt. The release job requires the static, JVM and Android emulator test jobs to succeed and verifies the exact versionName and numeric versionCode against the patched configuration. See [GPL-3.0 section 6](https://www.gnu.org/licenses/gpl-3.0.html) for corresponding-source obligations; packaging a source ZIP alone does not establish complete compliance.
+The workflow archives the patched source before inserting the Google Fonts API key, assembles Release, signs with the permanent maintainer key, verifies signature/certificate fingerprint, application ID and the absence of the debuggable flag, and uploads APK and source artifacts. A new public release includes the signed APK, modified source ZIP and SHA256SUMS.txt, together with release notes generated from the change history. The release job requires the static, JVM and Android emulator test jobs to succeed and verifies the exact versionName and numeric versionCode against the patched configuration. See [GPL-3.0 section 6](https://www.gnu.org/licenses/gpl-3.0.html) for corresponding-source obligations; packaging a source ZIP alone does not establish complete compliance.
 
 ## Automated testing
 
@@ -69,7 +69,7 @@ See [TESTING.md](TESTING.md) for test architecture, commands, implemented checks
 
 ## Installing, updating and migration
 
-Android application ID: `com.garethevans.church.opensongtablet.plus`. For an existing maintainer-signed APK, the checksum and release information are available in the corresponding [release](https://github.com/OlegLyt/OpenSongApp-Plus/releases), subject to the unresolved distribution review above. Verify the checksum and signing certificate (see [SIGNING.md](SIGNING.md)). Android allows in-place updates with the same application ID, compatible signing certificate and non-decreasing versionCode. Back up data before updating.
+Android application ID: `com.garethevans.church.opensongtablet.plus`. For an existing maintainer-signed APK, the checksum and release information are available in the corresponding [release](https://github.com/OlegLyt/OpenSongApp-Plus/releases), subject to the unresolved distribution review above. Verify the checksum and signing certificate (see [SIGNING.md](SIGNING.md)). Android allows in-place updates with the same application ID, compatible signing certificate and non-decreasing versionCode. Back up data before updating. In About, enable automatic update checks or select the manual check option. Automatic checking does not download an APK without consent. If an update is deferred, the installed version remains usable. Android still controls installation and its security checks; a valid APK signature does not guarantee that Play Protect will omit a warning.
 
 When migrating from the original or older Custom application, export your profile and verify backups, install Plus alongside the previous application, grant Plus access to the OpenSong folder and restore the profile. Verify songs, settings and functionality before uninstalling the previous application. A different application ID does not migrate private app data automatically. Actual migration must be checked on the target device.
 

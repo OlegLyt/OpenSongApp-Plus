@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3a1768b92..8c4d8694b 100644
+index 3a1768b92..befe0b6ee 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3a1768b92..8c4d8694b 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 510     // Also change in wear if we need to update that as well
 -        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionCode = 536     // Plus build
-+        versionName = '7.0.5-plus.26' // Plus build
++        versionCode = 537     // Plus build
++        versionName = '7.0.5-plus.27' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -499,7 +499,7 @@ index 000000000..49b41299e
 +</body>
 +</html>
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java b/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
-index 0563d18ed..8c5d1cd6d 100644
+index 0563d18ed..915410c2a 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
 @@ -1283,7 +1283,10 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
@@ -533,15 +533,22 @@ index 0563d18ed..8c5d1cd6d 100644
          myView.onScreenInfo.dealWithCapo(this, this);
      }
  
-@@ -5437,6 +5443,8 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
-         }
+@@ -5429,6 +5435,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+     @Override
+     protected void onResume() {
+         super.onResume();
++        com.garethevans.church.opensongtablet.appdata.PlusUpdater.onResume(this);
+         if (myView == null) {
+             // Something is wrong - restart the app
+             Intent intent = new Intent(getApplicationContext(), MainActivity.class);
+@@ -5462,6 +5469,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
  
-         if (bootUpCompleted) {
-+            // This is guarded by PlusUpdater's once-per-process startup flag.
-+            com.garethevans.church.opensongtablet.appdata.PlusUpdater.startup(this);
-             // Just check the actionbar and navigation work
-             // Set up the action bar
-             setupActionbar();
+     @Override
+     protected void onPause() {
++        com.garethevans.church.opensongtablet.appdata.PlusUpdater.onPause(this);
+         super.onPause();
+         // Copy the persistent database from app storage to user storage
+         if (nonOpenSongSQLiteHelper != null) {
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java b/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java
 index ef4478a8e..e8425fb3a 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java
@@ -636,31 +643,49 @@ index 13f65c4f2..b6abfc0b2 100644
          int[][] states = new int[][]{
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/PlusUpdater.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/PlusUpdater.java
 new file mode 100644
-index 000000000..c45a0ac95
+index 000000000..812407687
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/PlusUpdater.java
-@@ -0,0 +1,319 @@
+@@ -0,0 +1,825 @@
 +package com.garethevans.church.opensongtablet.appdata;
 +
 +import android.app.Activity;
 +import android.content.Context;
 +import android.content.Intent;
 +import android.content.SharedPreferences;
++import android.content.res.ColorStateList;
++import android.graphics.drawable.GradientDrawable;
 +import android.content.pm.ApplicationInfo;
 +import android.content.pm.PackageInfo;
 +import android.content.pm.PackageManager;
 +import android.content.pm.Signature;
 +import android.net.Uri;
++import android.net.ConnectivityManager;
++import android.net.NetworkCapabilities;
++import android.net.NetworkInfo;
 +import android.os.Build;
++import android.os.Handler;
++import android.os.Looper;
++import android.os.SystemClock;
 +import android.provider.Settings;
++import android.text.format.Formatter;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.LinearLayout;
++import android.widget.ProgressBar;
++import android.widget.ScrollView;
++import android.widget.TextView;
 +import android.widget.Toast;
 +
 +import androidx.appcompat.app.AlertDialog;
 +import androidx.core.content.FileProvider;
++import androidx.core.os.ConfigurationCompat;
 +import androidx.lifecycle.Lifecycle;
 +import androidx.lifecycle.LifecycleOwner;
 +
 +import com.garethevans.church.opensongtablet.R;
++import com.garethevans.church.opensongtablet.MainActivity;
++import com.garethevans.church.opensongtablet.screensetup.Palette;
 +
 +import org.json.JSONArray;
 +import org.json.JSONObject;
@@ -670,26 +695,78 @@ index 000000000..c45a0ac95
 +import java.io.FileOutputStream;
 +import java.io.IOException;
 +import java.io.InputStream;
++import java.lang.ref.WeakReference;
 +import java.net.URL;
 +import java.security.MessageDigest;
 +import java.util.Locale;
++import java.util.Map;
++import java.util.TreeMap;
 +import java.util.concurrent.atomic.AtomicBoolean;
 +import java.util.regex.Pattern;
 +
 +import javax.net.ssl.HttpsURLConnection;
 +
-+/** Downloads only the official, signed Plus release; Android always owns installation. */
++/** Checks metadata first; downloads and installs only with explicit user consent. */
 +public final class PlusUpdater {
 +    private static final String REPO = "https://github.com/OlegLyt/OpenSongApp-Plus";
-+    private static final String API = "https://api.github.com/repos/OlegLyt/OpenSongApp-Plus/releases/latest";
++    private static final String API = "https://api.github.com/repos/OlegLyt/OpenSongApp-Plus/releases";
 +    private static final String PACKAGE = "com.garethevans.church.opensongtablet.plus";
 +    private static final String SIGNER_SHA256 = "3620478c7b3767fd2064142a8d3238aecb6a50aad06c975583a3b64bec1106c6";
 +    private static final Pattern VERSION = Pattern.compile("[0-9]+\\.[0-9]+\\.[0-9]+-plus\\.[0-9]+");
 +    private static final long APK_LIMIT = 512L * 1024 * 1024;
++    private static final int NOTE_LIMIT = 30000;
++    private static final long DEFER_MILLIS = 24 * 60 * 60 * 1000L;
++    private static final long STARTUP_WINDOW = 10000L;
++    private static final class MainHandler {
++        static final Handler INSTANCE = new Handler(Looper.getMainLooper());
++    }
++    private static Handler main() { return MainHandler.INSTANCE; }
 +    private static final AtomicBoolean startup = new AtomicBoolean();
 +    private static final AtomicBoolean busy = new AtomicBoolean();
 +    private static final String AUTO = "automatic";
++    private static WeakReference<Activity> foreground = new WeakReference<>(null);
++    private static AlertDialog dialog;
++    private static ProgressBar progressBar;
++    private static TextView progressText;
++    private static Session pending;
++    private static Transfer transfer;
++    private static long startedAt;
++    private static boolean startupInterrupted;
++    private static boolean permissionPending;
++    private static boolean permissionPaused;
++    private static boolean retryNeeded;
++    private static boolean retryScheduled;
++    private static int retries;
 +    private PlusUpdater() {}
++
++    private static final class Session {
++        final String installed, version, apkName, baseUrl, notes;
++        final long size;
++        boolean manual, notified, verified, failed;
++        File apk;
++        Session(String installed, String version, String apkName, String baseUrl, String notes,
++                long size, boolean manual) {
++            this.installed = installed;
++            this.version = version;
++            this.apkName = apkName;
++            this.baseUrl = baseUrl;
++            this.notes = notes;
++            this.size = size;
++            this.manual = manual;
++        }
++    }
++
++    private static final class Transfer {
++        final Session session;
++        volatile boolean cancelled;
++        volatile int progress = -1;
++        volatile long bytes;
++        volatile boolean verifying;
++        Transfer(Session session) { this.session = session; }
++        void check() throws IOException {
++            if (cancelled) throw new IOException("Download cancelled");
++        }
++    }
 +
 +    private static SharedPreferences prefs(Context context) {
 +        return context.getSharedPreferences("plus_updates", Context.MODE_PRIVATE);
@@ -701,132 +778,556 @@ index 000000000..c45a0ac95
 +
 +    public static void setEnabled(Context context, boolean enabled) {
 +        prefs(context).edit().putBoolean(AUTO, enabled).apply();
++        main().post(() -> {
++            if (!enabled) {
++                retryNeeded = false;
++                if (pending != null && !pending.manual && transfer == null && !permissionPending) {
++                    pending = null;
++                    dismiss();
++                }
++            }
++        });
 +    }
 +
-+    /** Invoked once per running process at startup, never on every resume or via scheduled work. */
 +    public static void startup(Activity activity) {
-+        if (startup.compareAndSet(false, true) && enabled(activity)) {
-+            check(activity, false);
++        main().post(() -> {
++            if (!startup.compareAndSet(false, true)) return;
++            foreground = new WeakReference<>(activity);
++            startedAt = SystemClock.elapsedRealtime();
++            if (enabled(activity)) checkNow(activity, false);
++        });
++    }
++
++    public static void onResume(Activity activity) {
++        main().post(() -> {
++            foreground = new WeakReference<>(activity);
++            if (!active(activity)) return;
++            if (permissionPending && permissionPaused) {
++                permissionPending = false;
++                permissionPaused = false;
++                if (pending != null && pending.verified) {
++                    if (Build.VERSION.SDK_INT < 26 || activity.getPackageManager().canRequestPackageInstalls()) {
++                        install(activity, pending);
++                    } else {
++                        defer(activity);
++                    }
++                    return;
++                }
++            }
++            if (retryNeeded && !retryScheduled && enabled(activity)) {
++                if (retries >= 3) retries = 0;
++                scheduleRetry(activity.getApplicationContext());
++            }
++            present();
++        });
++    }
++
++    public static void onPause(Activity activity) {
++        if (foreground.get() == activity) {
++            startupInterrupted = true;
++            if (permissionPending) permissionPaused = true;
++            dismiss();
++            foreground = new WeakReference<>(null);
 +        }
 +    }
 +
 +    public static void check(Activity activity, boolean manual) {
++        main().post(() -> checkNow(activity, manual));
++    }
++
++    private static void checkNow(Activity activity, boolean manual) {
++        if (!manual && !enabled(activity)) return;
 +        if (!busy.compareAndSet(false, true)) {
 +            if (manual) toast(activity, R.string.plus_update_busy);
 +            return;
 +        }
++        foreground = new WeakReference<>(activity);
++        if (manual && pending != null) {
++            pending.manual = true;
++            pending.failed = false;
++            busy.set(false);
++            present();
++            return;
++        }
 +        final Context context = activity.getApplicationContext();
++        Locale locale = ConfigurationCompat.getLocales(activity.getResources().getConfiguration()).get(0);
++        final String language = locale == null ? "en" : locale.getLanguage();
 +        new Thread(() -> {
-+            File apk = null;
++            Session result = null;
++            boolean failed = false;
 +            try {
 +                PackageManager pm = context.getPackageManager();
 +                PackageInfo installed = pm.getPackageInfo(PACKAGE, signingFlags());
-+                if (!isProductionSigner(installed)) {
-+                    throw new IOException("Installed APK uses a different signature");
-+                }
-+
-+                JSONObject release = new JSONObject(readText(API, 2 * 1024 * 1024));
++                if (!isProductionSigner(installed)) throw new IOException("Installed signer mismatch");
++                JSONObject release = new JSONObject(readText(API + "/latest", 2 * 1024 * 1024));
 +                String tag = release.getString("tag_name");
-+                if (!tag.startsWith("v") || !VERSION.matcher(tag.substring(1)).matches()
-+                        || release.optBoolean("draft") || release.optBoolean("prerelease")) {
++                if (!isStableTag(tag) || release.optBoolean("draft") || release.optBoolean("prerelease")) {
 +                    throw new IOException("Not a stable Plus release");
 +                }
-+                String name = tag.substring(1);
-+                if (compareVersions(name, installed.versionName) <= 0) {
-+                    if (manual) toast(activity, R.string.plus_update_current);
++                String version = tag.substring(1);
++                if (compareVersions(version, installed.versionName) > 0) {
++                    String apkName = "OpenSongApp-Plus-" + version + ".apk";
++                    String base = REPO + "/releases/download/" + tag + "/";
++                    long size = releaseAssetSize(release, tag, apkName);
++                    if (manual || !isDeferred(context, version)) {
++                        String notes = releaseNotes(release, language, installed.versionName, version);
++                        result = new Session(installed.versionName, version, apkName, base, notes, size, manual);
++                    }
++                }
++            } catch (Exception e) {
++                failed = true;
++            }
++            final Session value = result;
++            final boolean error = failed;
++            main().post(() -> {
++                busy.set(false);
++                Activity current = foreground.get();
++                if (error) {
++                    if (manual && current != null) toast(current, R.string.plus_update_failed);
++                    else if (enabled(context)) {
++                        retryNeeded = true;
++                        if (retries < 3) scheduleRetry(context);
++                    }
 +                    return;
 +                }
-+                if (!manual && !enabled(context)) return;
-+                String apkName = "OpenSongApp-Plus-" + name + ".apk";
-+                String assetBase = REPO + "/releases/download/" + tag + "/";
-+                JSONArray assets = release.getJSONArray("assets");
-+                boolean foundApk = false;
-+                boolean foundSums = false;
-+                for (int i = 0; i < assets.length(); i++) {
-+                    JSONObject item = assets.getJSONObject(i);
-+                    String fileName = item.optString("name");
-+                    String url = item.optString("browser_download_url");
-+                    if (apkName.equals(fileName) && (assetBase + apkName).equals(url)) foundApk = true;
-+                    if ("SHA256SUMS.txt".equals(fileName) && (assetBase + fileName).equals(url)) foundSums = true;
++                retryNeeded = false;
++                retries = 0;
++                if (value != null && (manual || enabled(context))) {
++                    pending = value;
++                    present();
++                } else if (manual && current != null) {
++                    toast(current, R.string.plus_update_current);
 +                }
-+                if (!foundApk || !foundSums) throw new IOException("Missing release assets");
-+                String expected = checksumFor(readText(assetBase + "SHA256SUMS.txt", 128 * 1024), apkName);
-+                File directory = new File(context.getCacheDir(), "plus_updates");
-+                if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Cache unavailable");
-+                apk = new File(directory, apkName);
-+                if (!apk.isFile() || !expected.equals(hashFile(apk))) {
-+                    if (apk.exists() && !apk.delete()) throw new IOException("Old cache unavailable");
-+                    download(context, manual, assetBase + apkName, apk, expected);
-+                }
-+                if (!manual && !enabled(context)) return;
-+                PackageInfo candidate = pm.getPackageArchiveInfo(apk.getAbsolutePath(), signingFlags());
-+                if (candidate == null || !PACKAGE.equals(candidate.packageName)
-+                        || !name.equals(candidate.versionName)
-+                        || versionCode(candidate) <= versionCode(installed)
-+                        || candidate.applicationInfo == null
-+                        || (candidate.applicationInfo.flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0
-+                        || !isProductionSigner(candidate)) {
-+                    throw new IOException("APK identity, version or signer mismatch");
-+                }
-+                File verified = apk;
-+                activity.runOnUiThread(() -> {
-+                    if (active(activity) && (manual || enabled(context))) {
-+                        new AlertDialog.Builder(activity)
-+                                .setTitle(R.string.plus_update_available)
-+                                .setMessage(activity.getString(R.string.plus_update_ready, name))
-+                                .setPositiveButton(R.string.plus_update_install, (dialog, which) -> install(activity, verified))
-+                                .setNegativeButton(android.R.string.cancel, null)
-+                                .show();
-+                    }
-+                });
-+            } catch (Exception e) {
-+                if (apk != null) apk.delete();
-+                if (manual) toast(activity, R.string.plus_update_failed);
-+            } finally {
-+                busy.set(false);
++            });
++        }, "PlusUpdateCheck").start();
++    }
++
++    private static void scheduleRetry(Context context) {
++        if (retryScheduled || retries >= 3) return;
++        retryScheduled = true;
++        main().postDelayed(() -> {
++            retryScheduled = false;
++            Activity current = foreground.get();
++            if (!retryNeeded || !enabled(context) || !active(current)) return;
++            if (busy.get() || !hasNetwork(context)) {
++                scheduleRetry(context);
++                return;
 +            }
-+        }, "PlusUpdater").start();
++            retryNeeded = false;
++            retries++;
++            startupInterrupted = true;
++            checkNow(current, false);
++        }, 30000L);
++    }
++
++    @SuppressWarnings("deprecation")
++    private static boolean hasNetwork(Context context) {
++        try {
++            ConnectivityManager manager = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
++            if (manager == null) return true;
++            if (Build.VERSION.SDK_INT >= 23) {
++                NetworkCapabilities caps = manager.getNetworkCapabilities(manager.getActiveNetwork());
++                return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
++            }
++            NetworkInfo info = manager.getActiveNetworkInfo();
++            return info != null && info.isConnected();
++        } catch (Exception ignored) { return true; }
++    }
++
++    private static boolean isDeferred(Context context, String version) {
++        return version.equals(prefs(context).getString("deferred_version", "")) &&
++                System.currentTimeMillis() < prefs(context).getLong("deferred_until", 0L);
++    }
++
++    private static void defer(Activity activity) {
++        if (pending != null) {
++            prefs(activity).edit()
++                    .putString("deferred_version", pending.version)
++                    .putLong("deferred_until", System.currentTimeMillis() + DEFER_MILLIS)
++                    .apply();
++        }
++        if (transfer != null) transfer.cancelled = true;
++        pending = null;
++        permissionPending = false;
++        permissionPaused = false;
++        dismiss();
 +    }
 +
 +    private static boolean active(Activity activity) {
-+        return !activity.isFinishing()
++        return activity != null && !activity.isFinishing()
 +                && (Build.VERSION.SDK_INT < 17 || !activity.isDestroyed())
 +                && (!(activity instanceof LifecycleOwner) ||
 +                ((LifecycleOwner) activity).getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED));
 +    }
 +
 +    private static void toast(Activity activity, int message) {
-+        activity.runOnUiThread(() -> {
-+            if (active(activity)) Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
-+        });
++        if (active(activity)) Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
 +    }
 +
-+    private static void install(Activity activity, File apk) {
++    private static void dismiss() {
++        if (dialog != null) {
++            dialog.setOnCancelListener(null);
++            dialog.dismiss();
++        }
++        dialog = null;
++        progressBar = null;
++        progressText = null;
++    }
++
++    private static void present() {
++        Activity activity = foreground.get();
++        if (!active(activity) || pending == null || permissionPending || dialog != null) return;
++        Session session = pending;
++        if (!session.manual && !session.verified && transfer == null &&
++                (startupInterrupted || SystemClock.elapsedRealtime() - startedAt > STARTUP_WINDOW)) {
++            if (!session.notified) {
++                session.notified = true;
++                toast(activity, R.string.plus_update_available);
++            }
++            return;
++        }
++        if (transfer != null && transfer.session == session && !transfer.cancelled) {
++            showProgress(activity, transfer);
++        } else if (session.verified) {
++            install(activity, session);
++        } else {
++            String content = activity.getString(R.string.plus_update_versions, session.installed, session.version)
++                    + "\n" + activity.getString(R.string.plus_update_download_size, Formatter.formatFileSize(activity, session.size));
++            if (!session.notes.trim().isEmpty()) content += "\n\n" +
++                    activity.getString(R.string.plus_update_changelog, displayNotes(session.notes));
++            if (session.failed) content += "\n\n" + activity.getString(R.string.plus_update_failed);
++            TextView text = new TextView(activity);
++            int padding = dp(activity, 24);
++            text.setPadding(padding, dp(activity, 12), padding, dp(activity, 12));
++            text.setText(content);
++            text.setTextIsSelectable(true);
++            final int maxHeight = Math.round(activity.getResources().getDisplayMetrics().heightPixels * 0.55f);
++            ScrollView scroll = new ScrollView(activity) {
++                @Override protected void onMeasure(int widthSpec, int heightSpec) {
++                    int size = View.MeasureSpec.getSize(heightSpec);
++                    super.onMeasure(widthSpec, View.MeasureSpec.makeMeasureSpec(
++                            size > 0 ? Math.min(size, maxHeight) : maxHeight, View.MeasureSpec.AT_MOST));
++                }
++            };
++            scroll.addView(text);
++            dialog = new AlertDialog.Builder(activity)
++                    .setTitle(R.string.plus_update_available)
++                    .setView(scroll)
++                    .setPositiveButton(session.failed ? R.string.plus_update_retry : R.string.plus_update_download, (d, w) -> {
++                        dismiss();
++                        startDownload(activity, session);
++                    })
++                    .setNegativeButton(R.string.plus_update_later, (d, w) -> defer(activity))
++                    .setOnCancelListener(d -> defer(activity)).show();
++            themeDialog(activity);
++        }
++    }
++
++    private static int dp(Activity activity, int value) {
++        return Math.round(value * activity.getResources().getDisplayMetrics().density);
++    }
++
++    private static String displayNotes(String notes) {
++        return notes.replaceAll("(?m)^###\\s+", "").replaceAll("(?m)^-\\s+", "• ");
++    }
++
++    private static void showProgress(Activity activity, Transfer task) {
++        LinearLayout layout = new LinearLayout(activity);
++        layout.setOrientation(LinearLayout.VERTICAL);
++        layout.setPadding(dp(activity, 24), dp(activity, 16), dp(activity, 24), dp(activity, 12));
++        progressText = new TextView(activity);
++        progressBar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
++        progressBar.setMax(100);
++        layout.addView(progressText);
++        layout.addView(progressBar, new LinearLayout.LayoutParams(
++                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
++        dialog = new AlertDialog.Builder(activity)
++                .setTitle(R.string.plus_update_downloading)
++                .setView(layout)
++                .setNegativeButton(android.R.string.cancel, (d, w) -> defer(activity))
++                .setOnCancelListener(d -> defer(activity)).show();
++        themeDialog(activity);
++        refreshProgress(task);
++    }
++
++    private static void refreshProgress(Transfer task) {
++        Activity activity = foreground.get();
++        if (transfer != task || !active(activity) || progressBar == null || progressText == null) return;
++        progressBar.setIndeterminate(task.verifying || task.progress < 0);
++        if (task.progress >= 0 && !task.verifying) {
++            progressBar.setProgress(task.progress);
++            progressText.setText(activity.getString(R.string.plus_update_progress, task.progress)
++                    + "\n" + Formatter.formatFileSize(activity, task.bytes)
++                    + " / " + Formatter.formatFileSize(activity, task.session.size));
++        } else {
++            progressText.setText(activity.getString(task.verifying ? R.string.plus_update_verifying : R.string.plus_update_downloading)
++                    + "\n" + Formatter.formatFileSize(activity, task.bytes)
++                    + " / " + Formatter.formatFileSize(activity, task.session.size));
++        }
++    }
++
++    private static void startDownload(Activity activity, Session session) {
++        if (!busy.compareAndSet(false, true)) {
++            toast(activity, R.string.plus_update_busy);
++            return;
++        }
++        // Consent has been given; continuing an interrupted UI is now a manual action.
++        session.manual = true;
++        session.failed = false;
++        Transfer task = new Transfer(session);
++        transfer = task;
++        Context context = activity.getApplicationContext();
++        present();
++        new Thread(() -> {
++            File apk = null;
++            boolean success = false;
++            try {
++                task.check();
++                String expected = checksumFor(readText(session.baseUrl + "SHA256SUMS.txt", 128 * 1024), session.apkName);
++                File directory = new File(context.getCacheDir(), "plus_updates");
++                if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Cache unavailable");
++                apk = new File(directory, session.apkName);
++                if (!apk.isFile() || apk.length() != session.size || !expected.equals(hashFile(apk))) {
++                    if (apk.exists() && !apk.delete()) throw new IOException("Old cache unavailable");
++                    download(task, session.baseUrl + session.apkName, apk, expected);
++                }
++                task.check();
++                task.bytes = apk.length();
++                task.progress = 100;
++                task.verifying = true;
++                main().post(() -> refreshProgress(task));
++                PackageManager pm = context.getPackageManager();
++                PackageInfo installed = pm.getPackageInfo(PACKAGE, signingFlags());
++                PackageInfo candidate = pm.getPackageArchiveInfo(apk.getAbsolutePath(), signingFlags());
++                if (!isProductionSigner(installed) || candidate == null
++                        || !PACKAGE.equals(candidate.packageName)
++                        || !session.version.equals(candidate.versionName)
++                        || compareVersions(candidate.versionName, installed.versionName) <= 0
++                        || versionCode(candidate) <= versionCode(installed)
++                        || candidate.applicationInfo == null
++                        || (candidate.applicationInfo.flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0
++                        || !isProductionSigner(candidate)) {
++                    throw new IOException("APK identity, version or signer mismatch");
++                }
++                task.check();
++                success = true;
++            } catch (Exception e) {
++                if (apk != null) apk.delete();
++            }
++            final File verified = apk;
++            final boolean valid = success;
++            main().post(() -> {
++                busy.set(false);
++                transfer = null;
++                dismiss();
++                if (!task.cancelled && pending == session) {
++                    session.apk = valid ? verified : null;
++                    session.verified = valid;
++                    session.failed = !valid;
++                    present();
++                }
++            });
++        }, "PlusUpdateDownload").start();
++    }
++
++    private static void install(Activity activity, Session session) {
++        if (pending != session || session.apk == null || !session.verified || !session.apk.isFile()) {
++            if (pending == session) {
++                session.verified = false;
++                session.failed = true;
++                present();
++            }
++            return;
++        }
 +        try {
 +            if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
-+                new AlertDialog.Builder(activity)
++                dialog = new AlertDialog.Builder(activity)
 +                        .setTitle(R.string.plus_update_permission)
 +                        .setMessage(R.string.plus_update_permission_explain)
-+                        .setPositiveButton(R.string.plus_update_open_settings, (dialog, which) -> {
++                        .setPositiveButton(R.string.plus_update_open_settings, (d, w) -> {
++                            dismiss();
++                            permissionPending = true;
++                            permissionPaused = false;
 +                            try {
-+                                Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-+                                        Uri.parse("package:" + PACKAGE));
-+                                activity.startActivity(settings);
++                                activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
++                                        Uri.parse("package:" + PACKAGE)));
 +                            } catch (Exception e) {
++                                permissionPending = false;
 +                                toast(activity, R.string.plus_update_failed);
++                                defer(activity);
 +                            }
 +                        })
-+                        .setNegativeButton(android.R.string.cancel, null).show();
++                        .setNegativeButton(android.R.string.cancel, (d, w) -> defer(activity))
++                        .setOnCancelListener(d -> defer(activity)).show();
++                themeDialog(activity);
 +                return;
 +            }
 +            Intent installer = new Intent(Intent.ACTION_VIEW);
-+            installer.setDataAndType(FileProvider.getUriForFile(activity, PACKAGE + ".fileprovider", apk),
++            installer.setDataAndType(FileProvider.getUriForFile(activity, PACKAGE + ".fileprovider", session.apk),
 +                    "application/vnd.android.package-archive");
 +            installer.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 +            activity.startActivity(installer);
++            pending = null;
 +        } catch (Exception e) {
 +            toast(activity, R.string.plus_update_failed);
++            session.verified = false;
++            session.failed = true;
++            present();
 +        }
++    }
++
++    private static void themeDialog(Activity activity) {
++        if (dialog == null || !(activity instanceof MainActivity) || dialog.getWindow() == null) return;
++        Palette palette = ((MainActivity) activity).getPalette();
++        if (palette == null) return;
++        GradientDrawable background = new GradientDrawable();
++        background.setColor(palette.background);
++        background.setCornerRadius(dp(activity, 16));
++        dialog.getWindow().setBackgroundDrawable(background);
++        tintText(dialog.getWindow().getDecorView(), palette.textColor);
++        if (dialog.getButton(AlertDialog.BUTTON_POSITIVE) != null)
++            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(palette.secondary);
++        if (dialog.getButton(AlertDialog.BUTTON_NEGATIVE) != null)
++            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.textColor);
++        if (progressBar != null && Build.VERSION.SDK_INT >= 21) {
++            progressBar.setProgressTintList(ColorStateList.valueOf(palette.secondary));
++            progressBar.setIndeterminateTintList(ColorStateList.valueOf(palette.secondary));
++        }
++    }
++
++    private static void tintText(View view, int color) {
++        if (view instanceof TextView) ((TextView) view).setTextColor(color);
++        if (view instanceof ViewGroup) {
++            ViewGroup group = (ViewGroup) view;
++            for (int i = 0; i < group.getChildCount(); i++) tintText(group.getChildAt(i), color);
++        }
++    }
++
++    static long releaseAssetSize(JSONObject release, String tag, String apkName) throws Exception {
++        if (!isStableTag(tag) || !tag.equals(release.optString("tag_name")) ||
++                release.optBoolean("draft") || release.optBoolean("prerelease") ||
++                !("OpenSongApp-Plus-" + tag.substring(1) + ".apk").equals(apkName)) {
++            throw new IOException("Invalid release metadata");
++        }
++        JSONArray assets = release.getJSONArray("assets");
++        long size = -1;
++        boolean foundApk = false, foundSums = false;
++        for (int i = 0; i < assets.length(); i++) {
++            JSONObject item = assets.getJSONObject(i);
++            String name = item.optString("name"), url = item.optString("browser_download_url");
++            if (isExpectedAsset(name, url, tag, apkName)) {
++                if (foundApk) throw new IOException("Duplicate APK");
++                foundApk = true;
++                size = item.optLong("size", -1);
++            }
++            if (isExpectedAsset(name, url, tag, "SHA256SUMS.txt")) {
++                if (foundSums) throw new IOException("Duplicate checksums");
++                foundSums = true;
++            }
++        }
++        if (!foundApk || !foundSums || size <= 0 || size > APK_LIMIT) throw new IOException("Missing or invalid release assets");
++        return size;
++    }
++
++    static boolean isStableTag(String tag) {
++        return tag != null && tag.startsWith("v") && VERSION.matcher(tag.substring(1)).matches();
++    }
++
++    static boolean isExpectedAsset(String name, String url, String tag, String expectedName) {
++        return isStableTag(tag) && expectedName.equals(name) &&
++                (REPO + "/releases/download/" + tag + "/" + expectedName).equals(url);
++    }
++
++    static int progressPercent(long bytes, long total) {
++        if (total <= 0) return -1;
++        return (int) Math.max(0, Math.min(100, (double) bytes * 100 / total));
++    }
++
++    private static String markedSection(String body, String language) {
++        String start = "<!-- plus-notes:" + language + " -->";
++        int from = body.indexOf(start);
++        if (from < 0) return "";
++        int end = body.indexOf("<!-- /plus-notes -->", from + start.length());
++        return end < 0 ? "" : body.substring(from + start.length(), end).trim();
++    }
++
++    private static Map<String, String> versionNotes(String notes, String installed, String latest) throws IOException {
++        Map<String, String> entries = new TreeMap<>((a,b) -> {
++            try { return compareVersions(b, a); }
++            catch (IOException e) { return b.compareTo(a); }
++        });
++        String version = null;
++        StringBuilder value = new StringBuilder();
++        for (String line : notes.split("\\r?\\n")) {
++            if (line.startsWith("### ")) {
++                if (version != null && value.length() > 0) entries.put(version, value.toString().trim());
++                String candidate = line.substring(4).trim();
++                version = VERSION.matcher(candidate).matches() && compareVersions(candidate, installed) > 0 &&
++                        compareVersions(candidate, latest) <= 0 ? candidate : null;
++                value.setLength(0);
++            } else if (version != null) {
++                value.append(line).append('\n');
++            }
++        }
++        if (version != null && value.length() > 0) entries.put(version, value.toString().trim());
++        return entries;
++    }
++
++    static String localizedNotes(String body, String lang, String installed, String latest) throws IOException {
++        if (body == null) return "";
++        String section = "uk".equals(lang) ? markedSection(body, "uk") : "";
++        if (section.isEmpty()) section = markedSection(body, "en");
++        if (section.isEmpty()) section = body.contains("<!-- plus-notes:") ? "" : body.trim();
++        if (!section.contains("### ")) return bounded(section);
++        StringBuilder result = new StringBuilder();
++        for (Map.Entry<String, String> entry : versionNotes(section, installed, latest).entrySet()) {
++            result.append("### ").append(entry.getKey()).append('\n').append(entry.getValue()).append("\n\n");
++        }
++        return bounded(result.toString().trim());
++    }
++
++    private static String bounded(String value) {
++        return value.length() <= NOTE_LIMIT ? value : value.substring(0, NOTE_LIMIT) + "…";
++    }
++
++    static void collectNotes(JSONObject release, String lang, String installed, String latest,
++                                     Map<String, String> notes) throws Exception {
++        String tag = release.optString("tag_name");
++        if (!isStableTag(tag) || release.optBoolean("draft") || release.optBoolean("prerelease")) return;
++        String version = tag.substring(1);
++        if (compareVersions(version, installed) <= 0 || compareVersions(version, latest) > 0) return;
++        String body = localizedNotes(release.optString("body"), lang, installed, latest);
++        if (body.contains("### ")) {
++            for (Map.Entry<String, String> entry : versionNotes(body, installed, latest).entrySet()) {
++                if (!notes.containsKey(entry.getKey())) notes.put(entry.getKey(), entry.getValue());
++            }
++        } else if (!body.isEmpty() && !notes.containsKey(version)) notes.put(version, body);
++    }
++
++    private static String releaseNotes(JSONObject latestRelease, String lang, String installed, String latest) {
++        Map<String, String> notes = new TreeMap<>((a,b) -> {
++            try { return compareVersions(b, a); }
++            catch (IOException e) { return b.compareTo(a); }
++        });
++        try {
++            String body = latestRelease.optString("body");
++            String selected = localizedNotes(body, lang, installed, latest);
++            if (body.contains("<!-- plus-notes:") && selected.contains("### ")) return selected;
++            collectNotes(latestRelease, lang, installed, latest, notes);
++        } catch (Exception ignored) {}
++        // Use history only for legacy release formats.
++        try {
++            JSONArray history = new JSONArray(readText(API + "?per_page=20", 4 * 1024 * 1024));
++            for (int i = 0; i < history.length(); i++) {
++                collectNotes(history.getJSONObject(i), lang, installed, latest, notes);
++            }
++        } catch (Exception ignored) {}
++        StringBuilder out = new StringBuilder();
++        for (Map.Entry<String, String> entry : notes.entrySet()) {
++            out.append("### ").append(entry.getKey()).append('\n').append(entry.getValue()).append("\n\n");
++            if (out.length() >= NOTE_LIMIT) break;
++        }
++        return bounded(out.toString().trim());
 +    }
 +
 +    private static int signingFlags() {
@@ -849,12 +1350,17 @@ index 000000000..c45a0ac95
 +    }
 +
 +    static int compareVersions(String left, String right) throws IOException {
-+        if (right == null || !VERSION.matcher(right).matches()) throw new IOException("Unsupported installed version");
++        if (left == null || right == null || !VERSION.matcher(left).matches() ||
++                !VERSION.matcher(right).matches()) throw new IOException("Unsupported version");
 +        String[] a = left.replace("-plus.", ".").split("\\.");
 +        String[] b = right.replace("-plus.", ".").split("\\.");
 +        for (int i = 0; i < a.length; i++) {
-+            int cmp = Integer.compare(Integer.parseInt(a[i]), Integer.parseInt(b[i]));
-+            if (cmp != 0) return cmp;
++            try {
++                int cmp = Integer.compare(Integer.parseInt(a[i]), Integer.parseInt(b[i]));
++                if (cmp != 0) return cmp;
++            } catch (NumberFormatException e) {
++                throw new IOException("Invalid version", e);
++            }
 +        }
 +        return 0;
 +    }
@@ -918,7 +1424,7 @@ index 000000000..c45a0ac95
 +        }
 +    }
 +
-+    private static void download(Context context, boolean manual, String url, File apk, String expected) throws Exception {
++    private static void download(Transfer task, String url, File apk, String expected) throws Exception {
 +        File partial = new File(apk.getPath() + ".part");
 +        HttpsURLConnection c = connect(url);
 +        try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(partial)) {
@@ -927,13 +1433,20 @@ index 000000000..c45a0ac95
 +            long size = 0;
 +            int n;
 +            while ((n = in.read(buffer)) != -1) {
-+                if (!manual && !enabled(context)) throw new IOException("Updates disabled");
++                task.check();
 +                size += n;
-+                if (size > APK_LIMIT) throw new IOException("APK too large");
++                if (size > APK_LIMIT || size > task.session.size) throw new IOException("APK too large");
 +                digest.update(buffer, 0, n);
 +                out.write(buffer, 0, n);
++                task.bytes = size;
++                int percent = progressPercent(size, task.session.size);
++                if (percent != task.progress) {
++                    task.progress = percent;
++                    main().post(() -> refreshProgress(task));
++                }
 +            }
-+            if (!expected.equals(hex(digest.digest()))) throw new IOException("Checksum mismatch");
++            task.check();
++            if (size != task.session.size || !expected.equals(hex(digest.digest()))) throw new IOException("Checksum or size mismatch");
 +            out.getFD().sync();
 +            if (!partial.renameTo(apk)) throw new IOException("Cache move failed");
 +        } finally {
@@ -6479,14 +6992,14 @@ HcmV?d00001
 
 diff --git a/app/src/main/res/values-af/plus_updates.xml b/app/src/main/res/values-af/plus_updates.xml
 new file mode 100644
-index 000000000..7db799da6
+index 000000000..18291b9d3
 --- /dev/null
 +++ b/app/src/main/res/values-af/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">Outomatiese opdaterings</string>
-+    <string name="plus_update_auto_hint">Kyk by aanskakeling en laai ’n nuwe weergawe outomaties af</string>
++    <string name="plus_update_auto">Outomatiese opdateringskontrole</string>
++    <string name="plus_update_auto_hint">Kyk by aanskakeling vir ’n nuwe weergawe</string>
 +    <string name="plus_update_check">Kyk vir opdaterings</string>
 +    <string name="plus_update_check_hint">Kyk vir OpenSongApp Plus-vrystellings op GitHub</string>
 +    <string name="plus_update_busy">Daar word reeds vir opdaterings gekyk.</string>
@@ -6495,20 +7008,29 @@ index 000000000..7db799da6
 +    <string name="plus_update_ready">Weergawe %1$s is afgelaai en geverifieer. Installeer dit nou?</string>
 +    <string name="plus_update_install">Installeer opdatering</string>
 +    <string name="plus_update_permission">Installeringstoestemming vereis</string>
-+    <string name="plus_update_permission_explain">Laat hierdie toepassing toe om pakkette in Android-instellings te installeer en kies dan weer Kyk vir opdaterings. Android sal jou vra om die installering te bevestig.</string>
++    <string name="plus_update_permission_explain">Laat hierdie toepassing toe om pakkette in Android-instellings te installeer en keer dan terug na OpenSongApp Plus om voort te gaan. Android sal jou vra om die installering te bevestig.</string>
 +    <string name="plus_update_open_settings">Maak instellings oop</string>
 +    <string name="plus_update_failed">Kon nie vir die opdatering kyk of dit installeer nie. Probeer asseblief weer.</string>
++    <string name="plus_update_versions">Huidige weergawe: %1$s\nNuwe weergawe: %2$s</string>
++    <string name="plus_update_changelog">Wat is nuut\n%1$s</string>
++    <string name="plus_update_download_size">Opdateringsgrootte: %1$s</string>
++    <string name="plus_update_download">Dateer op</string>
++    <string name="plus_update_later">Later</string>
++    <string name="plus_update_downloading">Laai opdatering af…</string>
++    <string name="plus_update_verifying">Verifieer opdatering…</string>
++    <string name="plus_update_progress">%1$d%%</string>
++    <string name="plus_update_retry">Probeer weer</string>
 +</resources>
 diff --git a/app/src/main/res/values-cs/plus_updates.xml b/app/src/main/res/values-cs/plus_updates.xml
 new file mode 100644
-index 000000000..8aa9dabec
+index 000000000..3544889df
 --- /dev/null
 +++ b/app/src/main/res/values-cs/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">Automatické aktualizace</string>
-+    <string name="plus_update_auto_hint">Při spuštění kontrolovat a automaticky stáhnout novou verzi</string>
++    <string name="plus_update_auto">Automatická kontrola aktualizací</string>
++    <string name="plus_update_auto_hint">Při spuštění kontrolovat dostupnost nové verze</string>
 +    <string name="plus_update_check">Zkontrolovat aktualizace</string>
 +    <string name="plus_update_check_hint">Zkontrolovat vydání OpenSongApp Plus na GitHubu</string>
 +    <string name="plus_update_busy">Kontrola aktualizací již probíhá.</string>
@@ -6517,20 +7039,29 @@ index 000000000..8aa9dabec
 +    <string name="plus_update_ready">Verze %1$s byla stažena a ověřena. Nainstalovat ji nyní?</string>
 +    <string name="plus_update_install">Nainstalovat aktualizaci</string>
 +    <string name="plus_update_permission">Je vyžadováno oprávnění k instalaci</string>
-+    <string name="plus_update_permission_explain">Povolte této aplikaci instalaci balíčků v nastavení Androidu a poté znovu zvolte Zkontrolovat aktualizace. Android vás požádá o potvrzení instalace.</string>
++    <string name="plus_update_permission_explain">Povolte této aplikaci instalaci balíčků v nastavení Androidu a vraťte se do OpenSongApp Plus. Android vás požádá o potvrzení instalace.</string>
 +    <string name="plus_update_open_settings">Otevřít nastavení</string>
 +    <string name="plus_update_failed">Aktualizaci nelze zkontrolovat nebo nainstalovat. Zkuste to znovu.</string>
++    <string name="plus_update_versions">Aktuální verze: %1$s\nNová verze: %2$s</string>
++    <string name="plus_update_changelog">Co je nového\n%1$s</string>
++    <string name="plus_update_download_size">Velikost aktualizace: %1$s</string>
++    <string name="plus_update_download">Aktualizovat</string>
++    <string name="plus_update_later">Později</string>
++    <string name="plus_update_downloading">Stahování aktualizace…</string>
++    <string name="plus_update_verifying">Ověřování aktualizace…</string>
++    <string name="plus_update_progress">%1$d %%</string>
++    <string name="plus_update_retry">Zkusit znovu</string>
 +</resources>
 diff --git a/app/src/main/res/values-de/plus_updates.xml b/app/src/main/res/values-de/plus_updates.xml
 new file mode 100644
-index 000000000..94a85c09b
+index 000000000..419775ad8
 --- /dev/null
 +++ b/app/src/main/res/values-de/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">Automatische Updates</string>
-+    <string name="plus_update_auto_hint">Beim Start prüfen und neue Version automatisch herunterladen</string>
++    <string name="plus_update_auto">Automatische Updateprüfung</string>
++    <string name="plus_update_auto_hint">Beim Start nach einer neuen Version suchen</string>
 +    <string name="plus_update_check">Nach Updates suchen</string>
 +    <string name="plus_update_check_hint">OpenSongApp Plus-Versionen auf GitHub prüfen</string>
 +    <string name="plus_update_busy">Eine Updateprüfung läuft bereits.</string>
@@ -6539,20 +7070,29 @@ index 000000000..94a85c09b
 +    <string name="plus_update_ready">Version %1$s wurde heruntergeladen und überprüft. Jetzt installieren?</string>
 +    <string name="plus_update_install">Update installieren</string>
 +    <string name="plus_update_permission">Installationsberechtigung erforderlich</string>
-+    <string name="plus_update_permission_explain">Erlauben Sie dieser App in den Android-Einstellungen, Pakete zu installieren. Wählen Sie dann erneut Nach Updates suchen. Android fordert Sie auf, die Installation zu bestätigen.</string>
++    <string name="plus_update_permission_explain">Erlauben Sie dieser App in den Android-Einstellungen, Pakete zu installieren, und kehren Sie zu OpenSongApp Plus zurück. Android fordert Sie auf, die Installation zu bestätigen.</string>
 +    <string name="plus_update_open_settings">Einstellungen öffnen</string>
 +    <string name="plus_update_failed">Das Update konnte nicht geprüft oder installiert werden. Bitte versuchen Sie es erneut.</string>
++    <string name="plus_update_versions">Aktuelle Version: %1$s\nNeue Version: %2$s</string>
++    <string name="plus_update_changelog">Was ist neu\n%1$s</string>
++    <string name="plus_update_download_size">Updategröße: %1$s</string>
++    <string name="plus_update_download">Aktualisieren</string>
++    <string name="plus_update_later">Später</string>
++    <string name="plus_update_downloading">Update wird heruntergeladen…</string>
++    <string name="plus_update_verifying">Update wird überprüft…</string>
++    <string name="plus_update_progress">%1$d %%</string>
++    <string name="plus_update_retry">Erneut versuchen</string>
 +</resources>
 diff --git a/app/src/main/res/values-el/plus_updates.xml b/app/src/main/res/values-el/plus_updates.xml
 new file mode 100644
-index 000000000..dc621106a
+index 000000000..7a4afa0ea
 --- /dev/null
 +++ b/app/src/main/res/values-el/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">Αυτόματες ενημερώσεις</string>
-+    <string name="plus_update_auto_hint">Έλεγχος κατά την εκκίνηση και αυτόματη λήψη νέας έκδοσης</string>
++    <string name="plus_update_auto">Αυτόματος έλεγχος ενημερώσεων</string>
++    <string name="plus_update_auto_hint">Έλεγχος για νέα έκδοση κατά την εκκίνηση</string>
 +    <string name="plus_update_check">Έλεγχος για ενημερώσεις</string>
 +    <string name="plus_update_check_hint">Έλεγχος εκδόσεων του OpenSongApp Plus στο GitHub</string>
 +    <string name="plus_update_busy">Ο έλεγχος ενημερώσεων βρίσκεται ήδη σε εξέλιξη.</string>
@@ -6561,20 +7101,29 @@ index 000000000..dc621106a
 +    <string name="plus_update_ready">Η έκδοση %1$s έχει ληφθεί και επαληθευτεί. Να εγκατασταθεί τώρα;</string>
 +    <string name="plus_update_install">Εγκατάσταση ενημέρωσης</string>
 +    <string name="plus_update_permission">Απαιτείται άδεια εγκατάστασης</string>
-+    <string name="plus_update_permission_explain">Επιτρέψτε σε αυτήν την εφαρμογή να εγκαθιστά πακέτα στις ρυθμίσεις του Android και επιλέξτε ξανά Έλεγχος για ενημερώσεις. Το Android θα σας ζητήσει να επιβεβαιώσετε την εγκατάσταση.</string>
++    <string name="plus_update_permission_explain">Επιτρέψτε στην εφαρμογή να εγκαθιστά πακέτα στις ρυθμίσεις του Android και επιστρέψτε στο OpenSongApp Plus για να συνεχίσετε. Το Android θα σας ζητήσει να επιβεβαιώσετε την εγκατάσταση.</string>
 +    <string name="plus_update_open_settings">Άνοιγμα ρυθμίσεων</string>
 +    <string name="plus_update_failed">Αδυναμία ελέγχου ή εγκατάστασης της ενημέρωσης. Δοκιμάστε ξανά.</string>
++    <string name="plus_update_versions">Τρέχουσα έκδοση: %1$s\nΝέα έκδοση: %2$s</string>
++    <string name="plus_update_changelog">Τι νέο υπάρχει\n%1$s</string>
++    <string name="plus_update_download_size">Μέγεθος ενημέρωσης: %1$s</string>
++    <string name="plus_update_download">Ενημέρωση</string>
++    <string name="plus_update_later">Αργότερα</string>
++    <string name="plus_update_downloading">Λήψη ενημέρωσης…</string>
++    <string name="plus_update_verifying">Επαλήθευση ενημέρωσης…</string>
++    <string name="plus_update_progress">%1$d%%</string>
++    <string name="plus_update_retry">Δοκιμάστε ξανά</string>
 +</resources>
 diff --git a/app/src/main/res/values-es/plus_updates.xml b/app/src/main/res/values-es/plus_updates.xml
 new file mode 100644
-index 000000000..a367cce58
+index 000000000..76cf97ad6
 --- /dev/null
 +++ b/app/src/main/res/values-es/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">Actualizaciones automáticas</string>
-+    <string name="plus_update_auto_hint">Comprobar al iniciar y descargar automáticamente la nueva versión</string>
++    <string name="plus_update_auto">Búsqueda automática de actualizaciones</string>
++    <string name="plus_update_auto_hint">Buscar nuevas versiones al iniciar</string>
 +    <string name="plus_update_check">Buscar actualizaciones</string>
 +    <string name="plus_update_check_hint">Consultar las versiones de OpenSongApp Plus en GitHub</string>
 +    <string name="plus_update_busy">Ya se está buscando una actualización.</string>
@@ -6583,20 +7132,29 @@ index 000000000..a367cce58
 +    <string name="plus_update_ready">La versión %1$s se ha descargado y verificado. ¿Instalarla ahora?</string>
 +    <string name="plus_update_install">Instalar actualización</string>
 +    <string name="plus_update_permission">Se requiere permiso de instalación</string>
-+    <string name="plus_update_permission_explain">Permite que esta aplicación instale paquetes en los ajustes de Android y vuelve a seleccionar Buscar actualizaciones. Android te pedirá que confirmes la instalación.</string>
++    <string name="plus_update_permission_explain">Permite que esta aplicación instale paquetes en los ajustes de Android y vuelve a OpenSongApp Plus para continuar. Android te pedirá que confirmes la instalación.</string>
 +    <string name="plus_update_open_settings">Abrir ajustes</string>
 +    <string name="plus_update_failed">No se ha podido comprobar o instalar la actualización. Inténtalo de nuevo.</string>
++    <string name="plus_update_versions">Versión actual: %1$s\nNueva versión: %2$s</string>
++    <string name="plus_update_changelog">Novedades\n%1$s</string>
++    <string name="plus_update_download_size">Tamaño de la actualización: %1$s</string>
++    <string name="plus_update_download">Actualizar</string>
++    <string name="plus_update_later">Más tarde</string>
++    <string name="plus_update_downloading">Descargando actualización…</string>
++    <string name="plus_update_verifying">Verificando actualización…</string>
++    <string name="plus_update_progress">%1$d %%</string>
++    <string name="plus_update_retry">Reintentar</string>
 +</resources>
 diff --git a/app/src/main/res/values-fr/plus_updates.xml b/app/src/main/res/values-fr/plus_updates.xml
 new file mode 100644
-index 000000000..67e624147
+index 000000000..c5c82f760
 --- /dev/null
 +++ b/app/src/main/res/values-fr/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">Mises à jour automatiques</string>
-+    <string name="plus_update_auto_hint">Vérifier au démarrage et télécharger automatiquement une nouvelle version</string>
++    <string name="plus_update_auto">Recherche automatique de mises à jour</string>
++    <string name="plus_update_auto_hint">Rechercher une nouvelle version au démarrage</string>
 +    <string name="plus_update_check">Rechercher des mises à jour</string>
 +    <string name="plus_update_check_hint">Consulter les versions de OpenSongApp Plus sur GitHub</string>
 +    <string name="plus_update_busy">Une recherche de mises à jour est déjà en cours.</string>
@@ -6605,20 +7163,29 @@ index 000000000..67e624147
 +    <string name="plus_update_ready">La version %1$s a été téléchargée et vérifiée. Installer maintenant ?</string>
 +    <string name="plus_update_install">Installer la mise à jour</string>
 +    <string name="plus_update_permission">Autorisation pour installer requise</string>
-+    <string name="plus_update_permission_explain">Autorisez cette application à installer des paquets dans les paramètres Android, puis sélectionnez à nouveau Rechercher des mises à jour. Android vous demandera de confirmer la procédure.</string>
++    <string name="plus_update_permission_explain">Autorisez cette application à installer des paquets dans les paramètres Android, puis revenez dans OpenSongApp Plus pour continuer. Android vous demandera de confirmer l’installation.</string>
 +    <string name="plus_update_open_settings">Ouvrir les paramètres</string>
 +    <string name="plus_update_failed">Impossible de vérifier ou de procéder à la mise à jour. Réessayez.</string>
++    <string name="plus_update_versions">Version actuelle : %1$s\nNouvelle version : %2$s</string>
++    <string name="plus_update_changelog">Nouveautés\n%1$s</string>
++    <string name="plus_update_download_size">Taille de la mise à jour : %1$s</string>
++    <string name="plus_update_download">Mettre à jour</string>
++    <string name="plus_update_later">Plus tard</string>
++    <string name="plus_update_downloading">Téléchargement de la mise à jour…</string>
++    <string name="plus_update_verifying">Vérification de la mise à jour…</string>
++    <string name="plus_update_progress">%1$d %%</string>
++    <string name="plus_update_retry">Réessayer</string>
 +</resources>
 diff --git a/app/src/main/res/values-hu/plus_updates.xml b/app/src/main/res/values-hu/plus_updates.xml
 new file mode 100644
-index 000000000..9735858b4
+index 000000000..8bf13928c
 --- /dev/null
 +++ b/app/src/main/res/values-hu/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">Automatikus frissítések</string>
-+    <string name="plus_update_auto_hint">Indításkor ellenőrizze és automatikusan töltse le az új verziót</string>
++    <string name="plus_update_auto">Frissítések automatikus keresése</string>
++    <string name="plus_update_auto_hint">Új verzió keresése indításkor</string>
 +    <string name="plus_update_check">Frissítések keresése</string>
 +    <string name="plus_update_check_hint">OpenSongApp Plus-kiadások ellenőrzése a GitHubon</string>
 +    <string name="plus_update_busy">Már folyamatban van a frissítések keresése.</string>
@@ -6627,20 +7194,29 @@ index 000000000..9735858b4
 +    <string name="plus_update_ready">A(z) %1$s verzió letöltése és ellenőrzése megtörtént. Telepíti most?</string>
 +    <string name="plus_update_install">Frissítés telepítése</string>
 +    <string name="plus_update_permission">Telepítési engedély szükséges</string>
-+    <string name="plus_update_permission_explain">Engedélyezze az alkalmazás csomagtelepítését az Android beállításaiban, majd válassza ismét a Frissítések keresése lehetőséget. Az Android a telepítés megerősítését kéri.</string>
++    <string name="plus_update_permission_explain">Engedélyezze az alkalmazás csomagtelepítését az Android beállításaiban, majd térjen vissza az OpenSongApp Plus alkalmazásba a folytatáshoz. Az Android a telepítés megerősítését kéri.</string>
 +    <string name="plus_update_open_settings">Beállítások megnyitása</string>
 +    <string name="plus_update_failed">A frissítés ellenőrzése vagy telepítése nem sikerült. Próbálja újra.</string>
++    <string name="plus_update_versions">Jelenlegi verzió: %1$s\nÚj verzió: %2$s</string>
++    <string name="plus_update_changelog">Újdonságok\n%1$s</string>
++    <string name="plus_update_download_size">A frissítés mérete: %1$s</string>
++    <string name="plus_update_download">Frissítés</string>
++    <string name="plus_update_later">Később</string>
++    <string name="plus_update_downloading">Frissítés letöltése…</string>
++    <string name="plus_update_verifying">Frissítés ellenőrzése…</string>
++    <string name="plus_update_progress">%1$d%%</string>
++    <string name="plus_update_retry">Újrapróbálkozás</string>
 +</resources>
 diff --git a/app/src/main/res/values-it/plus_updates.xml b/app/src/main/res/values-it/plus_updates.xml
 new file mode 100644
-index 000000000..1b722ae19
+index 000000000..ff83c3e34
 --- /dev/null
 +++ b/app/src/main/res/values-it/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">Aggiornamenti automatici</string>
-+    <string name="plus_update_auto_hint">Controlla all’avvio e scarica automaticamente una nuova versione</string>
++    <string name="plus_update_auto">Controllo automatico degli aggiornamenti</string>
++    <string name="plus_update_auto_hint">Controlla la disponibilità di una nuova versione all’avvio</string>
 +    <string name="plus_update_check">Controlla aggiornamenti</string>
 +    <string name="plus_update_check_hint">Controlla le versioni di OpenSongApp Plus su GitHub</string>
 +    <string name="plus_update_busy">È già in corso un controllo degli aggiornamenti.</string>
@@ -6649,20 +7225,29 @@ index 000000000..1b722ae19
 +    <string name="plus_update_ready">La versione %1$s è stata scaricata e verificata. Installarla ora?</string>
 +    <string name="plus_update_install">Installa aggiornamento</string>
 +    <string name="plus_update_permission">Autorizzazione per installare necessaria</string>
-+    <string name="plus_update_permission_explain">Consenti a questa app di installare pacchetti nelle impostazioni di Android, quindi seleziona di nuovo Controlla aggiornamenti. Android ti chiederà di confermare la procedura.</string>
++    <string name="plus_update_permission_explain">Consenti a questa app di installare pacchetti nelle impostazioni di Android, quindi torna a OpenSongApp Plus per continuare. Android ti chiederà di confermare l’installazione.</string>
 +    <string name="plus_update_open_settings">Apri impostazioni</string>
 +    <string name="plus_update_failed">Impossibile controllare o installare l’aggiornamento. Riprova.</string>
++    <string name="plus_update_versions">Versione attuale: %1$s\nNuova versione: %2$s</string>
++    <string name="plus_update_changelog">Novità\n%1$s</string>
++    <string name="plus_update_download_size">Dimensioni dell’aggiornamento: %1$s</string>
++    <string name="plus_update_download">Aggiorna</string>
++    <string name="plus_update_later">Più tardi</string>
++    <string name="plus_update_downloading">Download dell’aggiornamento…</string>
++    <string name="plus_update_verifying">Verifica dell’aggiornamento…</string>
++    <string name="plus_update_progress">%1$d%%</string>
++    <string name="plus_update_retry">Riprova</string>
 +</resources>
 diff --git a/app/src/main/res/values-iw/plus_updates.xml b/app/src/main/res/values-iw/plus_updates.xml
 new file mode 100644
-index 000000000..90fade3a2
+index 000000000..1aa11dca7
 --- /dev/null
 +++ b/app/src/main/res/values-iw/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">עדכונים אוטומטיים</string>
-+    <string name="plus_update_auto_hint">בדיקה בעת ההפעלה והורדה אוטומטית של גרסה חדשה</string>
++    <string name="plus_update_auto">בדיקה אוטומטית של עדכונים</string>
++    <string name="plus_update_auto_hint">בדיקת גרסה חדשה בעת ההפעלה</string>
 +    <string name="plus_update_check">בדיקת עדכונים</string>
 +    <string name="plus_update_check_hint">בדיקת גרסאות OpenSongApp Plus ב-GitHub</string>
 +    <string name="plus_update_busy">בדיקת עדכונים כבר מתבצעת.</string>
@@ -6671,20 +7256,29 @@ index 000000000..90fade3a2
 +    <string name="plus_update_ready">גרסה %1$s הורדה ואומתה. להתקין אותה עכשיו?</string>
 +    <string name="plus_update_install">התקנת עדכון</string>
 +    <string name="plus_update_permission">נדרשת הרשאת התקנה</string>
-+    <string name="plus_update_permission_explain">אפשרו ליישום זה להתקין חבילות בהגדרות Android, ולאחר מכן בחרו שוב בדיקת עדכונים. Android יבקש לאשר את ההתקנה.</string>
++    <string name="plus_update_permission_explain">יש לאפשר לאפליקציה להתקין חבילות בהגדרות Android ולחזור אל OpenSongApp Plus כדי להמשיך. Android יבקש לאשר את ההתקנה.</string>
 +    <string name="plus_update_open_settings">פתיחת הגדרות</string>
 +    <string name="plus_update_failed">לא ניתן לבדוק או להתקין את העדכון. נא לנסות שוב.</string>
++    <string name="plus_update_versions">גרסה נוכחית: %1$s\nגרסה חדשה: %2$s</string>
++    <string name="plus_update_changelog">מה חדש\n%1$s</string>
++    <string name="plus_update_download_size">גודל העדכון: %1$s</string>
++    <string name="plus_update_download">עדכון</string>
++    <string name="plus_update_later">מאוחר יותר</string>
++    <string name="plus_update_downloading">מוריד את העדכון…</string>
++    <string name="plus_update_verifying">מאמת את העדכון…</string>
++    <string name="plus_update_progress">%1$d%%</string>
++    <string name="plus_update_retry">ניסיון חוזר</string>
 +</resources>
 diff --git a/app/src/main/res/values-ja/plus_updates.xml b/app/src/main/res/values-ja/plus_updates.xml
 new file mode 100644
-index 000000000..21cd1a134
+index 000000000..7d46f624f
 --- /dev/null
 +++ b/app/src/main/res/values-ja/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">自動更新</string>
-+    <string name="plus_update_auto_hint">起動時に確認し、新しいバージョンを自動的にダウンロードする</string>
++    <string name="plus_update_auto">更新の自動確認</string>
++    <string name="plus_update_auto_hint">起動時に新しいバージョンを確認する</string>
 +    <string name="plus_update_check">更新を確認</string>
 +    <string name="plus_update_check_hint">GitHub で OpenSongApp Plus のリリースを確認する</string>
 +    <string name="plus_update_busy">すでに更新を確認しています。</string>
@@ -6693,20 +7287,29 @@ index 000000000..21cd1a134
 +    <string name="plus_update_ready">バージョン %1$s のダウンロードと検証が完了しました。今すぐインストールしますか？</string>
 +    <string name="plus_update_install">更新をインストール</string>
 +    <string name="plus_update_permission">インストールの許可が必要です</string>
-+    <string name="plus_update_permission_explain">Android の設定でこのアプリによるパッケージのインストールを許可し、もう一度「更新を確認」を選択してください。Android からインストールの確認を求められます。</string>
++    <string name="plus_update_permission_explain">Android の設定でこのアプリによるパッケージのインストールを許可し、OpenSongApp Plus に戻って続行してください。Android からインストールの確認を求められます。</string>
 +    <string name="plus_update_open_settings">設定を開く</string>
 +    <string name="plus_update_failed">更新の確認またはインストールができませんでした。もう一度お試しください。</string>
++    <string name="plus_update_versions">現在のバージョン：%1$s\n新しいバージョン：%2$s</string>
++    <string name="plus_update_changelog">更新内容\n%1$s</string>
++    <string name="plus_update_download_size">更新ファイルのサイズ：%1$s</string>
++    <string name="plus_update_download">更新する</string>
++    <string name="plus_update_later">後で</string>
++    <string name="plus_update_downloading">更新をダウンロードしています…</string>
++    <string name="plus_update_verifying">更新を検証しています…</string>
++    <string name="plus_update_progress">%1$d%%</string>
++    <string name="plus_update_retry">再試行</string>
 +</resources>
 diff --git a/app/src/main/res/values-pl/plus_updates.xml b/app/src/main/res/values-pl/plus_updates.xml
 new file mode 100644
-index 000000000..f7fea2187
+index 000000000..3a7254213
 --- /dev/null
 +++ b/app/src/main/res/values-pl/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">Automatyczne aktualizacje</string>
-+    <string name="plus_update_auto_hint">Sprawdzaj przy uruchomieniu i automatycznie pobieraj nową wersję</string>
++    <string name="plus_update_auto">Automatyczne sprawdzanie aktualizacji</string>
++    <string name="plus_update_auto_hint">Sprawdzaj dostępność nowej wersji przy uruchomieniu</string>
 +    <string name="plus_update_check">Sprawdź aktualizacje</string>
 +    <string name="plus_update_check_hint">Sprawdź wydania OpenSongApp Plus w serwisie GitHub</string>
 +    <string name="plus_update_busy">Sprawdzanie aktualizacji już trwa.</string>
@@ -6715,20 +7318,29 @@ index 000000000..f7fea2187
 +    <string name="plus_update_ready">Wersja %1$s została pobrana i zweryfikowana. Zainstalować teraz?</string>
 +    <string name="plus_update_install">Zainstaluj aktualizację</string>
 +    <string name="plus_update_permission">Wymagane uprawnienie do instalacji</string>
-+    <string name="plus_update_permission_explain">Zezwól tej aplikacji na instalowanie pakietów w ustawieniach Androida, a następnie ponownie wybierz Sprawdź aktualizacje. Android poprosi o potwierdzenie instalacji.</string>
++    <string name="plus_update_permission_explain">Zezwól tej aplikacji na instalowanie pakietów w ustawieniach Androida, a następnie wróć do OpenSongApp Plus, aby kontynuować. Android poprosi o potwierdzenie instalacji.</string>
 +    <string name="plus_update_open_settings">Otwórz ustawienia</string>
 +    <string name="plus_update_failed">Nie można sprawdzić ani zainstalować aktualizacji. Spróbuj ponownie.</string>
++    <string name="plus_update_versions">Obecna wersja: %1$s\nNowa wersja: %2$s</string>
++    <string name="plus_update_changelog">Co nowego\n%1$s</string>
++    <string name="plus_update_download_size">Rozmiar aktualizacji: %1$s</string>
++    <string name="plus_update_download">Aktualizuj</string>
++    <string name="plus_update_later">Później</string>
++    <string name="plus_update_downloading">Pobieranie aktualizacji…</string>
++    <string name="plus_update_verifying">Weryfikacja aktualizacji…</string>
++    <string name="plus_update_progress">%1$d%%</string>
++    <string name="plus_update_retry">Spróbuj ponownie</string>
 +</resources>
 diff --git a/app/src/main/res/values-pt/plus_updates.xml b/app/src/main/res/values-pt/plus_updates.xml
 new file mode 100644
-index 000000000..624c7813f
+index 000000000..94b7f4845
 --- /dev/null
 +++ b/app/src/main/res/values-pt/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">Atualizações automáticas</string>
-+    <string name="plus_update_auto_hint">Verificar ao iniciar e transferir uma nova versão automaticamente</string>
++    <string name="plus_update_auto">Verificação automática de atualizações</string>
++    <string name="plus_update_auto_hint">Verificar se existe uma nova versão ao iniciar</string>
 +    <string name="plus_update_check">Verificar atualizações</string>
 +    <string name="plus_update_check_hint">Consultar as versões de OpenSongApp Plus no GitHub</string>
 +    <string name="plus_update_busy">Já está em curso uma verificação de atualizações.</string>
@@ -6737,9 +7349,18 @@ index 000000000..624c7813f
 +    <string name="plus_update_ready">A versão %1$s foi transferida e verificada. Instalar agora?</string>
 +    <string name="plus_update_install">Instalar atualização</string>
 +    <string name="plus_update_permission">É necessária autorização para instalar</string>
-+    <string name="plus_update_permission_explain">Permita que esta aplicação instale pacotes nas definições do Android e selecione novamente Verificar atualizações. O Android pedirá a confirmação da instalação.</string>
++    <string name="plus_update_permission_explain">Permita que esta aplicação instale pacotes nas definições do Android e regresse ao OpenSongApp Plus para continuar. O Android pedirá a confirmação da instalação.</string>
 +    <string name="plus_update_open_settings">Abrir definições</string>
 +    <string name="plus_update_failed">Não foi possível verificar ou instalar a atualização. Tente novamente.</string>
++    <string name="plus_update_versions">Versão atual: %1$s\nNova versão: %2$s</string>
++    <string name="plus_update_changelog">Novidades\n%1$s</string>
++    <string name="plus_update_download_size">Tamanho da atualização: %1$s</string>
++    <string name="plus_update_download">Atualizar</string>
++    <string name="plus_update_later">Mais tarde</string>
++    <string name="plus_update_downloading">A transferir a atualização…</string>
++    <string name="plus_update_verifying">A verificar a atualização…</string>
++    <string name="plus_update_progress">%1$d %%</string>
++    <string name="plus_update_retry">Tentar novamente</string>
 +</resources>
 diff --git a/app/src/main/res/values-ru/custom_chord_popup.xml b/app/src/main/res/values-ru/custom_chord_popup.xml
 new file mode 100644
@@ -6767,14 +7388,14 @@ index 000000000..a82bc9e1d
 +</resources>
 diff --git a/app/src/main/res/values-ru/plus_updates.xml b/app/src/main/res/values-ru/plus_updates.xml
 new file mode 100644
-index 000000000..2ab0b20b7
+index 000000000..bfaaf9057
 --- /dev/null
 +++ b/app/src/main/res/values-ru/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">Автоматическое обновление</string>
-+    <string name="plus_update_auto_hint">Проверять при запуске и автоматически загружать новую версию</string>
++    <string name="plus_update_auto">Автоматическая проверка обновлений</string>
++    <string name="plus_update_auto_hint">Проверять наличие новой версии при запуске</string>
 +    <string name="plus_update_check">Проверить обновления</string>
 +    <string name="plus_update_check_hint">Проверить релизы OpenSongApp Plus на GitHub</string>
 +    <string name="plus_update_busy">Проверка обновлений уже выполняется.</string>
@@ -6783,9 +7404,18 @@ index 000000000..2ab0b20b7
 +    <string name="plus_update_ready">Версия %1$s загружена и проверена. Установить ее сейчас?</string>
 +    <string name="plus_update_install">Установить обновление</string>
 +    <string name="plus_update_permission">Требуется разрешение на установку</string>
-+    <string name="plus_update_permission_explain">Разрешите приложению устанавливать пакеты в настройках Android, затем снова выберите «Проверить обновления». Android попросит подтвердить установку.</string>
++    <string name="plus_update_permission_explain">Разрешите приложению устанавливать пакеты в настройках Android и вернитесь в OpenSongApp Plus, чтобы продолжить. Android попросит подтвердить установку.</string>
 +    <string name="plus_update_open_settings">Открыть настройки</string>
 +    <string name="plus_update_failed">Не удалось проверить или установить обновление. Попробуйте снова.</string>
++    <string name="plus_update_versions">Текущая версия: %1$s\nНовая версия: %2$s</string>
++    <string name="plus_update_changelog">Что нового\n%1$s</string>
++    <string name="plus_update_download_size">Размер обновления: %1$s</string>
++    <string name="plus_update_download">Обновить</string>
++    <string name="plus_update_later">Позже</string>
++    <string name="plus_update_downloading">Загрузка обновления…</string>
++    <string name="plus_update_verifying">Проверка обновления…</string>
++    <string name="plus_update_progress">%1$d%%</string>
++    <string name="plus_update_retry">Повторить</string>
 +</resources>
 diff --git a/app/src/main/res/values-ru/strings.xml b/app/src/main/res/values-ru/strings.xml
 index 8a0619e9b..10361b53b 100644
@@ -6805,14 +7435,14 @@ index 8a0619e9b..10361b53b 100644
  </resources>
 diff --git a/app/src/main/res/values-si/plus_updates.xml b/app/src/main/res/values-si/plus_updates.xml
 new file mode 100644
-index 000000000..00c198232
+index 000000000..3346963f2
 --- /dev/null
 +++ b/app/src/main/res/values-si/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">ස්වයංක්‍රීය යාවත්කාලීන</string>
-+    <string name="plus_update_auto_hint">ආරම්භයේදී පරීක්ෂා කර නව අනුවාදය ස්වයංක්‍රීයව බාගන්න</string>
++    <string name="plus_update_auto">ස්වයංක්‍රීය යාවත්කාලීන පරීක්ෂාව</string>
++    <string name="plus_update_auto_hint">ආරම්භයේදී නව අනුවාදයක් තිබේදැයි පරීක්ෂා කරන්න</string>
 +    <string name="plus_update_check">යාවත්කාලීන පරීක්ෂා කරන්න</string>
 +    <string name="plus_update_check_hint">GitHub හි OpenSongApp Plus නිකුතු පරීක්ෂා කරන්න</string>
 +    <string name="plus_update_busy">යාවත්කාලීන පරීක්ෂාවක් දැනටමත් සිදුවෙමින් පවතී.</string>
@@ -6821,20 +7451,29 @@ index 000000000..00c198232
 +    <string name="plus_update_ready">%1$s අනුවාදය බාගත කර තහවුරු කර ඇත. දැන් ස්ථාපනය කරන්නද?</string>
 +    <string name="plus_update_install">යාවත්කාලීනය ස්ථාපනය කරන්න</string>
 +    <string name="plus_update_permission">ස්ථාපනය සඳහා අවසර අවශ්‍යයි</string>
-+    <string name="plus_update_permission_explain">Android සැකසුම් තුළ මෙම යෙදුමට පැකේජ ස්ථාපනය කිරීමට අවසර දෙන්න. ඉන්පසු යාවත්කාලීන පරීක්ෂා කරන්න යන්න නැවත තෝරන්න. Android ස්ථාපනය තහවුරු කරන ලෙස ඉල්ලනු ඇත.</string>
++    <string name="plus_update_permission_explain">Android සැකසුම් තුළ මෙම යෙදුමට පැකේජ ස්ථාපනය කිරීමට අවසර දී ඉදිරියට යාමට OpenSongApp Plus වෙත ආපසු එන්න. Android ස්ථාපනය තහවුරු කරන ලෙස ඉල්ලනු ඇත.</string>
 +    <string name="plus_update_open_settings">සැකසුම් විවෘත කරන්න</string>
 +    <string name="plus_update_failed">යාවත්කාලීනය පරීක්ෂා කිරීමට හෝ ස්ථාපනය කිරීමට නොහැකි විය. නැවත උත්සාහ කරන්න.</string>
++    <string name="plus_update_versions">වත්මන් අනුවාදය: %1$s\nනව අනුවාදය: %2$s</string>
++    <string name="plus_update_changelog">අලුත් දේ\n%1$s</string>
++    <string name="plus_update_download_size">යාවත්කාලීනයේ ප්‍රමාණය: %1$s</string>
++    <string name="plus_update_download">යාවත්කාලීන කරන්න</string>
++    <string name="plus_update_later">පසුව</string>
++    <string name="plus_update_downloading">යාවත්කාලීනය බාගත වෙමින්…</string>
++    <string name="plus_update_verifying">යාවත්කාලීනය තහවුරු වෙමින්…</string>
++    <string name="plus_update_progress">%1$d%%</string>
++    <string name="plus_update_retry">නැවත උත්සාහ කරන්න</string>
 +</resources>
 diff --git a/app/src/main/res/values-sr/plus_updates.xml b/app/src/main/res/values-sr/plus_updates.xml
 new file mode 100644
-index 000000000..d14018dd0
+index 000000000..baebbb7c8
 --- /dev/null
 +++ b/app/src/main/res/values-sr/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">Аутоматска ажурирања</string>
-+    <string name="plus_update_auto_hint">Провери при покретању и аутоматски преузми нову верзију</string>
++    <string name="plus_update_auto">Аутоматска провера ажурирања</string>
++    <string name="plus_update_auto_hint">Провери при покретању да ли постоји нова верзија</string>
 +    <string name="plus_update_check">Провери ажурирања</string>
 +    <string name="plus_update_check_hint">Провери издања OpenSongApp Plus на GitHub-у</string>
 +    <string name="plus_update_busy">Провера ажурирања је већ у току.</string>
@@ -6843,20 +7482,29 @@ index 000000000..d14018dd0
 +    <string name="plus_update_ready">Верзија %1$s је преузета и проверена. Желите ли да је инсталирате сада?</string>
 +    <string name="plus_update_install">Инсталирај ажурирање</string>
 +    <string name="plus_update_permission">Потребна је дозвола за инсталацију</string>
-+    <string name="plus_update_permission_explain">Дозволите овој апликацији да инсталира пакете у подешавањима Android-а, затим поново изаберите Провери ажурирања. Android ће тражити да потврдите инсталацију.</string>
++    <string name="plus_update_permission_explain">Дозволите овој апликацији да инсталира пакете у подешавањима Android-а, затим се вратите у OpenSongApp Plus да бисте наставили. Android ће тражити да потврдите инсталацију.</string>
 +    <string name="plus_update_open_settings">Отвори подешавања</string>
 +    <string name="plus_update_failed">Није могуће проверити или инсталирати ажурирање. Покушајте поново.</string>
++    <string name="plus_update_versions">Тренутна верзија: %1$s\nНова верзија: %2$s</string>
++    <string name="plus_update_changelog">Шта је ново\n%1$s</string>
++    <string name="plus_update_download_size">Величина ажурирања: %1$s</string>
++    <string name="plus_update_download">Ажурирај</string>
++    <string name="plus_update_later">Касније</string>
++    <string name="plus_update_downloading">Преузимање ажурирања…</string>
++    <string name="plus_update_verifying">Провера ажурирања…</string>
++    <string name="plus_update_progress">%1$d%%</string>
++    <string name="plus_update_retry">Покушај поново</string>
 +</resources>
 diff --git a/app/src/main/res/values-sv/plus_updates.xml b/app/src/main/res/values-sv/plus_updates.xml
 new file mode 100644
-index 000000000..58885efa8
+index 000000000..c6d922156
 --- /dev/null
 +++ b/app/src/main/res/values-sv/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">Automatiska uppdateringar</string>
-+    <string name="plus_update_auto_hint">Sök vid start och hämta en ny version automatiskt</string>
++    <string name="plus_update_auto">Automatisk uppdateringskontroll</string>
++    <string name="plus_update_auto_hint">Sök efter en ny version vid start</string>
 +    <string name="plus_update_check">Sök efter uppdateringar</string>
 +    <string name="plus_update_check_hint">Sök efter OpenSongApp Plus-versioner på GitHub</string>
 +    <string name="plus_update_busy">En uppdateringskontroll pågår redan.</string>
@@ -6865,9 +7513,18 @@ index 000000000..58885efa8
 +    <string name="plus_update_ready">Version %1$s har hämtats och verifierats. Installera den nu?</string>
 +    <string name="plus_update_install">Installera uppdateringen</string>
 +    <string name="plus_update_permission">Installationstillstånd krävs</string>
-+    <string name="plus_update_permission_explain">Tillåt den här appen att installera paket i Android-inställningarna och välj sedan Sök efter uppdateringar igen. Android ber dig bekräfta installationen.</string>
++    <string name="plus_update_permission_explain">Tillåt den här appen att installera paket i Android-inställningarna och återgå sedan till OpenSongApp Plus för att fortsätta. Android ber dig bekräfta installationen.</string>
 +    <string name="plus_update_open_settings">Öppna inställningar</string>
 +    <string name="plus_update_failed">Det gick inte att söka efter eller installera uppdateringen. Försök igen.</string>
++    <string name="plus_update_versions">Nuvarande version: %1$s\nNy version: %2$s</string>
++    <string name="plus_update_changelog">Nyheter\n%1$s</string>
++    <string name="plus_update_download_size">Uppdateringens storlek: %1$s</string>
++    <string name="plus_update_download">Uppdatera</string>
++    <string name="plus_update_later">Senare</string>
++    <string name="plus_update_downloading">Hämtar uppdatering…</string>
++    <string name="plus_update_verifying">Verifierar uppdatering…</string>
++    <string name="plus_update_progress">%1$d %%</string>
++    <string name="plus_update_retry">Försök igen</string>
 +</resources>
 diff --git a/app/src/main/res/values-uk/custom_chord_popup.xml b/app/src/main/res/values-uk/custom_chord_popup.xml
 new file mode 100644
@@ -6921,14 +7578,14 @@ index 000000000..9e826e4c5
 +</resources>
 diff --git a/app/src/main/res/values-uk/plus_updates.xml b/app/src/main/res/values-uk/plus_updates.xml
 new file mode 100644
-index 000000000..303867bac
+index 000000000..a02225764
 --- /dev/null
 +++ b/app/src/main/res/values-uk/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">Автоматичне оновлення</string>
-+    <string name="plus_update_auto_hint">Перевіряти під час запуску й автоматично завантажувати нову версію</string>
++    <string name="plus_update_auto">Автоматична перевірка оновлень</string>
++    <string name="plus_update_auto_hint">Перевіряти наявність нової версії під час запуску</string>
 +    <string name="plus_update_check">Перевірити оновлення</string>
 +    <string name="plus_update_check_hint">Перевірити релізи OpenSongApp Plus на GitHub</string>
 +    <string name="plus_update_busy">Перевірка оновлень уже триває.</string>
@@ -6937,9 +7594,18 @@ index 000000000..303867bac
 +    <string name="plus_update_ready">Версію %1$s завантажено й перевірено. Встановити її зараз?</string>
 +    <string name="plus_update_install">Встановити оновлення</string>
 +    <string name="plus_update_permission">Потрібен дозвіл на встановлення</string>
-+    <string name="plus_update_permission_explain">Дозвольте застосунку встановлювати пакети в налаштуваннях Android, а потім знову виберіть «Перевірити оновлення». Android попросить підтвердити встановлення.</string>
++    <string name="plus_update_permission_explain">Дозвольте застосунку встановлювати пакети в налаштуваннях Android і поверніться до OpenSongApp Plus, щоб продовжити. Android попросить підтвердити встановлення.</string>
 +    <string name="plus_update_open_settings">Відкрити налаштування</string>
 +    <string name="plus_update_failed">Не вдалося перевірити або встановити оновлення. Спробуйте ще раз.</string>
++    <string name="plus_update_versions">Поточна версія: %1$s\nНова версія: %2$s</string>
++    <string name="plus_update_changelog">Що нового\n%1$s</string>
++    <string name="plus_update_download_size">Розмір оновлення: %1$s</string>
++    <string name="plus_update_download">Оновити</string>
++    <string name="plus_update_later">Пізніше</string>
++    <string name="plus_update_downloading">Завантаження оновлення…</string>
++    <string name="plus_update_verifying">Перевірка оновлення…</string>
++    <string name="plus_update_progress">%1$d%%</string>
++    <string name="plus_update_retry">Повторити</string>
 +</resources>
 diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk/strings.xml
 index a90e42f6d..094fd108a 100644
@@ -9466,14 +10132,14 @@ index a90e42f6d..094fd108a 100644
  </resources>
 diff --git a/app/src/main/res/values-zh/plus_updates.xml b/app/src/main/res/values-zh/plus_updates.xml
 new file mode 100644
-index 000000000..688129a05
+index 000000000..97414b39c
 --- /dev/null
 +++ b/app/src/main/res/values-zh/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">自动更新</string>
-+    <string name="plus_update_auto_hint">启动时检查并自动下载新版本</string>
++    <string name="plus_update_auto">自动检查更新</string>
++    <string name="plus_update_auto_hint">启动时检查是否有新版本</string>
 +    <string name="plus_update_check">检查更新</string>
 +    <string name="plus_update_check_hint">在 GitHub 上检查 OpenSongApp Plus 发布版本</string>
 +    <string name="plus_update_busy">正在检查更新。</string>
@@ -9482,9 +10148,18 @@ index 000000000..688129a05
 +    <string name="plus_update_ready">版本 %1$s 已下载并验证。现在安装吗？</string>
 +    <string name="plus_update_install">安装更新</string>
 +    <string name="plus_update_permission">需要安装权限</string>
-+    <string name="plus_update_permission_explain">请在 Android 设置中允许此应用安装软件包，然后再次选择检查更新。Android 将要求您确认安装。</string>
++    <string name="plus_update_permission_explain">请在 Android 设置中允许此应用安装软件包，然后返回 OpenSongApp Plus 继续操作。Android 将要求您确认安装。</string>
 +    <string name="plus_update_open_settings">打开设置</string>
 +    <string name="plus_update_failed">无法检查或安装更新。请重试。</string>
++    <string name="plus_update_versions">当前版本：%1$s\n新版本：%2$s</string>
++    <string name="plus_update_changelog">更新内容\n%1$s</string>
++    <string name="plus_update_download_size">更新大小：%1$s</string>
++    <string name="plus_update_download">更新</string>
++    <string name="plus_update_later">稍后</string>
++    <string name="plus_update_downloading">正在下载更新…</string>
++    <string name="plus_update_verifying">正在验证更新…</string>
++    <string name="plus_update_progress">%1$d%%</string>
++    <string name="plus_update_retry">重试</string>
 +</resources>
 diff --git a/app/src/main/res/values/custom_chord_popup.xml b/app/src/main/res/values/custom_chord_popup.xml
 new file mode 100644
@@ -9556,14 +10231,14 @@ index 000000000..7bac55345
 +</resources>
 diff --git a/app/src/main/res/values/plus_updates.xml b/app/src/main/res/values/plus_updates.xml
 new file mode 100644
-index 000000000..e035a323b
+index 000000000..8c1a29212
 --- /dev/null
 +++ b/app/src/main/res/values/plus_updates.xml
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
-+    <string name="plus_update_auto">Automatic updates</string>
-+    <string name="plus_update_auto_hint">Check at launch and download a new release automatically</string>
++    <string name="plus_update_auto">Automatic update checks</string>
++    <string name="plus_update_auto_hint">Check for new releases at launch</string>
 +    <string name="plus_update_check">Check for updates</string>
 +    <string name="plus_update_check_hint">Check the OpenSongApp Plus releases on GitHub</string>
 +    <string name="plus_update_busy">An update check is already in progress.</string>
@@ -9572,9 +10247,18 @@ index 000000000..e035a323b
 +    <string name="plus_update_ready">Version %1$s is downloaded and verified. Install it now?</string>
 +    <string name="plus_update_install">Install update</string>
 +    <string name="plus_update_permission">Installation permission required</string>
-+    <string name="plus_update_permission_explain">Allow this app to install packages in Android settings, then select Check for updates again. Android will ask you to confirm installation.</string>
++    <string name="plus_update_permission_explain">Allow this app to install packages in Android settings, then return to OpenSongApp Plus to continue. Android will ask you to confirm installation.</string>
 +    <string name="plus_update_open_settings">Open settings</string>
 +    <string name="plus_update_failed">Unable to check or install the update. Please try again.</string>
++    <string name="plus_update_versions">Current version: %1$s\nNew version: %2$s</string>
++    <string name="plus_update_changelog">What’s new\n%1$s</string>
++    <string name="plus_update_download_size">Update size: %1$s</string>
++    <string name="plus_update_download">Update</string>
++    <string name="plus_update_later">Later</string>
++    <string name="plus_update_downloading">Downloading update…</string>
++    <string name="plus_update_verifying">Verifying update…</string>
++    <string name="plus_update_progress">%1$d%%</string>
++    <string name="plus_update_retry">Retry</string>
 +</resources>
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
 index 67de73459..0d95eb29f 100644
@@ -9612,10 +10296,10 @@ index 67de73459..0d95eb29f 100644
  </resources>
 diff --git a/app/src/test/java/com/garethevans/church/opensongtablet/appdata/PlusUpdaterTest.java b/app/src/test/java/com/garethevans/church/opensongtablet/appdata/PlusUpdaterTest.java
 new file mode 100644
-index 000000000..8121b7bf6
+index 000000000..e87294c57
 --- /dev/null
 +++ b/app/src/test/java/com/garethevans/church/opensongtablet/appdata/PlusUpdaterTest.java
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,99 @@
 +package com.garethevans.church.opensongtablet.appdata;
 +
 +import org.junit.Test;
@@ -9623,11 +10307,15 @@ index 000000000..8121b7bf6
 +import java.io.IOException;
 +
 +import static org.junit.Assert.assertEquals;
++import static org.junit.Assert.assertFalse;
 +import static org.junit.Assert.assertTrue;
 +
 +public class PlusUpdaterTest {
 +    private static final String HASH = "3620478c7b3767fd2064142a8d3238aecb6a50aad06c975583a3b64bec1106c6";
 +    private static final String APK = "OpenSongApp-Plus-7.0.5-plus.25.apk";
++    private static final String TAG = "v7.0.5-plus.25";
++    private static final String RELEASE_URL =
++            "https://github.com/OlegLyt/OpenSongApp-Plus/releases/download/" + TAG + "/";
 +
 +    @Test public void numericVersionOrdering() throws IOException {
 +        assertTrue(PlusUpdater.compareVersions("7.0.5-plus.25", "7.0.5-plus.9") > 0);
@@ -9652,6 +10340,63 @@ index 000000000..8121b7bf6
 +
 +    @Test(expected = IOException.class) public void rejectsDuplicateChecksum() throws IOException {
 +        PlusUpdater.checksumFor(HASH + "  " + APK + "\n" + HASH + "  " + APK, APK);
++    }
++
++    @Test public void selectOnlyStablePlusTags() {
++        assertTrue(PlusUpdater.isStableTag("v7.0.5-plus.27"));
++        assertTrue(PlusUpdater.isStableTag("v7.1.0-plus.1"));
++        assertFalse(PlusUpdater.isStableTag("v7.0.5-plus.27-rc.1"));
++        assertFalse(PlusUpdater.isStableTag("v7.0.5-custom.27"));
++        assertFalse(PlusUpdater.isStableTag("v7.0.5"));
++    }
++
++    @Test public void exactAssetNameAndLocation() {
++        assertTrue(PlusUpdater.isExpectedAsset(APK, RELEASE_URL + APK, TAG, APK));
++        assertFalse(PlusUpdater.isExpectedAsset(APK + "-source.zip", RELEASE_URL + APK + "-source.zip", TAG, APK));
++        assertTrue(PlusUpdater.isExpectedAsset("SHA256SUMS.txt", RELEASE_URL + "SHA256SUMS.txt", TAG, "SHA256SUMS.txt"));
++        assertFalse(PlusUpdater.isExpectedAsset(APK, RELEASE_URL + "different.apk", TAG, APK));
++    }
++
++    @Test public void progressHandlesKnownUnknownAndOversizedTransfers() {
++        assertEquals(0, PlusUpdater.progressPercent(0, 100));
++        assertEquals(54, PlusUpdater.progressPercent(54, 100));
++        assertEquals(100, PlusUpdater.progressPercent(100, 100));
++        assertEquals(100, PlusUpdater.progressPercent(110, 100));
++        assertEquals(-1, PlusUpdater.progressPercent(0, 0));
++        assertEquals(-1, PlusUpdater.progressPercent(40, -1));
++    }
++    private static final String NOTES =
++            "<!-- plus-notes:en -->\n\n"
++            + "### 7.0.5-plus.27\n\n- Newest English\n"
++            + "### 7.0.5-plus.26\n\n- Older English\n"
++            + "### 7.0.5-plus.25\n\n- Already installed English\n"
++            + "<!-- /plus-notes -->\n"
++            + "<!-- plus-notes:uk -->\n\n"
++            + "### 7.0.5-plus.27\n\n- Нове українською\n"
++            + "### 7.0.5-plus.26\n\n- Попереднє українською\n"
++            + "### 7.0.5-plus.25\n\n- Уже встановлено українською\n"
++            + "<!-- /plus-notes -->";
++
++    @Test public void localizedNotesCoverAllSkippedVersions() throws IOException {
++        String notes = PlusUpdater.localizedNotes(NOTES, "uk", "7.0.5-plus.25", "7.0.5-plus.27");
++        assertTrue(notes.contains("Нове українською"));
++        assertTrue(notes.contains("Попереднє українською"));
++        assertFalse(notes.contains("Уже встановлено українською"));
++        assertFalse(notes.contains("Newest English"));
++        assertTrue(notes.indexOf("7.0.5-plus.27") < notes.indexOf("7.0.5-plus.26"));
++    }
++
++    @Test public void localizedNotesHaveEnglishFallbackAndVersionBounds() throws IOException {
++        String notes = PlusUpdater.localizedNotes(NOTES, "de", "7.0.5-plus.25", "7.0.5-plus.26");
++        assertTrue(notes.contains("Older English"));
++        assertFalse(notes.contains("Newest English"));
++        assertFalse(notes.contains("Already installed English"));
++        assertFalse(notes.contains("Попереднє українською"));
++    }
++
++    @Test public void legacyReleaseBodyIsSupported() throws IOException {
++        assertTrue(PlusUpdater.localizedNotes("Legacy release information", "uk",
++                "7.0.5-plus.25", "7.0.5-plus.26").contains("Legacy release information"));
 +    }
 +}
 diff --git a/app/src/test/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFieldsTest.java b/app/src/test/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFieldsTest.java

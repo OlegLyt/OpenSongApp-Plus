@@ -46,7 +46,9 @@ jobs:
       - name: Archive exact modified source
         run: |
           cp README.md upstream/PLUS-README.md
+          cp README.uk.md upstream/PLUS-README.uk.md
           cp CHANGELOG.md upstream/PLUS-CHANGELOG.md
+          cp CHANGELOG.uk.md upstream/PLUS-CHANGELOG.uk.md
           cp THIRD_PARTY.md upstream/PLUS-THIRD-PARTY.md
           cp .github/workflows/android.yml upstream/PLUS-BUILD.yml
           cp .github/workflows/testing.yml upstream/PLUS-TESTING.yml
@@ -178,6 +180,6 @@ jobs:
           cp "$apk" "release/OpenSongApp-Plus-$version.apk"
           cp OpenSongApp-Plus-source.zip "release/OpenSongApp-Plus-$version-source.zip"
           (cd release && sha256sum *.apk *.zip > SHA256SUMS.txt)
-          printf 'OpenSongApp Plus %s - unofficial GPL-3.0 modification.\n\nSee CHANGELOG.md for changes. The modified source archive and checksums accompany the signed APK.\n' "$version" > release-notes.md
+          python tests/release_notes.py "$version" --english CHANGELOG.md --ukrainian CHANGELOG.uk.md --output release-notes.md
           gh release create "$tag" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OpenSongApp Plus $version" --notes-file release-notes.md --draft
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
