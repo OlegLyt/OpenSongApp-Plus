@@ -6,13 +6,13 @@ Licensed under [GNU General Public License version 3](LICENSE). Original copyrig
 
 ## Features
 
-Current version: **7.0.6-plus.31 (build 541)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
+Current version: **7.0.6-plus.32 (build 542)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
 
 - Capo metadata in the song list and toolbar uses the configured capo-chord color, including its brackets.
 - GitHub Releases update checks on startup or manually in About: show the installed and available versions, release changes and APK size before downloading. Users can defer updates or cancel a download, follow its progress with high-contrast controls across themes, and continue after granting Android installation permission. The downloaded APK is verified before passing it to the system installer for user confirmation. The redundant post-installation version notice is omitted; important startup warnings remain.
 - Song list title metadata follows the performance toolbar (key, capo and optional tempo).
 - Toggle filtered song sections or enable/disable filtering using page buttons, gestures or pedals; preserve the legacy Plus toggle.
-- Independent bold chords and bold, underlined, uppercase section headings; active format buttons use the theme accent and an outline, inactive buttons have no fill or outline.
+- Independent bold/italic chords and bold/italic/underlined/uppercase section headings and chorus lyrics; active format buttons use the theme accent and an outline, inactive buttons have no fill or outline.
 - Tap chords to open instrument diagrams with a theme-tinted icon matching the listen speaker and identifying the selected instrument: horizontal diagrams for guitar, ukulele, mandolin, four- and five-string banjo and cavaquinho, with multiple playable fret positions, note labels, open/muted strings and distinct synthesized instrument timbres; piano keyboard diagrams, labeled notes, chord inversions and arrow navigation. Piano chord audio uses the score player's ABCJS/FluidR3_GM acoustic grand piano samples when online, with the existing bundled piano samples as an offline fallback; guitar and both banjos use online FluidR3_GM samples and ukulele uses online FreePats tenor ukulele samples, with existing instrument-specific synthesis as fallback; mandolin and cavaquinho use approximated steel-string guitar sample profiles, not recordings of those instruments, with their existing synthesis as offline fallback. Fretted string chords use a downstroke in displayed string order with 20 ms between attacks (including offline synthesis); piano notes remain simultaneous.
 - Graphite & Amber (default), Midnight & Cyan and Charcoal & Sage themes; independently configurable UI theme.
 - Capo reminder independent of chord display, with optional five-second auto-hide.
@@ -32,7 +32,7 @@ See the pinned upstream [app build configuration](https://github.com/thebigg73/O
 ```sh
 git clone https://github.com/OlegLyt/OpenSongApp-Plus.git
 cd OpenSongApp-Plus
-git checkout v7.0.6-plus.31
+git checkout v7.0.6-plus.32
 git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
 git -C upstream checkout 528eac10fd91afe2648e37ac623aa0652fb545a1
 git -C upstream apply --check "$PWD/patches/OpenSongApp_Plus.patch"

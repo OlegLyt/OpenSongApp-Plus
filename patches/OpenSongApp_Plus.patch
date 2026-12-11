@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3028901..54faf6a 100644
+index 3028901..2e43f65 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3028901..54faf6a 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 512     // Also change in wear if we need to update that as well
 -        versionName = '7.0.6' // Also change in wear if we need to update that as well
-+        versionCode = 541     // Plus build
-+        versionName = '7.0.6-plus.31' // Plus build
++        versionCode = 542     // Plus build
++        versionName = '7.0.6-plus.32' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -1711,7 +1711,7 @@ index 0000000..67397f7
 +    }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java
-index 017f7f2..ecab295 100644
+index 017f7f2..71180e2 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java
 @@ -307,7 +307,7 @@ public class SearchSettingsAdapter extends RecyclerView.Adapter<SearchSettingsVi
@@ -1728,7 +1728,7 @@ index 017f7f2..ecab295 100644
                  // Song display advanced settings
                  new SettingItem(c.getString(R.string.song_display),c.getString(R.string.extra_settings),
 -                        Arrays.asList(display,song,songsheet,next,previous,autohide,automatic,hide,show,bold,bracket,format,lyrics,chords,chord,curly,multiline,order,presentation,pdf,section,trim,filter,filtering),
-+                        Arrays.asList(display,song,songsheet,next,previous,autohide,automatic,hide,show,bold,c.getString(R.string.bold_chords_headings),bracket,format,lyrics,chords,chord,curly,multiline,order,presentation,pdf,section,trim,filter,filtering),
++                        Arrays.asList(display,song,songsheet,next,previous,autohide,automatic,hide,show,bold,c.getString(R.string.bold_chords_headings),c.getString(R.string.plus_format_chords_italic),c.getString(R.string.plus_format_headings_italic),c.getString(R.string.plus_format_chorus_bold),c.getString(R.string.plus_format_chorus_italic),c.getString(R.string.plus_format_chorus_underline),c.getString(R.string.plus_format_chorus_uppercase),bracket,format,lyrics,chords,chord,curly,multiline,order,presentation,pdf,section,trim,filter,filtering),
                          c.getString(R.string.deeplink_display_extra),
                          settings+"/"+display+"/"+c.getString(R.string.song_display)),
  
@@ -4158,7 +4158,7 @@ index 0000000..fe182a3
 +    }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java
-index 16baeca..e5eb514 100644
+index 16baeca..c0fbc16 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java
 @@ -1,6 +1,9 @@
@@ -4187,21 +4187,29 @@ index 16baeca..e5eb514 100644
  
  public class DisplayExtraFragment extends Fragment {
  
-@@ -97,7 +102,12 @@ public class DisplayExtraFragment extends Fragment {
+@@ -97,8 +102,19 @@ public class DisplayExtraFragment extends Fragment {
          myView.onscreenAutoscrollHide.setChecked(getChecked("onscreenAutoscrollHide",true));
          myView.onscreenCapoHide.setChecked(getChecked("onscreenCapoHide", true));
          myView.onscreenPadHide.setChecked(getChecked("onscreenPadHide",true));
 -        myView.boldChordsHeadings.setChecked(getChecked("displayBoldChordsHeadings",false));
+-        myView.boldChorus.setChecked(getChecked("displayBoldChorus",false));
 +        boolean legacyBold = getChecked("displayBoldChordsHeadings",false);
 +        prepareFormatButton(myView.formatChordsBold, getChecked("displayBoldChords", legacyBold));
 +        prepareFormatButton(myView.formatHeadingsBold, getChecked("displayBoldHeadings", legacyBold));
 +        prepareFormatButton(myView.formatHeadingsUnderline, getChecked("displayUnderlineHeadings", true));
 +        prepareFormatButton(myView.formatHeadingsUppercase, getChecked("displayUppercaseHeadings", false));
 +        myView.formatHeadingsUnderline.setPaintFlags(myView.formatHeadingsUnderline.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
-         myView.boldChorus.setChecked(getChecked("displayBoldChorus",false));
++        prepareFormatButton(myView.formatChordsItalic, getChecked("displayItalicChords", false));
++        prepareFormatButton(myView.formatHeadingsItalic, getChecked("displayItalicHeadings", false));
++        prepareFormatButton(myView.formatChorusBold, getChecked("displayBoldChorus", false));
++        prepareFormatButton(myView.formatChorusItalic, getChecked("displayItalicChorus", false));
++        prepareFormatButton(myView.formatChorusUnderline, getChecked("displayUnderlineChorus", false));
++        prepareFormatButton(myView.formatChorusUppercase, getChecked("displayUppercaseChorus", false));
++        myView.formatChorusUnderline.setPaintFlags(myView.formatChorusUnderline.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
          myView.showChords.setChecked(getChecked("displayChords",true));
          myView.showLyrics.setChecked(getChecked("displayLyrics",true));
-@@ -206,11 +216,10 @@ public class DisplayExtraFragment extends Fragment {
+         myView.hideInlineMidi.setChecked(getChecked("hideInlineMidi",false));
+@@ -206,16 +222,16 @@ public class DisplayExtraFragment extends Fragment {
              updateBooleanPreference("onscreenPadHide", isChecked, null);
              mainActivityInterface.updateOnScreenInfo("setpreferences");
          });
@@ -4210,14 +4218,25 @@ index 16baeca..e5eb514 100644
 -            mainActivityInterface.getProcessSong().updateProcessingPreferences();
 -            displayInterface.updateDisplay("setSongContentPrefs");
 -        });
+-        myView.boldChorus.setOnCheckedChangeListener((buttonView, isChecked) -> {
+-            updateBooleanPreference("displayBoldChorus", isChecked, null);
+-            mainActivityInterface.getProcessSong().updateProcessingPreferences();
+-            displayInterface.updateDisplay("setSongContentPrefs");
+-        });
 +        bindFormatButton(myView.formatChordsBold, "displayBoldChords");
 +        bindFormatButton(myView.formatHeadingsBold, "displayBoldHeadings");
 +        bindFormatButton(myView.formatHeadingsUnderline, "displayUnderlineHeadings");
 +        bindFormatButton(myView.formatHeadingsUppercase, "displayUppercaseHeadings");
-         myView.boldChorus.setOnCheckedChangeListener((buttonView, isChecked) -> {
-             updateBooleanPreference("displayBoldChorus", isChecked, null);
++        bindFormatButton(myView.formatChordsItalic, "displayItalicChords");
++        bindFormatButton(myView.formatHeadingsItalic, "displayItalicHeadings");
++        bindFormatButton(myView.formatChorusBold, "displayBoldChorus");
++        bindFormatButton(myView.formatChorusItalic, "displayItalicChorus");
++        bindFormatButton(myView.formatChorusUnderline, "displayUnderlineChorus");
++        bindFormatButton(myView.formatChorusUppercase, "displayUppercaseChorus");
+         myView.showChords.setOnCheckedChangeListener((buttonView, isChecked) -> {
+             updateBooleanPreference("displayChords",isChecked,null);
              mainActivityInterface.getProcessSong().updateProcessingPreferences();
-@@ -330,6 +339,28 @@ public class DisplayExtraFragment extends Fragment {
+@@ -330,6 +346,28 @@ public class DisplayExtraFragment extends Fragment {
          myView.pdfHorizontal.setOnCheckedChangeListener((compoundButton, b) -> mainActivityInterface.getPreferences().setMyPreferenceBoolean("pdfLandscapeView", b));
      }
  
@@ -4751,7 +4770,7 @@ index 3d5edec..8931d2b 100644
              mainActivityInterface.getMainHandler().post(() -> songListAdapter.notifyDataSetChanged());
          }
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
-index 63dd286..3ea4325 100644
+index 63dd286..119f3b5 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
 @@ -44,6 +44,7 @@ import com.bumptech.glide.Glide;
@@ -4762,7 +4781,7 @@ index 63dd286..3ea4325 100644
  import com.garethevans.church.opensongtablet.abcnotation.InlineAbcObject;
  import com.garethevans.church.opensongtablet.customviews.MyMaterialEditText;
  import com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView;
-@@ -79,7 +80,10 @@ public class ProcessSong {
+@@ -79,8 +80,16 @@ public class ProcessSong {
      private boolean addSectionSpace;
      //private boolean addSectionBox;
      private boolean blockShadow;
@@ -4772,9 +4791,15 @@ index 63dd286..3ea4325 100644
 +    private boolean displayUnderlineHeadings;
 +    private boolean displayUppercaseHeadings;
      private boolean displayBoldChorus;
++    private boolean displayItalicChords;
++    private boolean displayItalicHeadings;
++    private boolean displayItalicChorus;
++    private boolean displayUnderlineChorus;
++    private boolean displayUppercaseChorus;
      private boolean displayChords;
      private boolean displayLyrics;
-@@ -138,7 +142,12 @@ public class ProcessSong {
+     private boolean displayCapoChords;
+@@ -138,8 +147,18 @@ public class ProcessSong {
          displayChordDiagrams = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayChordDiagrams",false);
          displayChords = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayChords", true);
          displayLyrics = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayLyrics", true);
@@ -4786,9 +4811,48 @@ index 63dd286..3ea4325 100644
 +        displayUnderlineHeadings = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayUnderlineHeadings", true);
 +        displayUppercaseHeadings = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayUppercaseHeadings", false);
          displayBoldChorus = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayBoldChorus",false);
++        displayItalicChords = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayItalicChords", false);
++        displayItalicHeadings = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayItalicHeadings", false);
++        displayItalicChorus = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayItalicChorus", false);
++        displayUnderlineChorus = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayUnderlineChorus", false);
++        displayUppercaseChorus = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayUppercaseChorus", false);
          songAutoScale = mainActivityInterface.getPreferences().getMyPreferenceString("songAutoScale", "W");
          songAutoScaleColumnMaximise = mainActivityInterface.getPreferences().getMyPreferenceBoolean("songAutoScaleColumnMaximise", true);
-@@ -1495,6 +1504,9 @@ public class ProcessSong {
+         songAutoScaleOverrideFull = mainActivityInterface.getPreferences().getMyPreferenceBoolean("songAutoScaleOverrideFull", true);
+@@ -1191,7 +1210,7 @@ public class ProcessSong {
+     }
+ 
+     private TableLayout groupTable(Song thisSong, String string, int lyricColor, int multilingualColor, int chordColor, int capoColor,
+-                                   int highlightChordColor, boolean presentation, boolean boldText, boolean asPDF) {
++                                   int highlightChordColor, boolean presentation, boolean isChorus, boolean asPDF) {
+         TableLayout tableLayout = newTableLayout();
+         tableLayout.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+         //tableLayout.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+@@ -1433,9 +1452,8 @@ public class ProcessSong {
+                                     }
+                                 }
+                                 SpannableStringBuilder spannableString = getSpannableBracketString(str);
+-                                if (boldText) {
+-                                    textView.setPaintFlags(textView.getPaintFlags() | Paint.FAKE_BOLD_TEXT_FLAG);
+-                                    textView.setTypeface(textView.getTypeface(),Typeface.BOLD);
++                                if (isChorus) {
++                                    formatChorusLyrics(textView);
+                                 }
+                                 textView.setText(spannableString);
+                                 if (linetype.equals("lyric")) {
+@@ -1462,9 +1480,8 @@ public class ProcessSong {
+                                 }
+ 
+                                 SpannableStringBuilder spannableString = getSpannableBracketString(str);
+-                                if (boldText) {
+-                                    textView.setPaintFlags(textView.getPaintFlags() | Paint.FAKE_BOLD_TEXT_FLAG);
+-                                    textView.setTypeface(textView.getTypeface(), Typeface.BOLD);
++                                if (isChorus && displayBoldChorus) {
++                                    SongTextFormatting.apply(textView, true, false, false, false);
+                                 }
+                                 textView.setText(spannableString);
+                                 // Comment line with chords above still needs comment background
+@@ -1495,6 +1512,9 @@ public class ProcessSong {
                      } else if (chordLayout != null) {
                          rowViews.add(chordLayout);
                      } else if (textView != null) {
@@ -4798,17 +4862,33 @@ index 63dd286..3ea4325 100644
                          rowViews.add(textView);
                      }
  
-@@ -2280,7 +2292,8 @@ public class ProcessSong {
+@@ -2222,7 +2242,7 @@ public class ProcessSong {
+     private MyMaterialSimpleTextView lineText(Song thisSong, String linetype,
+                               String string, Typeface typeface, float size, int color,
+                               int highlightHeadingColor, int highlightChordColor,
+-                              boolean presentation, boolean boldText) {
++                              boolean presentation, boolean isChorus) {
+         MyMaterialSimpleTextView textView = newTextView(presentation, linetype, typeface, size, color);
+         textView.setGravity(Gravity.START);
+         boolean applyFixExcessSpaces = (trimWordSpacing || presentation ||
+@@ -2280,9 +2300,13 @@ public class ProcessSong {
                  }
              }
          }
 -        if (boldText) {
-+        // The chorus-text emphasis must not override independently selected chord/heading formatting.
-+        if (boldText && !linetype.equals("heading") && !linetype.equals("chord") && !linetype.equals("capoline")) {
-             textView.setPaintFlags(textView.getPaintFlags() | Paint.FAKE_BOLD_TEXT_FLAG);
-             textView.setTypeface(textView.getTypeface(),Typeface.BOLD);
+-            textView.setPaintFlags(textView.getPaintFlags() | Paint.FAKE_BOLD_TEXT_FLAG);
+-            textView.setTypeface(textView.getTypeface(),Typeface.BOLD);
++        // Chorus formatting is independent of chord and heading formatting.
++        if (isChorus && (linetype.equals("lyric") || linetype.equals("multilingual"))) {
++            formatChorusLyrics(textView);
++        } else if (isChorus && displayBoldChorus && !linetype.equals("heading") &&
++                !linetype.equals("chord") && !linetype.equals("capoline")) {
++            // Preserve legacy bold emphasis for comments and other non-lyric lines.
++            SongTextFormatting.apply(textView, true, false, false, false);
          }
-@@ -2461,6 +2474,7 @@ public class ProcessSong {
+         return textView;
+     }
+@@ -2461,6 +2485,7 @@ public class ProcessSong {
          // 6. Prepare for double new line section split - needed for all except scripture or performance primary (not presentation) screen
          String doubleNewlineSplit = "\n\n";
          if (!song.getFolder().contains(c.getResources().getString(R.string.scripture)) &&
@@ -4816,17 +4896,123 @@ index 63dd286..3ea4325 100644
                  !(mainActivityInterface.getMode().equals(c.getString(R.string.mode_performance)) && !presentation) &&
                  !(mainActivityInterface.getMode().equals(c.getString(R.string.mode_hybrid)) && !presentation)) {
              doubleNewlineSplit = "§";
-@@ -2953,6 +2967,9 @@ public class ProcessSong {
+@@ -2778,7 +2803,7 @@ public class ProcessSong {
+                     song.addInlineMidiMessage(sect,midiString.toString());
+                 }
+ 
+-                boolean isChorusBold = false;
++                boolean isChorus = false;
+                 section = section.replace(columnbreak_string,"");
+                 if (trimSections) {
+                     // IV - End trim only as a section may start with a lyric line and have no header
+@@ -2809,6 +2834,9 @@ public class ProcessSong {
+                             boolean clearedCurlyText = false;
+                             if (presentation && !performancePresentation) {
+                                 if (notLyricOrChord) {
++                                    if (l == 0 && linetype.equals("heading")) {
++                                        isChorus = getBGColor(line)[1] == 1;
++                                    }
+                                     // Do not use these lines with the second screen
+                                     continue;
+                                 } else if (curlyBrackets) {
+@@ -2829,14 +2857,14 @@ public class ProcessSong {
+                                 int[] colors = getBGColor(line);
+                                 backgroundColor = colors[0];
+                                 if (l==0) {
+-                                    isChorusBold = colors[1]==1 && displayBoldChorus;
++                                    isChorus = colors[1]==1;
+                                     overallBackgroundColor = backgroundColor;
+                                 }
+                             } else if (asPDF) {
+                                 int[] colors = getPdfBGColor(line);
+                                 backgroundColor = colors[0];
+                                 if (l==0) {
+-                                    isChorusBold = colors[1]==1 && displayBoldChorus;
++                                    isChorus = colors[1]==1;
+                                     overallBackgroundColor = backgroundColor;
+                                 }
+                             }
+@@ -2863,7 +2891,7 @@ public class ProcessSong {
+                                             mainActivityInterface.getMyThemeColors().getPdfChordsColor(),
+                                             mainActivityInterface.getMyThemeColors().getPdfCapoColor(),
+                                             mainActivityInterface.getMyThemeColors().getPdfHighlightChordColor(),
+-                                            false, isChorusBold,true));
++                                            false, isChorus,true));
+                                 } else if (presentation && !performancePresentation) {
+                                     linearLayout.addView(groupTable(song, line,
+                                             mainActivityInterface.getMyThemeColors().getPresoFontColor(),
+@@ -2871,7 +2899,7 @@ public class ProcessSong {
+                                             mainActivityInterface.getMyThemeColors().getPresoChordColor(),
+                                             mainActivityInterface.getMyThemeColors().getPresoCapoColor(),
+                                             mainActivityInterface.getMyThemeColors().getHighlightChordColor(),
+-                                            true, isChorusBold,false));
++                                            true, isChorus,false));
+                                 } else {
+                                     TableLayout tl = groupTable(song, line,
+                                             mainActivityInterface.getMyThemeColors().getLyricsTextColor(),
+@@ -2879,7 +2907,7 @@ public class ProcessSong {
+                                             mainActivityInterface.getMyThemeColors().getLyricsChordsColor(),
+                                             mainActivityInterface.getMyThemeColors().getLyricsCapoColor(),
+                                             mainActivityInterface.getMyThemeColors().getHighlightChordColor(),
+-                                            presentation,isChorusBold,false);
++                                            presentation,isChorus,false);
+                                     tl.setBackgroundColor(backgroundColor);
+                                     linearLayout.addView(tl);
+                                 }
+@@ -2904,7 +2932,7 @@ public class ProcessSong {
+                                             MyMaterialSimpleTextView tv = lineText(song, "comment", ";" + c.getString(R.string.abc_not_available), typeface, size, textColor,
+                                                     mainActivityInterface.getMyThemeColors().getHighlightHeadingColor(),
+                                                     mainActivityInterface.getMyThemeColors().getHighlightChordColor(),
+-                                                    true, isChorusBold);
++                                                    true, isChorus);
+                                             tv.setGravity(gravityToUseForRtl);
+                                             linearLayout.addView(tv);
+ 
+@@ -2930,7 +2958,7 @@ public class ProcessSong {
+                                             TextView tv = lineText(song, "comment", ";"+c.getString(R.string.abc_not_available), typeface, size, textColor,
+                                                     mainActivityInterface.getMyThemeColors().getHighlightHeadingColor(),
+                                                     mainActivityInterface.getMyThemeColors().getHighlightChordColor(),
+-                                                    true,isChorusBold);
++                                                    true,isChorus);
+                                             linearLayout.addView(tv);
+                                         }*/
+                                         }
+@@ -2952,7 +2980,10 @@ public class ProcessSong {
+                                     MyMaterialSimpleTextView tv = lineText(song, linetype, line, typeface,
                                              size, textColor,
                                              mainActivityInterface.getMyThemeColors().getHighlightHeadingColor(),
-                                             mainActivityInterface.getMyThemeColors().getHighlightChordColor(), performancePresentation, isChorusBold);
+-                                            mainActivityInterface.getMyThemeColors().getHighlightChordColor(), performancePresentation, isChorusBold);
++                                            mainActivityInterface.getMyThemeColors().getHighlightChordColor(), performancePresentation, isChorus);
 +                                    if (linetype.equals("chord") || linetype.equals("capoline")) {
 +                                        tv.setTag(R.id.custom_chord_popup_target, Boolean.TRUE);
 +                                    }
                                      tv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
                                      tv.setBackgroundColor(backgroundColor);
                                      tv.setGravity(gravityToUseForRtl);
-@@ -3180,17 +3197,19 @@ public class ProcessSong {
+@@ -2971,11 +3002,11 @@ public class ProcessSong {
+                                                 size, textColor,
+                                                 mainActivityInterface.getMyThemeColors().getPdfHighlightHeadingColor(),
+                                                 mainActivityInterface.getMyThemeColors().getPdfHighlightChordColor(),
+-                                                presentation, isChorusBold));
++                                                presentation, isChorus));
+                                     } else {
+                                         linearLayout.addView(lineText(song, linetype, line, typeface,
+                                                 size, textColor, Color.TRANSPARENT, Color.TRANSPARENT,
+-                                                presentation, isChorusBold));
++                                                presentation, isChorus));
+                                     }
+                                 }
+                             }
+@@ -2990,7 +3021,7 @@ public class ProcessSong {
+                             sect != (song.getPresoOrderSongSections().size() - 1)) {
+                         linearLayout.addView(lineText(song, "lyric", "", getTypeface(false, "lyric"),
+                                 getFontSize("lyric") / 2, Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT,
+-                                false, isChorusBold));
++                                false, isChorus));
+                     }
+ 
+ 
+@@ -3180,24 +3211,24 @@ public class ProcessSong {
          textView.setTypeface(typeface);
          textView.setTextColor(color);
          textView.setIncludeFontPadding(false);
@@ -4836,24 +5022,35 @@ index 63dd286..3ea4325 100644
 -                textView.setPaintFlags(textView.getPaintFlags() | Paint.FAKE_BOLD_TEXT_FLAG | Paint.UNDERLINE_TEXT_FLAG);
 -                textView.setTypeface(textView.getTypeface(), Typeface.BOLD);
 -            } else {
+-                textView.setPaintFlags(textView.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+-            }
+-        }
+-        if (((linetype.equals("chord") || linetype.equals("capoline")) && displayBoldChordsHeadings) ||
+-                (presentation && mainActivityInterface.getPresenterSettings().getPresoLyricsBold())) {
+-            // IV - Fake bold will be applied if the font does not support bold
+-            textView.setPaintFlags(textView.getPaintFlags() | Paint.FAKE_BOLD_TEXT_FLAG);
+-            textView.setTypeface(textView.getTypeface(), Typeface.BOLD);
 +        boolean headingLine = linetype.equals("heading");
 +        boolean chordLine = linetype.equals("chord") || linetype.equals("capoline");
 +        if (headingLine) {
-+            if (displayUnderlineHeadings) {
-                 textView.setPaintFlags(textView.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
-             }
-+            // Transform only the displayed TextView; do not change lyric or section identifiers.
-+            if (displayUppercaseHeadings) {
-+                textView.setAllCaps(true);
-+            }
++            SongTextFormatting.apply(textView, displayBoldHeadings, displayItalicHeadings,
++                    displayUnderlineHeadings, displayUppercaseHeadings);
++        } else if (chordLine) {
++            SongTextFormatting.apply(textView, displayBoldChords, displayItalicChords, false, false);
++        } else if (presentation && mainActivityInterface.getPresenterSettings().getPresoLyricsBold()) {
++            SongTextFormatting.apply(textView, true, false, false, false);
          }
--        if (((linetype.equals("chord") || linetype.equals("capoline")) && displayBoldChordsHeadings) ||
--                (presentation && mainActivityInterface.getPresenterSettings().getPresoLyricsBold())) {
-+        if ((headingLine && displayBoldHeadings) || (chordLine && displayBoldChords) ||
-+                (!headingLine && !chordLine && presentation && mainActivityInterface.getPresenterSettings().getPresoLyricsBold())) {
-             // IV - Fake bold will be applied if the font does not support bold
-             textView.setPaintFlags(textView.getPaintFlags() | Paint.FAKE_BOLD_TEXT_FLAG);
-             textView.setTypeface(textView.getTypeface(), Typeface.BOLD);
+         return textView;
+     }
+ 
++    private void formatChorusLyrics(MyMaterialSimpleTextView textView) {
++        SongTextFormatting.apply(textView, displayBoldChorus, displayItalicChorus,
++                displayUnderlineChorus, displayUppercaseChorus);
++    }
++
+     private MyMaterialSimpleTextView getTextView(String linetype, float size) {
+         MyMaterialSimpleTextView textView = new MyMaterialSimpleTextView(c);
+         textView.setGravity(gravityToUseForRtl);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongActionsMenuFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongActionsMenuFragment.java
 index 76f3d6d..8cc6811 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongActionsMenuFragment.java
@@ -4879,6 +5076,47 @@ index aade344..5fd54ce 100644
          }
  
          keyCapoTempo = keyCapoTempo.trim().replaceFirst("\\| ","");
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTextFormatting.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTextFormatting.java
+new file mode 100644
+index 0000000..049b2d5
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTextFormatting.java
+@@ -0,0 +1,35 @@
++package com.garethevans.church.opensongtablet.songprocessing;
++
++import android.graphics.Paint;
++import android.graphics.Typeface;
++import android.widget.TextView;
++
++/** Adds independently selected display styles to a freshly created song text view. */
++public final class SongTextFormatting {
++    private SongTextFormatting() {}
++
++    public static void apply(TextView view, boolean bold, boolean italic, boolean underline, boolean uppercase) {
++        if (bold || italic) {
++            Typeface face = view.getTypeface();
++            int style = face == null ? Typeface.NORMAL : face.getStyle();
++            if (bold) {
++                style |= Typeface.BOLD;
++            }
++            if (italic) {
++                style |= Typeface.ITALIC;
++            }
++            view.setTypeface(face, style);
++            // Preserve synthetic bold when a chosen downloadable font lacks a bold face.
++            if (bold) {
++                view.setPaintFlags(view.getPaintFlags() | Paint.FAKE_BOLD_TEXT_FLAG);
++            }
++        }
++        if (underline) {
++            view.setPaintFlags(view.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
++        }
++        if (uppercase) {
++            // Transform only this view; original text/spans and song data are not edited.
++            view.setAllCaps(true);
++        }
++    }
++}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFields.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFields.java
 new file mode 100644
 index 0000000..42509cc
@@ -5405,7 +5643,7 @@ index 70bfcf3..6c85940 100644
                  android:layout_width="match_parent"
                  android:layout_height="wrap_content"
 diff --git a/app/src/main/res/layout/settings_display_extra.xml b/app/src/main/res/layout/settings_display_extra.xml
-index 04a209b..4bf2e40 100644
+index 04a209b..3a79c77 100644
 --- a/app/src/main/res/layout/settings_display_extra.xml
 +++ b/app/src/main/res/layout/settings_display_extra.xml
 @@ -31,7 +31,7 @@
@@ -5444,7 +5682,7 @@ index 04a209b..4bf2e40 100644
  
              <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
                  android:id="@+id/prevNextTextButtons"
-@@ -124,14 +124,91 @@
+@@ -124,23 +124,186 @@
                  android:layout_marginTop="16dp"
                  android:text="@string/song_display" />
  
@@ -5462,7 +5700,9 @@ index 04a209b..4bf2e40 100644
 +                android:layout_marginTop="4dp"
 +                android:gravity="center_vertical"
 +                android:orientation="horizontal">
-+
+ 
+-            <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
+-                android:id="@+id/boldChorus"
 +                <com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView
 +                    android:layout_width="0dp"
 +                    android:layout_height="wrap_content"
@@ -5482,11 +5722,28 @@ index 04a209b..4bf2e40 100644
 +                    android:textStyle="bold"
 +                    android:contentDescription="@string/plus_format_chords_bold" />
 +
++                <com.garethevans.church.opensongtablet.customviews.MyMaterialButton
++                    android:id="@+id/formatChordsItalic"
++                    android:layout_width="48dp"
++                    android:layout_height="48dp"
++                    android:layout_marginStart="4dp"
++                    android:minWidth="0dp"
++                    android:minHeight="0dp"
++                    android:padding="0dp"
++                    android:text="@string/plus_format_i"
++                    android:textSize="16sp"
++                    android:textStyle="italic"
++                    android:contentDescription="@string/plus_format_chords_italic" />
++
 +            </LinearLayout>
 +
 +            <LinearLayout
-+                android:layout_width="match_parent"
-+                android:layout_height="wrap_content"
+                 android:layout_width="match_parent"
+                 android:layout_height="wrap_content"
+-                android:layout_marginTop="8dp"
+-                android:layout_marginBottom="8dp"
+-                android:text="@string/bold_chorus"
+-                android:hint="@string/appearance_change"/>
 +                android:layout_marginStart="16dp"
 +                android:layout_marginEnd="16dp"
 +                android:layout_marginTop="4dp"
@@ -5511,6 +5768,19 @@ index 04a209b..4bf2e40 100644
 +                    android:textSize="16sp"
 +                    android:textStyle="bold"
 +                    android:contentDescription="@string/plus_format_headings_bold" />
++
++                <com.garethevans.church.opensongtablet.customviews.MyMaterialButton
++                    android:id="@+id/formatHeadingsItalic"
++                    android:layout_width="48dp"
++                    android:layout_height="48dp"
++                    android:layout_marginStart="4dp"
++                    android:minWidth="0dp"
++                    android:minHeight="0dp"
++                    android:padding="0dp"
++                    android:text="@string/plus_format_i"
++                    android:textSize="16sp"
++                    android:textStyle="italic"
++                    android:contentDescription="@string/plus_format_headings_italic" />
 +
 +                <com.garethevans.church.opensongtablet.customviews.MyMaterialButton
 +                    android:id="@+id/formatHeadingsUnderline"
@@ -5539,9 +5809,78 @@ index 04a209b..4bf2e40 100644
 +                    android:contentDescription="@string/plus_format_headings_uppercase" />
 +
 +            </LinearLayout>
++
++            <LinearLayout
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:layout_marginStart="16dp"
++                android:layout_marginEnd="16dp"
++                android:layout_marginTop="4dp"
++                android:gravity="center_vertical"
++                android:orientation="horizontal">
++
++                <com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView
++                    android:layout_width="0dp"
++                    android:layout_height="wrap_content"
++                    android:layout_weight="1"
++                    android:text="@string/chorus" />
++
++                <com.garethevans.church.opensongtablet.customviews.MyMaterialButton
++                    android:id="@+id/formatChorusBold"
++                    android:layout_width="48dp"
++                    android:layout_height="48dp"
++                    android:layout_marginStart="4dp"
++                    android:minWidth="0dp"
++                    android:minHeight="0dp"
++                    android:padding="0dp"
++                    android:text="@string/plus_format_b"
++                    android:textSize="16sp"
++                    android:textStyle="bold"
++                    android:contentDescription="@string/plus_format_chorus_bold" />
++
++                <com.garethevans.church.opensongtablet.customviews.MyMaterialButton
++                    android:id="@+id/formatChorusItalic"
++                    android:layout_width="48dp"
++                    android:layout_height="48dp"
++                    android:layout_marginStart="4dp"
++                    android:minWidth="0dp"
++                    android:minHeight="0dp"
++                    android:padding="0dp"
++                    android:text="@string/plus_format_i"
++                    android:textSize="16sp"
++                    android:textStyle="italic"
++                    android:contentDescription="@string/plus_format_chorus_italic" />
++
++                <com.garethevans.church.opensongtablet.customviews.MyMaterialButton
++                    android:id="@+id/formatChorusUnderline"
++                    android:layout_width="48dp"
++                    android:layout_height="48dp"
++                    android:layout_marginStart="4dp"
++                    android:minWidth="0dp"
++                    android:minHeight="0dp"
++                    android:padding="0dp"
++                    android:text="@string/plus_format_u"
++                    android:textSize="16sp"
++                    android:textStyle="normal"
++                    android:contentDescription="@string/plus_format_chorus_underline" />
++
++                <com.garethevans.church.opensongtablet.customviews.MyMaterialButton
++                    android:id="@+id/formatChorusUppercase"
++                    android:layout_width="48dp"
++                    android:layout_height="48dp"
++                    android:layout_marginStart="4dp"
++                    android:minWidth="0dp"
++                    android:minHeight="0dp"
++                    android:padding="0dp"
++                    android:text="@string/plus_format_aa"
++                    android:textSize="16sp"
++                    android:textStyle="normal"
++                    android:contentDescription="@string/plus_format_chorus_uppercase" />
++
++            </LinearLayout>
  
              <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
-                 android:id="@+id/boldChorus"
+                 android:id="@+id/showChords"
 diff --git a/app/src/main/res/layout/settings_songactions.xml b/app/src/main/res/layout/settings_songactions.xml
 index 649b2f5..8e5bcfa 100644
 --- a/app/src/main/res/layout/settings_songactions.xml
@@ -7917,10 +8256,10 @@ index 0000000..407f5d9
 +</resources>
 diff --git a/app/src/main/res/values-uk/plus_format.xml b/app/src/main/res/values-uk/plus_format.xml
 new file mode 100644
-index 0000000..a64bf65
+index 0000000..56848e2
 --- /dev/null
 +++ b/app/src/main/res/values-uk/plus_format.xml
-@@ -0,0 +1,8 @@
+@@ -0,0 +1,14 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="plus_format_headings">Заголовки</string>
@@ -7928,6 +8267,12 @@ index 0000000..a64bf65
 +    <string name="plus_format_headings_bold">Заголовки жирним шрифтом</string>
 +    <string name="plus_format_headings_underline">Підкреслення заголовків</string>
 +    <string name="plus_format_headings_uppercase">Заголовки великими літерами</string>
++    <string name="plus_format_chords_italic">Акорди курсивом</string>
++    <string name="plus_format_headings_italic">Заголовки курсивом</string>
++    <string name="plus_format_chorus_bold">Приспів жирним шрифтом</string>
++    <string name="plus_format_chorus_italic">Приспів курсивом</string>
++    <string name="plus_format_chorus_underline">Підкреслення приспіву</string>
++    <string name="plus_format_chorus_uppercase">Приспів великими літерами</string>
 +</resources>
 diff --git a/app/src/main/res/values-uk/plus_localization.xml b/app/src/main/res/values-uk/plus_localization.xml
 new file mode 100644
@@ -10565,10 +10910,10 @@ index c5d5899..0000000
 \ No newline at end of file
 diff --git a/app/src/main/res/values/plus_format.xml b/app/src/main/res/values/plus_format.xml
 new file mode 100644
-index 0000000..5791c59
+index 0000000..5bc6b74
 --- /dev/null
 +++ b/app/src/main/res/values/plus_format.xml
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,19 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources xmlns:tools="http://schemas.android.com/tools">
 +    <!-- New Plus formatting controls are localized in English and Ukrainian; other locales use English fallback until translated. -->
@@ -10580,6 +10925,13 @@ index 0000000..5791c59
 +    <string name="plus_format_headings_bold" tools:ignore="MissingTranslation">Bold headings</string>
 +    <string name="plus_format_headings_underline" tools:ignore="MissingTranslation">Underline headings</string>
 +    <string name="plus_format_headings_uppercase" tools:ignore="MissingTranslation">Uppercase headings</string>
++    <string name="plus_format_i" translatable="false">I</string>
++    <string name="plus_format_chords_italic" tools:ignore="MissingTranslation">Italic chords</string>
++    <string name="plus_format_headings_italic" tools:ignore="MissingTranslation">Italic headings</string>
++    <string name="plus_format_chorus_bold" tools:ignore="MissingTranslation">Bold chorus lyrics</string>
++    <string name="plus_format_chorus_italic" tools:ignore="MissingTranslation">Italic chorus lyrics</string>
++    <string name="plus_format_chorus_underline" tools:ignore="MissingTranslation">Underline chorus lyrics</string>
++    <string name="plus_format_chorus_uppercase" tools:ignore="MissingTranslation">Uppercase chorus lyrics</string>
 +</resources>
 diff --git a/app/src/main/res/values/plus_localization.xml b/app/src/main/res/values/plus_localization.xml
 new file mode 100644

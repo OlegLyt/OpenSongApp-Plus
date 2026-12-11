@@ -68,3 +68,7 @@ The full update transaction still requires physical-device validation: offer an 
 The static and CI helper validation is executable locally. Android Lint, JVM and emulator execution must be confirmed from actual GitHub Actions runs; source review alone does not establish a pass.
 
 The startup-alert regression test verifies that an installed update alone does not trigger the information sheet, that an upgrade still requires indexing until successful boot, and that backup, Google Play Services and moved-song alert sources remain available.
+
+### Song text formatting
+
+The Android instrumentation overlay checks the real text formatter and song-line renderer: combined bold and italic styles, underlining and uppercase transformation without modifying original lyrics/spans, unchanged chord notation, independent chorus and heading preferences, and compatibility with legacy bold settings. The tests exercise Android text rendering properties, not visual inspection on a physical phone.
