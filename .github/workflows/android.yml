@@ -136,7 +136,7 @@ jobs:
           # Compare the actual manifest to the exact validated source version.
           EXPECTED_NAME=$(sed -nE "s/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*'([^']+)'.*/\1/p" upstream/app/build.gradle)
           EXPECTED_CODE=$(sed -nE "s/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p" upstream/app/build.gradle)
-          [[ "$EXPECTED_NAME" =~ ^7\.0\.5-plus\.([0-9]+)$ ]]
+          [[ "$EXPECTED_NAME" =~ ^7\.0\.6-plus\.([0-9]+)$ ]]
           [[ "$EXPECTED_CODE" == "$((510 + BASH_REMATCH[1]))" ]]
           printf '%s\n' "$BADGING" | sed -n '1p' | grep -F "versionName='$EXPECTED_NAME'"
           printf '%s\n' "$BADGING" | sed -n '1p' | grep -F "versionCode='$EXPECTED_CODE'"

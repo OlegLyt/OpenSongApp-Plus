@@ -16,7 +16,7 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
-PIN = "4d70eb02d7210218ab3f939b557c59429ed5cb59"
+PIN = "528eac10fd91afe2648e37ac623aa0652fb545a1"
 APP_ID = "com.garethevans.church.opensongtablet.plus"
 # These arrays contain capability identifiers or public certificate material,
 # rather than translatable text.
@@ -248,7 +248,7 @@ def version_audit(upstream, repo):
         ident["versionName"] = one(r'^\s*versionName\s*=\s*[\'"]([^\'"]+)', gradle)
         ident["versionCode"] = int(one(r'^\s*versionCode\s*=\s*(\d+)', gradle))
         # Avoid including arbitrary identity values in reports if malformed.
-        version = re.fullmatch(r"7\.0\.5-plus\.([1-9][0-9]*)", ident["versionName"])
+        version = re.fullmatch(r"7\.0\.6-plus\.([1-9][0-9]*)", ident["versionName"])
         if not version or ident["versionCode"] != 510 + int(version[1]):
             problems[("version-name-code-mismatch", "app/build.gradle")] += 1
         if ident["applicationId"] != APP_ID:

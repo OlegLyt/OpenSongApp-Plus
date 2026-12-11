@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3a1768b92..67ef0e81f 100644
+index 3028901..6d59a64 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -12,10 +12,10 @@ index 3a1768b92..67ef0e81f 100644
          targetSdk = 37
          multiDexEnabled = true
          vectorDrawables.useSupportLibrary = true
--        versionCode = 510     // Also change in wear if we need to update that as well
--        versionName = '7.0.5' // Also change in wear if we need to update that as well
-+        versionCode = 538     // Plus build
-+        versionName = '7.0.5-plus.28' // Plus build
+-        versionCode = 512     // Also change in wear if we need to update that as well
+-        versionName = '7.0.6' // Also change in wear if we need to update that as well
++        versionCode = 539     // Plus build
++        versionName = '7.0.6-plus.29' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -29,7 +29,7 @@ index 3a1768b92..67ef0e81f 100644
          beta {
              initWith release
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index 45a396ac7..8431c1cae 100644
+index 45a396a..8431c1c 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
 @@ -98,6 +98,7 @@
@@ -64,7 +64,7 @@ index 45a396ac7..8431c1cae 100644
              <intent-filter>
 diff --git a/app/src/main/assets/ABC/chord-piano.html b/app/src/main/assets/ABC/chord-piano.html
 new file mode 100644
-index 000000000..49b41299e
+index 0000000..49b4129
 --- /dev/null
 +++ b/app/src/main/assets/ABC/chord-piano.html
 @@ -0,0 +1,430 @@
@@ -499,10 +499,47 @@ index 000000000..49b41299e
 +</body>
 +</html>
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java b/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
-index 0563d18ed..915410c2a 100644
+index f84fccc..c771e4d 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
-@@ -1283,7 +1283,10 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+@@ -521,15 +521,21 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+ 
+                         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                             // Chord Detection Audio Capture flow: let ScreenRecorderService promote to foreground first
++                            if (onMediaProjectionReady == null) return;
++                            ScreenRecorderService.setContext(this);
+                             Intent serviceIntent = new Intent(this, ScreenRecorderService.class);
+                             serviceIntent.putExtra(ScreenRecorderService.EXTRA_MODE, ScreenRecorderService.MODE_AUDIO_CAPTURE);
+                             serviceIntent.putExtra("code", result.getResultCode());
+                             serviceIntent.putExtra("data", result.getData());
+ 
+-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+-                                startForegroundService(serviceIntent);
+-                            } else {
+-                                startService(serviceIntent);
++                            try {
++                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
++                                    startForegroundService(serviceIntent);
++                                } else {
++                                    startService(serviceIntent);
++                                }
++                            } catch (RuntimeException e) {
++                                completeDeviceAudioCapture(null);
+                             }
+                         }
+                     } else {
+@@ -540,8 +546,8 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+                             if (getShowToast() != null) {
+                                 getShowToast().doIt(getString(R.string.permissions_refused));
+                             }
+-                        } else if (onMediaProjectionReady != null) {
+-                            onMediaProjectionReady.accept(null);
++                        } else {
++                            completeDeviceAudioCapture(null);
+                         }
+                     }
+                 }
+@@ -1288,7 +1294,10 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
          // Tell the second screen we are ready
          bootUpCompleted = true;
  
@@ -514,7 +551,7 @@ index 0563d18ed..915410c2a 100644
      }
  
      @Override
-@@ -1294,6 +1297,9 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+@@ -1299,6 +1308,9 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
          if (storedThemePref.isEmpty()) {
              getPreferences().setMyPreferenceString("appTheme", initialBasicTheme);
              storedThemePref = initialBasicTheme;
@@ -524,7 +561,7 @@ index 0563d18ed..915410c2a 100644
          } else if ((storedThemePref.equals("dark") || storedThemePref.equals("custom1")) &&
                  !initialBasicTheme.equals("dark")) {
              // We have a dark style colour preference but the basic theme is wrong.  Update it
-@@ -3494,7 +3500,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+@@ -3499,7 +3511,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
      // Capo
      @Override
      public void dealWithCapo() {
@@ -533,7 +570,34 @@ index 0563d18ed..915410c2a 100644
          myView.onScreenInfo.dealWithCapo(this, this);
      }
  
-@@ -5429,6 +5435,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+@@ -4481,15 +4493,25 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+     @Override
+     public void requestDeviceAudioCapture(Consumer<MediaProjection> callback) {
+         this.onMediaProjectionReady = callback;
++        isScreenRecordingMode = false;
+ 
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && projectionManager != null) {
+             Intent permissionIntent = projectionManager.createScreenCaptureIntent();
+             mediaProjectionLauncher.launch(permissionIntent);
+         } else {
+-            callback.accept(null);
++            completeDeviceAudioCapture(null);
+         }
+     }
+ 
++    @Override
++    public boolean completeDeviceAudioCapture(MediaProjection projection) {
++        Consumer<MediaProjection> callback = onMediaProjectionReady;
++        onMediaProjectionReady = null;
++        if (callback == null || isFinishing() || isDestroyed()) return false;
++        callback.accept(projection);
++        return true;
++    }
++
+     @Override
+     public void stopDeviceAudioCapture() {
+         // 1. Stop the ScreenRecorderService foreground service
+@@ -5425,6 +5447,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
      @Override
      protected void onResume() {
          super.onResume();
@@ -541,7 +605,7 @@ index 0563d18ed..915410c2a 100644
          if (myView == null) {
              // Something is wrong - restart the app
              Intent intent = new Intent(getApplicationContext(), MainActivity.class);
-@@ -5462,6 +5469,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+@@ -5458,6 +5481,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
  
      @Override
      protected void onPause() {
@@ -550,7 +614,7 @@ index 0563d18ed..915410c2a 100644
          // Copy the persistent database from app storage to user storage
          if (nonOpenSongSQLiteHelper != null) {
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java b/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java
-index ef4478a8e..e8425fb3a 100644
+index ef4478a..e8425fb 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java
 @@ -245,7 +245,8 @@ public class ABCEditorBottomSheet extends BottomSheetCommon {
@@ -564,7 +628,7 @@ index ef4478a8e..e8425fb3a 100644
              } else {
                  darkPref = darkPref + "0";
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java
-index 14bf0b48e..e14d00178 100644
+index 14bf0b4..e14d001 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java
 @@ -20,9 +20,7 @@ public class AboutAppFragment extends Fragment {
@@ -629,7 +693,7 @@ index 14bf0b48e..e14d00178 100644
          myView.logsButton.setOnClickListener(v -> mainActivityInterface.navigateToFragment(deeplink_logs,0));
      }
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
-index 13f65c4f2..b6abfc0b2 100644
+index 13f65c4..b6abfc0 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
 @@ -64,7 +64,7 @@ public class LanguageFragment extends Fragment {
@@ -643,7 +707,7 @@ index 13f65c4f2..b6abfc0b2 100644
          int[][] states = new int[][]{
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/PlusUpdater.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/PlusUpdater.java
 new file mode 100644
-index 000000000..812407687
+index 0000000..8124076
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/PlusUpdater.java
 @@ -0,0 +1,825 @@
@@ -1473,7 +1537,7 @@ index 000000000..812407687
 +    }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java
-index 017f7f202..ecab295bc 100644
+index 017f7f2..ecab295 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java
 @@ -307,7 +307,7 @@ public class SearchSettingsAdapter extends RecyclerView.Adapter<SearchSettingsVi
@@ -1495,7 +1559,7 @@ index 017f7f202..ecab295bc 100644
                          settings+"/"+display+"/"+c.getString(R.string.song_display)),
  
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
-index 101151337..16325b076 100644
+index 1011513..16325b0 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
 @@ -495,7 +495,7 @@ public class BackupOSBFragment extends Fragment {
@@ -1508,7 +1572,7 @@ index 101151337..16325b076 100644
                  Intent intent = mainActivityInterface.getExportActions().exportBackup(newUri, backupFilename);
                  startActivity(Intent.createChooser(intent, string_backup_info));
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordDisplayProcessing.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordDisplayProcessing.java
-index ff906cab1..e3a5ab6cb 100644
+index ff906ca..e3a5ab6 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordDisplayProcessing.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordDisplayProcessing.java
 @@ -21,6 +21,7 @@ import androidx.vectordrawable.graphics.drawable.VectorDrawableCompat;
@@ -1542,7 +1606,7 @@ index ff906cab1..e3a5ab6cb 100644
  
      // The display for stringed instruments
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java
-index e7a59fff6..545079493 100644
+index e7a59ff..5450794 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java
 @@ -84,6 +84,7 @@ public class ChordFormatFragment extends Fragment {
@@ -1579,7 +1643,7 @@ index e7a59fff6..545079493 100644
                      "onscreenCapoHide",b);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java
 new file mode 100644
-index 000000000..d980a8562
+index 0000000..d980a85
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java
 @@ -0,0 +1,254 @@
@@ -1839,7 +1903,7 @@ index 000000000..d980a8562
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPianoAudio.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPianoAudio.java
 new file mode 100644
-index 000000000..3570c3711
+index 0000000..3570c37
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPianoAudio.java
 @@ -0,0 +1,285 @@
@@ -2130,7 +2194,7 @@ index 000000000..3570c3711
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 new file mode 100644
-index 000000000..df2f77287
+index 0000000..df2f772
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 @@ -0,0 +1,329 @@
@@ -2465,7 +2529,7 @@ index 000000000..df2f77287
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java
 new file mode 100644
-index 000000000..8dc28565a
+index 0000000..8dc2856
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java
 @@ -0,0 +1,265 @@
@@ -2736,7 +2800,7 @@ index 000000000..8dc28565a
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java
 new file mode 100644
-index 000000000..816e6f80a
+index 0000000..816e6f8
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java
 @@ -0,0 +1,184 @@
@@ -2926,7 +2990,7 @@ index 000000000..816e6f80a
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoKeyboard.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoKeyboard.java
 new file mode 100644
-index 000000000..d23cf4fad
+index 0000000..d23cf4f
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoKeyboard.java
 @@ -0,0 +1,180 @@
@@ -3112,7 +3176,7 @@ index 000000000..d23cf4fad
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoVoicings.java
 new file mode 100644
-index 000000000..b7d41d3af
+index 0000000..b7d41d3
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoVoicings.java
 @@ -0,0 +1,205 @@
@@ -3322,7 +3386,7 @@ index 000000000..b7d41d3af
 +    }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/Transpose.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/Transpose.java
-index 674f78846..60546e851 100644
+index 674f788..60546e8 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/chords/Transpose.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/Transpose.java
 @@ -731,16 +731,23 @@ public class Transpose {
@@ -3359,7 +3423,7 @@ index 674f78846..60546e851 100644
  
      private ArrayList<String> quickCapoKey(String key) {
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java b/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java
-index 817857013..4352e774f 100644
+index 8178570..4352e77 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java
 @@ -109,6 +109,7 @@ public class CommonControls {
@@ -3371,7 +3435,7 @@ index 817857013..4352e774f 100644
          addString("curlybracketsdevice",c.getString(R.string.curly_brackets_hide)+" - "+c.getString(R.string.device)+" "+showhide);
          addString("filtersection",c.getString(R.string.filter_section) + " - "+ c.getString(R.string.on) +" / " + c.getString(R.string.off));
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java b/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java
-index 0a546d69c..58ddb70bb 100644
+index 0a546d6..58ddb70 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java
 @@ -28,6 +28,15 @@ public class GestureListener extends GestureDetector.SimpleOnGestureListener {
@@ -3391,7 +3455,7 @@ index 0a546d69c..58ddb70bb 100644
      public boolean onDoubleTap(@NonNull MotionEvent e) {
          // Make sure this isn't sent while we are already dealing with it
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java b/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java
-index 5e22ea84b..571e11dd0 100644
+index 5e22ea8..571e11d 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java
 @@ -246,6 +246,7 @@ public class PageButtons {
@@ -3403,7 +3467,7 @@ index 5e22ea84b..571e11dd0 100644
          prepareOption("curlybracketsdevice",c.getString(R.string.curly_brackets_hide)+" ("+c.getString(R.string.device)+")",c.getString(R.string.show) + " / " + c.getString(R.string.hide),"",R.drawable.curly_brackets_device);
          prepareOption("filtershow",c.getString(R.string.filter_section),c.getString(R.string.show)+" / "+c.getString(R.string.hide),c.getString(R.string.on)+" / "+c.getString(R.string.off),R.drawable.filter_on);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyRecyclerView.java b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyRecyclerView.java
-index 075a0758c..f42781ea6 100644
+index 075a075..f42781e 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyRecyclerView.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyRecyclerView.java
 @@ -484,6 +484,12 @@ public class MyRecyclerView extends RecyclerView  implements RecyclerView.Smooth
@@ -3420,7 +3484,7 @@ index 075a0758c..f42781ea6 100644
      protected void dispatchDraw(@NonNull Canvas canvas) {
          canvas.save();
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyToolbar.java b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyToolbar.java
-index c39c274ef..51ccc5ba4 100644
+index c39c274..51ccc5b 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyToolbar.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyToolbar.java
 @@ -25,6 +25,7 @@ import com.garethevans.church.opensongtablet.MainActivity;
@@ -3495,7 +3559,7 @@ index c39c274ef..51ccc5ba4 100644
          clock.setTextColor(mainActivityInterface.getPalette().textColor);
          setIcon.setColorFilter(mainActivityInterface.getPalette().textColor);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java
-index 3b0932cdd..5d6c158a5 100644
+index 3b0932c..5d6c158 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java
 @@ -28,7 +28,7 @@ public class OnScreenInfo extends LinearLayout {
@@ -3576,7 +3640,7 @@ index 3b0932cdd..5d6c158a5 100644
              capo.clearAnimation();
              capo.setVisibility(View.GONE);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportActions.java b/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportActions.java
-index cb4816670..91fb3881e 100644
+index cb48166..91fb388 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportActions.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportActions.java
 @@ -6,6 +6,7 @@ import android.net.Uri;
@@ -3607,7 +3671,7 @@ index cb4816670..91fb3881e 100644
                                          String key = "";
                                          String author = "";
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java
-index 09861a1c6..2d9e12904 100644
+index 09861a1..2d9e129 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java
 @@ -1039,7 +1039,7 @@ public class ExportFragment extends Fragment {
@@ -3620,7 +3684,7 @@ index 09861a1c6..2d9e12904 100644
                              newFilenames.add(file.getName());
                          }
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/LoadSong.java b/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/LoadSong.java
-index bcb33f9dd..99abe7e11 100644
+index bcb33f9..99abe7e 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/LoadSong.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/LoadSong.java
 @@ -5,6 +5,7 @@ import android.net.Uri;
@@ -3640,7 +3704,7 @@ index bcb33f9dd..99abe7e11 100644
          if (folder.equals(c.getString(R.string.mainfoldername)) || folder.equals("MAIN") || folder.isEmpty()) {
              where = file;
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/StorageAccess.java b/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/StorageAccess.java
-index 9d5d6f7c2..194fecfb2 100644
+index 9d5d6f7..194fecf 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/StorageAccess.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/StorageAccess.java
 @@ -26,6 +26,7 @@ import androidx.annotation.RequiresApi;
@@ -3668,10 +3732,10 @@ index 9d5d6f7c2..194fecfb2 100644
          location[0] = "Songs";
          location[1] = folder;
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOnlineFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOnlineFragment.java
-index 753a4fd6a..78e1af886 100644
+index 72470e9..20e601a 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOnlineFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOnlineFragment.java
-@@ -420,7 +420,8 @@ public class ImportOnlineFragment extends Fragment {
+@@ -452,7 +452,8 @@ public class ImportOnlineFragment extends Fragment {
                      super.onPageFinished(view, url);
                      // Restore your manually set night mode
                      if (mainActivityInterface.getMyThemeColors().getThemeName().equals("dark")||
@@ -3681,7 +3745,7 @@ index 753a4fd6a..78e1af886 100644
                          AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
                      } else {
                          AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
-@@ -977,7 +978,8 @@ public class ImportOnlineFragment extends Fragment {
+@@ -1011,7 +1012,8 @@ public class ImportOnlineFragment extends Fragment {
          // TODO remove after testing
          //mainActivityInterface.getStorageAccess().writeFileFromString("Settings","","webString.txt",webString,false);
          if (mainActivityInterface.getMyThemeColors().getThemeName().equals("dark")||
@@ -3692,7 +3756,7 @@ index 753a4fd6a..78e1af886 100644
              AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
          } else {
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java
-index dc1b3f580..1a65760de 100644
+index dc1b3f5..1a65760 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java
 @@ -291,12 +291,12 @@ public class ImportOptionsFragment extends Fragment {
@@ -3710,8 +3774,20 @@ index dc1b3f580..1a65760de 100644
                  takePhoto.launch(uri);
              }
          }
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/interfaces/MainActivityInterface.java b/app/src/main/java/com/garethevans/church/opensongtablet/interfaces/MainActivityInterface.java
+index 9d69c67..f5e3a04 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/interfaces/MainActivityInterface.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/interfaces/MainActivityInterface.java
+@@ -349,6 +349,7 @@ public interface MainActivityInterface {
+     // Chord detection popup
+     void toggleChordDetection();
+     void requestDeviceAudioCapture(Consumer<MediaProjection> callback);
++    boolean completeDeviceAudioCapture(MediaProjection projection);
+     void stopDeviceAudioCapture();
+ 
+     // Screen recorder
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/midi/MidiShortHandBottomSheet.java b/app/src/main/java/com/garethevans/church/opensongtablet/midi/MidiShortHandBottomSheet.java
-index 75a35ff18..ec26829d1 100644
+index 75a35ff..ec26829 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/midi/MidiShortHandBottomSheet.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/midi/MidiShortHandBottomSheet.java
 @@ -145,7 +145,8 @@ public class MidiShortHandBottomSheet extends BottomSheetCommon {
@@ -3725,7 +3801,7 @@ index 75a35ff18..ec26829d1 100644
              string_midi_shorthand_website = c.getString(R.string.website_midi_shorthand);
              string_program_change = c.getString(R.string.midi_program);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/openchords/OpenChordsAPI.java b/app/src/main/java/com/garethevans/church/opensongtablet/openchords/OpenChordsAPI.java
-index 9a6386f9b..b72b98e7d 100644
+index 9a6386f..b72b98e 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/openchords/OpenChordsAPI.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/openchords/OpenChordsAPI.java
 @@ -17,6 +17,7 @@ import androidx.annotation.Nullable;
@@ -3745,7 +3821,7 @@ index 9a6386f9b..b72b98e7d 100644
                      itemTitle = mainActivityInterface.getStorageAccess().removeWhiteSpaceFromFilename(itemTitle);
                      byte[] decodedString = Base64.decode(itemCustomData, Base64.DEFAULT);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
-index 189aad736..a3d2db663 100644
+index 189aad7..a3d2db6 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
 @@ -1830,8 +1830,10 @@ public class PerformanceFragment extends Fragment {
@@ -3762,7 +3838,7 @@ index 189aad736..a3d2db663 100644
              // Any interaction with the screen should trigger the display prev/next (if required)
              // It should also show the action bar
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java
-index fb40d4dc1..1b34fd6e8 100644
+index fb40d4d..1b34fd6 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java
 @@ -335,12 +335,16 @@ public class PerformanceGestures {
@@ -3799,7 +3875,7 @@ index fb40d4dc1..1b34fd6e8 100644
      public void showCurlyBrackets() {
          mainActivityInterface.getPreferences().setMyPreferenceBoolean("curlyBrackets",!mainActivityInterface.getPreferences().getMyPreferenceBoolean("curlyBrackets",true));
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ActionBarSettingsFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ActionBarSettingsFragment.java
-index d29fab464..8fbe7c8b8 100644
+index d29fab4..8fbe7c8 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ActionBarSettingsFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ActionBarSettingsFragment.java
 @@ -128,6 +128,9 @@ public class ActionBarSettingsFragment extends Fragment {
@@ -3814,7 +3890,7 @@ index d29fab464..8fbe7c8b8 100644
              updateActionBar("hideActionBar",0.0f,!isChecked);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/CustomDarkThemes.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/CustomDarkThemes.java
 new file mode 100644
-index 000000000..fe182a323
+index 0000000..fe182a3
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/CustomDarkThemes.java
 @@ -0,0 +1,47 @@
@@ -3866,7 +3942,7 @@ index 000000000..fe182a323
 +    }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java
-index 16baeca87..e5eb514ba 100644
+index 16baeca..e5eb514 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java
 @@ -1,6 +1,9 @@
@@ -3955,7 +4031,7 @@ index 16baeca87..e5eb514ba 100644
          mainActivityInterface.getPreferences().setMyPreferenceBoolean(prefName,isChecked);
          mainActivityInterface.getProcessSong().updateProcessingPreferences();
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayMenuFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayMenuFragment.java
-index 4da1ca5a9..5d96b5637 100644
+index 4da1ca5..5d96b56 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayMenuFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayMenuFragment.java
 @@ -73,7 +73,8 @@ public class DisplayMenuFragment extends Fragment {
@@ -3969,7 +4045,7 @@ index 4da1ca5a9..5d96b5637 100644
                  themeName = theme_light_string;
                  break;
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/FontSetupPreviewFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/FontSetupPreviewFragment.java
-index 210fc198a..4507cec90 100644
+index 210fc19..4507cec 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/FontSetupPreviewFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/FontSetupPreviewFragment.java
 @@ -5,6 +5,7 @@ import android.content.Context;
@@ -4033,7 +4109,7 @@ index 210fc198a..4507cec90 100644
          }
          return rows;
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/Palette.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/Palette.java
-index d9a25b98c..4aab9cfbe 100644
+index d9a25b9..4aab9cf 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/Palette.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/Palette.java
 @@ -14,6 +14,7 @@ import com.garethevans.church.opensongtablet.R;
@@ -4107,7 +4183,7 @@ index d9a25b98c..4aab9cfbe 100644
              background = 0xFF121212;
              onBackground = 0xFFFFFFFF;
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeColors.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeColors.java
-index 5f215ec71..bd8d4ff67 100644
+index 5f215ec..bd8d4ff 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeColors.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeColors.java
 @@ -277,37 +277,25 @@ public class ThemeColors {
@@ -4213,7 +4289,7 @@ index 5f215ec71..bd8d4ff67 100644
          setInvertPDF(mainActivityInterface.getPreferences().getMyPreferenceBoolean("dark_invertPDF",             true));
          setMetronomeColor(mainActivityInterface.getPreferences().getMyPreferenceInt("dark_metronomeColor",               darkishred));
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java
-index 22836f1bb..3f16b1484 100644
+index 22836f1..3f16b14 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java
 @@ -99,6 +99,7 @@ public class ThemeSetupFragment extends Fragment {
@@ -4275,7 +4351,7 @@ index 22836f1bb..3f16b1484 100644
              myView.resetTheme.setPalette(mainActivityInterface.getPalette());
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/LegacyUkrainianSetLabels.java b/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/LegacyUkrainianSetLabels.java
 new file mode 100644
-index 000000000..ef868858e
+index 0000000..ef86885
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/LegacyUkrainianSetLabels.java
 @@ -0,0 +1,56 @@
@@ -4336,7 +4412,7 @@ index 000000000..ef868858e
 +    }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/SetActions.java b/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/SetActions.java
-index 808bea04c..057177c4a 100644
+index 808bea0..057177c 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/SetActions.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/SetActions.java
 @@ -124,6 +124,7 @@ public class SetActions {
@@ -4377,7 +4453,7 @@ index 808bea04c..057177c4a 100644
          String noteStringOpt1 = "# " + c.getResources().getString(R.string.note) + " # - ";
          String noteStringOpt2 = "# Note # - ";
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongListAdapter.java b/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongListAdapter.java
-index 4a0f33a67..9dff97dc7 100644
+index 4a0f33a..9dff97d 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongListAdapter.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongListAdapter.java
 @@ -2,6 +2,9 @@ package com.garethevans.church.opensongtablet.songmenu;
@@ -4438,7 +4514,7 @@ index 4a0f33a67..9dff97dc7 100644
                      if (subtitleSizeFile == 7) {
                          // This is the 'off' value
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongMenuFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongMenuFragment.java
-index bd690960d..703f0c1d2 100644
+index 3d5edec..8931d2b 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongMenuFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongMenuFragment.java
 @@ -89,6 +89,7 @@ public class SongMenuFragment extends Fragment implements SongListAdapter.Adapte
@@ -4459,7 +4535,7 @@ index bd690960d..703f0c1d2 100644
              mainActivityInterface.getMainHandler().post(() -> songListAdapter.notifyDataSetChanged());
          }
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
-index 7cef6755f..bbb518150 100644
+index 63dd286..3ea4325 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
 @@ -44,6 +44,7 @@ import com.bumptech.glide.Glide;
@@ -4563,7 +4639,7 @@ index 7cef6755f..bbb518150 100644
              textView.setPaintFlags(textView.getPaintFlags() | Paint.FAKE_BOLD_TEXT_FLAG);
              textView.setTypeface(textView.getTypeface(), Typeface.BOLD);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongActionsMenuFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongActionsMenuFragment.java
-index 76f3d6d7e..8cc68116b 100644
+index 76f3d6d..8cc6811 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongActionsMenuFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongActionsMenuFragment.java
 @@ -108,6 +108,7 @@ public class SongActionsMenuFragment extends Fragment {
@@ -4575,7 +4651,7 @@ index 76f3d6d7e..8cc68116b 100644
          myView.mutitrackPlayer.setVisibility(Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP ? View.VISIBLE:View.GONE);
      }
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongSheetHeaders.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongSheetHeaders.java
-index aade3444c..5fd54ce7a 100644
+index aade344..5fd54ce 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongSheetHeaders.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongSheetHeaders.java
 @@ -122,7 +122,7 @@ public class SongSheetHeaders {
@@ -4589,7 +4665,7 @@ index aade3444c..5fd54ce7a 100644
          keyCapoTempo = keyCapoTempo.trim().replaceFirst("\\| ","");
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFields.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFields.java
 new file mode 100644
-index 000000000..42509ccfc
+index 0000000..42509cc
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFields.java
 @@ -0,0 +1,39 @@
@@ -4633,7 +4709,7 @@ index 000000000..42509ccfc
 +    }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/sqlite/CommonSQL.java b/app/src/main/java/com/garethevans/church/opensongtablet/sqlite/CommonSQL.java
-index dabbcc103..f90e1f3eb 100644
+index dabbcc1..f90e1f3 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/sqlite/CommonSQL.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/sqlite/CommonSQL.java
 @@ -10,6 +10,7 @@ import android.net.Uri;
@@ -4682,8 +4758,45 @@ index dabbcc103..f90e1f3eb 100644
                      // Normalize "MAIN/" to your localized string
                      folder = folder.replace("MAIN/", mainFolder).replace(mainFolder + "/", mainFolder);
                      folderSet.add(folder);
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/utilities/ScreenRecorderService.java b/app/src/main/java/com/garethevans/church/opensongtablet/utilities/ScreenRecorderService.java
+index f284182..01356a9 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/utilities/ScreenRecorderService.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/utilities/ScreenRecorderService.java
+@@ -86,16 +86,23 @@ public class ScreenRecorderService extends Service {
+                     projectionManager = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+                 }
+ 
+-                MediaProjection projection = null;
+-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP
+-                        && resultCode == Activity.RESULT_OK
+-                        && data != null
+-                        && projectionManager != null) {
+-                    projection = projectionManager.getMediaProjection(resultCode, data);
++                // Keep ownership in the service, after foreground promotion, and deliver
++                // the consented projection once to the pending chord-detector request.
++                try {
++                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP
++                            && resultCode == Activity.RESULT_OK
++                            && data != null
++                            && projectionManager != null) {
++                        mediaProjection = projectionManager.getMediaProjection(resultCode, data);
++                    }
++                } catch (RuntimeException e) {
++                    Log.w(TAG, "Unable to start device audio capture", e);
++                }
++                MainActivityInterface activity = mainActivityInterface;
++                if (activity == null || !activity.completeDeviceAudioCapture(mediaProjection)
++                        || mediaProjection == null) {
++                    stopSelf();
+                 }
+-
+-                // Pass `projection` to your chord detector / MainActivity callback here
+-                // (or stopSelf() if projection == null)
+                 return START_NOT_STICKY;
+             }
+ 
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/variations/Variations.java b/app/src/main/java/com/garethevans/church/opensongtablet/variations/Variations.java
-index fcca20c0c..57367aa98 100644
+index fcca20c..57367aa 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/variations/Variations.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/variations/Variations.java
 @@ -8,6 +8,7 @@ import android.util.Log;
@@ -4720,7 +4833,7 @@ index fcca20c0c..57367aa98 100644
                  filename.contains("_");
 diff --git a/app/src/main/res/drawable/custom_chord_next.xml b/app/src/main/res/drawable/custom_chord_next.xml
 new file mode 100644
-index 000000000..9ccdb18d5
+index 0000000..9ccdb18
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_chord_next.xml
 @@ -0,0 +1,7 @@
@@ -4733,7 +4846,7 @@ index 000000000..9ccdb18d5
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_chord_prev.xml b/app/src/main/res/drawable/custom_chord_prev.xml
 new file mode 100644
-index 000000000..397806455
+index 0000000..3978064
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_chord_prev.xml
 @@ -0,0 +1,7 @@
@@ -4746,7 +4859,7 @@ index 000000000..397806455
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_banjo4.xml b/app/src/main/res/drawable/custom_instrument_banjo4.xml
 new file mode 100644
-index 000000000..58f618740
+index 0000000..58f6187
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_banjo4.xml
 @@ -0,0 +1,11 @@
@@ -4763,7 +4876,7 @@ index 000000000..58f618740
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_banjo5.xml b/app/src/main/res/drawable/custom_instrument_banjo5.xml
 new file mode 100644
-index 000000000..073dd7551
+index 0000000..073dd75
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_banjo5.xml
 @@ -0,0 +1,12 @@
@@ -4781,7 +4894,7 @@ index 000000000..073dd7551
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_cavaquinho.xml b/app/src/main/res/drawable/custom_instrument_cavaquinho.xml
 new file mode 100644
-index 000000000..09027c8da
+index 0000000..09027c8
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_cavaquinho.xml
 @@ -0,0 +1,11 @@
@@ -4798,7 +4911,7 @@ index 000000000..09027c8da
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_mandolin.xml b/app/src/main/res/drawable/custom_instrument_mandolin.xml
 new file mode 100644
-index 000000000..57c832118
+index 0000000..57c8321
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_mandolin.xml
 @@ -0,0 +1,11 @@
@@ -4815,7 +4928,7 @@ index 000000000..57c832118
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_piano.xml b/app/src/main/res/drawable/custom_instrument_piano.xml
 new file mode 100644
-index 000000000..658e0b73f
+index 0000000..658e0b7
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_piano.xml
 @@ -0,0 +1,10 @@
@@ -4831,7 +4944,7 @@ index 000000000..658e0b73f
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_ukulele.xml b/app/src/main/res/drawable/custom_instrument_ukulele.xml
 new file mode 100644
-index 000000000..15b361813
+index 0000000..15b3618
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_ukulele.xml
 @@ -0,0 +1,9 @@
@@ -4846,7 +4959,7 @@ index 000000000..15b361813
 +</vector>
 diff --git a/app/src/main/res/drawable/plus_launcher_background.xml b/app/src/main/res/drawable/plus_launcher_background.xml
 new file mode 100644
-index 000000000..820ea64a1
+index 0000000..820ea64
 --- /dev/null
 +++ b/app/src/main/res/drawable/plus_launcher_background.xml
 @@ -0,0 +1,3 @@
@@ -4855,7 +4968,7 @@ index 000000000..820ea64a1
 +</shape>
 diff --git a/app/src/main/res/drawable/plus_launcher_foreground.xml b/app/src/main/res/drawable/plus_launcher_foreground.xml
 new file mode 100644
-index 000000000..2352217df
+index 0000000..2352217
 --- /dev/null
 +++ b/app/src/main/res/drawable/plus_launcher_foreground.xml
 @@ -0,0 +1,16 @@
@@ -4877,7 +4990,7 @@ index 000000000..2352217df
 +</vector>
 diff --git a/app/src/main/res/drawable/plus_launcher_monochrome.xml b/app/src/main/res/drawable/plus_launcher_monochrome.xml
 new file mode 100644
-index 000000000..9c7fced1a
+index 0000000..9c7fced
 --- /dev/null
 +++ b/app/src/main/res/drawable/plus_launcher_monochrome.xml
 @@ -0,0 +1,15 @@
@@ -4897,7 +5010,7 @@ index 000000000..9c7fced1a
 +    </group>
 +</vector>
 diff --git a/app/src/main/res/layout/bottom_sheet_midi_board.xml b/app/src/main/res/layout/bottom_sheet_midi_board.xml
-index c43bfc42b..204a7072f 100644
+index c43bfc4..204a707 100644
 --- a/app/src/main/res/layout/bottom_sheet_midi_board.xml
 +++ b/app/src/main/res/layout/bottom_sheet_midi_board.xml
 @@ -35,7 +35,7 @@
@@ -4928,7 +5041,7 @@ index c43bfc42b..204a7072f 100644
                      android:text="@string/number_3"
                      tools:ignore="HardcodedText" />
 diff --git a/app/src/main/res/layout/item_drum_track.xml b/app/src/main/res/layout/item_drum_track.xml
-index e7eeb2600..c10a2eec8 100644
+index e7eeb26..c10a2ee 100644
 --- a/app/src/main/res/layout/item_drum_track.xml
 +++ b/app/src/main/res/layout/item_drum_track.xml
 @@ -10,7 +10,7 @@
@@ -4941,7 +5054,7 @@ index e7eeb2600..c10a2eec8 100644
          android:textSize="12sp"
          app:layout_constraintBottom_toBottomOf="parent"
 diff --git a/app/src/main/res/layout/settings_about.xml b/app/src/main/res/layout/settings_about.xml
-index 6d22bd848..a099d93f1 100644
+index 6d22bd8..a099d93 100644
 --- a/app/src/main/res/layout/settings_about.xml
 +++ b/app/src/main/res/layout/settings_about.xml
 @@ -16,16 +16,6 @@
@@ -5022,7 +5135,7 @@ index 6d22bd848..a099d93f1 100644
  </LinearLayout>
 \ No newline at end of file
 diff --git a/app/src/main/res/layout/settings_chords_format.xml b/app/src/main/res/layout/settings_chords_format.xml
-index 70bfcf38a..6c859407a 100644
+index 70bfcf3..6c85940 100644
 --- a/app/src/main/res/layout/settings_chords_format.xml
 +++ b/app/src/main/res/layout/settings_chords_format.xml
 @@ -22,6 +22,13 @@
@@ -5040,7 +5153,7 @@ index 70bfcf38a..6c859407a 100644
                  android:layout_width="match_parent"
                  android:layout_height="wrap_content"
 diff --git a/app/src/main/res/layout/settings_display_extra.xml b/app/src/main/res/layout/settings_display_extra.xml
-index 04a209b27..4bf2e4052 100644
+index 04a209b..4bf2e40 100644
 --- a/app/src/main/res/layout/settings_display_extra.xml
 +++ b/app/src/main/res/layout/settings_display_extra.xml
 @@ -31,7 +31,7 @@
@@ -5178,7 +5291,7 @@ index 04a209b27..4bf2e4052 100644
              <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
                  android:id="@+id/boldChorus"
 diff --git a/app/src/main/res/layout/settings_songactions.xml b/app/src/main/res/layout/settings_songactions.xml
-index 649b2f58c..8e5bcfa3b 100644
+index 649b2f5..8e5bcfa 100644
 --- a/app/src/main/res/layout/settings_songactions.xml
 +++ b/app/src/main/res/layout/settings_songactions.xml
 @@ -242,8 +242,8 @@
@@ -5194,7 +5307,7 @@ index 649b2f58c..8e5bcfa3b 100644
                  style="@style/MyDividerLine"/>
 diff --git a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 deleted file mode 100644
-index 7353dbd1f..000000000
+index 7353dbd..0000000
 --- a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 +++ /dev/null
 @@ -1,5 +0,0 @@
@@ -5206,7 +5319,7 @@ index 7353dbd1f..000000000
 \ No newline at end of file
 diff --git a/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml b/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 deleted file mode 100644
-index 7353dbd1f..000000000
+index 7353dbd..0000000
 --- a/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 +++ /dev/null
 @@ -1,5 +0,0 @@
@@ -5218,7 +5331,7 @@ index 7353dbd1f..000000000
 \ No newline at end of file
 diff --git a/app/src/main/res/mipmap-anydpi-v26/plus_launcher.xml b/app/src/main/res/mipmap-anydpi-v26/plus_launcher.xml
 new file mode 100644
-index 000000000..205d64e47
+index 0000000..205d64e
 --- /dev/null
 +++ b/app/src/main/res/mipmap-anydpi-v26/plus_launcher.xml
 @@ -0,0 +1,5 @@
@@ -6992,7 +7105,7 @@ HcmV?d00001
 
 diff --git a/app/src/main/res/values-af/plus_updates.xml b/app/src/main/res/values-af/plus_updates.xml
 new file mode 100644
-index 000000000..18291b9d3
+index 0000000..18291b9
 --- /dev/null
 +++ b/app/src/main/res/values-af/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7023,7 +7136,7 @@ index 000000000..18291b9d3
 +</resources>
 diff --git a/app/src/main/res/values-cs/plus_updates.xml b/app/src/main/res/values-cs/plus_updates.xml
 new file mode 100644
-index 000000000..3544889df
+index 0000000..3544889
 --- /dev/null
 +++ b/app/src/main/res/values-cs/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7054,7 +7167,7 @@ index 000000000..3544889df
 +</resources>
 diff --git a/app/src/main/res/values-de/plus_updates.xml b/app/src/main/res/values-de/plus_updates.xml
 new file mode 100644
-index 000000000..419775ad8
+index 0000000..419775a
 --- /dev/null
 +++ b/app/src/main/res/values-de/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7085,7 +7198,7 @@ index 000000000..419775ad8
 +</resources>
 diff --git a/app/src/main/res/values-el/plus_updates.xml b/app/src/main/res/values-el/plus_updates.xml
 new file mode 100644
-index 000000000..7a4afa0ea
+index 0000000..7a4afa0
 --- /dev/null
 +++ b/app/src/main/res/values-el/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7116,7 +7229,7 @@ index 000000000..7a4afa0ea
 +</resources>
 diff --git a/app/src/main/res/values-es/plus_updates.xml b/app/src/main/res/values-es/plus_updates.xml
 new file mode 100644
-index 000000000..76cf97ad6
+index 0000000..76cf97a
 --- /dev/null
 +++ b/app/src/main/res/values-es/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7147,7 +7260,7 @@ index 000000000..76cf97ad6
 +</resources>
 diff --git a/app/src/main/res/values-fr/plus_updates.xml b/app/src/main/res/values-fr/plus_updates.xml
 new file mode 100644
-index 000000000..c5c82f760
+index 0000000..c5c82f7
 --- /dev/null
 +++ b/app/src/main/res/values-fr/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7178,7 +7291,7 @@ index 000000000..c5c82f760
 +</resources>
 diff --git a/app/src/main/res/values-hu/plus_updates.xml b/app/src/main/res/values-hu/plus_updates.xml
 new file mode 100644
-index 000000000..8bf13928c
+index 0000000..8bf1392
 --- /dev/null
 +++ b/app/src/main/res/values-hu/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7209,7 +7322,7 @@ index 000000000..8bf13928c
 +</resources>
 diff --git a/app/src/main/res/values-it/plus_updates.xml b/app/src/main/res/values-it/plus_updates.xml
 new file mode 100644
-index 000000000..ff83c3e34
+index 0000000..ff83c3e
 --- /dev/null
 +++ b/app/src/main/res/values-it/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7240,7 +7353,7 @@ index 000000000..ff83c3e34
 +</resources>
 diff --git a/app/src/main/res/values-iw/plus_updates.xml b/app/src/main/res/values-iw/plus_updates.xml
 new file mode 100644
-index 000000000..1aa11dca7
+index 0000000..1aa11dc
 --- /dev/null
 +++ b/app/src/main/res/values-iw/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7271,7 +7384,7 @@ index 000000000..1aa11dca7
 +</resources>
 diff --git a/app/src/main/res/values-ja/plus_updates.xml b/app/src/main/res/values-ja/plus_updates.xml
 new file mode 100644
-index 000000000..7d46f624f
+index 0000000..7d46f62
 --- /dev/null
 +++ b/app/src/main/res/values-ja/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7302,7 +7415,7 @@ index 000000000..7d46f624f
 +</resources>
 diff --git a/app/src/main/res/values-pl/plus_updates.xml b/app/src/main/res/values-pl/plus_updates.xml
 new file mode 100644
-index 000000000..3a7254213
+index 0000000..3a72542
 --- /dev/null
 +++ b/app/src/main/res/values-pl/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7333,7 +7446,7 @@ index 000000000..3a7254213
 +</resources>
 diff --git a/app/src/main/res/values-pt/plus_updates.xml b/app/src/main/res/values-pt/plus_updates.xml
 new file mode 100644
-index 000000000..94b7f4845
+index 0000000..94b7f48
 --- /dev/null
 +++ b/app/src/main/res/values-pt/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7364,7 +7477,7 @@ index 000000000..94b7f4845
 +</resources>
 diff --git a/app/src/main/res/values-ru/custom_chord_popup.xml b/app/src/main/res/values-ru/custom_chord_popup.xml
 new file mode 100644
-index 000000000..ddd109d80
+index 0000000..ddd109d
 --- /dev/null
 +++ b/app/src/main/res/values-ru/custom_chord_popup.xml
 @@ -0,0 +1,7 @@
@@ -7377,7 +7490,7 @@ index 000000000..ddd109d80
 +</resources>
 diff --git a/app/src/main/res/values-ru/custom_dark_themes.xml b/app/src/main/res/values-ru/custom_dark_themes.xml
 new file mode 100644
-index 000000000..a82bc9e1d
+index 0000000..a82bc9e
 --- /dev/null
 +++ b/app/src/main/res/values-ru/custom_dark_themes.xml
 @@ -0,0 +1,5 @@
@@ -7388,7 +7501,7 @@ index 000000000..a82bc9e1d
 +</resources>
 diff --git a/app/src/main/res/values-ru/plus_updates.xml b/app/src/main/res/values-ru/plus_updates.xml
 new file mode 100644
-index 000000000..bfaaf9057
+index 0000000..bfaaf90
 --- /dev/null
 +++ b/app/src/main/res/values-ru/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7418,7 +7531,7 @@ index 000000000..bfaaf9057
 +    <string name="plus_update_retry">Повторить</string>
 +</resources>
 diff --git a/app/src/main/res/values-ru/strings.xml b/app/src/main/res/values-ru/strings.xml
-index 8a0619e9b..10361b53b 100644
+index 8a0619e..10361b5 100644
 --- a/app/src/main/res/values-ru/strings.xml
 +++ b/app/src/main/res/values-ru/strings.xml
 @@ -1558,4 +1558,11 @@
@@ -7435,7 +7548,7 @@ index 8a0619e9b..10361b53b 100644
  </resources>
 diff --git a/app/src/main/res/values-si/plus_updates.xml b/app/src/main/res/values-si/plus_updates.xml
 new file mode 100644
-index 000000000..3346963f2
+index 0000000..3346963
 --- /dev/null
 +++ b/app/src/main/res/values-si/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7466,7 +7579,7 @@ index 000000000..3346963f2
 +</resources>
 diff --git a/app/src/main/res/values-sr/plus_updates.xml b/app/src/main/res/values-sr/plus_updates.xml
 new file mode 100644
-index 000000000..baebbb7c8
+index 0000000..baebbb7
 --- /dev/null
 +++ b/app/src/main/res/values-sr/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7497,7 +7610,7 @@ index 000000000..baebbb7c8
 +</resources>
 diff --git a/app/src/main/res/values-sv/plus_updates.xml b/app/src/main/res/values-sv/plus_updates.xml
 new file mode 100644
-index 000000000..c6d922156
+index 0000000..c6d9221
 --- /dev/null
 +++ b/app/src/main/res/values-sv/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7528,7 +7641,7 @@ index 000000000..c6d922156
 +</resources>
 diff --git a/app/src/main/res/values-uk/custom_chord_popup.xml b/app/src/main/res/values-uk/custom_chord_popup.xml
 new file mode 100644
-index 000000000..ce34fa447
+index 0000000..ce34fa4
 --- /dev/null
 +++ b/app/src/main/res/values-uk/custom_chord_popup.xml
 @@ -0,0 +1,7 @@
@@ -7541,7 +7654,7 @@ index 000000000..ce34fa447
 +</resources>
 diff --git a/app/src/main/res/values-uk/custom_dark_themes.xml b/app/src/main/res/values-uk/custom_dark_themes.xml
 new file mode 100644
-index 000000000..407f5d9b5
+index 0000000..407f5d9
 --- /dev/null
 +++ b/app/src/main/res/values-uk/custom_dark_themes.xml
 @@ -0,0 +1,5 @@
@@ -7552,7 +7665,7 @@ index 000000000..407f5d9b5
 +</resources>
 diff --git a/app/src/main/res/values-uk/plus_format.xml b/app/src/main/res/values-uk/plus_format.xml
 new file mode 100644
-index 000000000..a64bf659b
+index 0000000..a64bf65
 --- /dev/null
 +++ b/app/src/main/res/values-uk/plus_format.xml
 @@ -0,0 +1,8 @@
@@ -7566,7 +7679,7 @@ index 000000000..a64bf659b
 +</resources>
 diff --git a/app/src/main/res/values-uk/plus_localization.xml b/app/src/main/res/values-uk/plus_localization.xml
 new file mode 100644
-index 000000000..9e826e4c5
+index 0000000..9e826e4
 --- /dev/null
 +++ b/app/src/main/res/values-uk/plus_localization.xml
 @@ -0,0 +1,6 @@
@@ -7578,7 +7691,7 @@ index 000000000..9e826e4c5
 +</resources>
 diff --git a/app/src/main/res/values-uk/plus_updates.xml b/app/src/main/res/values-uk/plus_updates.xml
 new file mode 100644
-index 000000000..a02225764
+index 0000000..a022257
 --- /dev/null
 +++ b/app/src/main/res/values-uk/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7608,7 +7721,7 @@ index 000000000..a02225764
 +    <string name="plus_update_retry">Повторити</string>
 +</resources>
 diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk/strings.xml
-index a90e42f6d..094fd108a 100644
+index a90e42f..094fd10 100644
 --- a/app/src/main/res/values-uk/strings.xml
 +++ b/app/src/main/res/values-uk/strings.xml
 @@ -1,152 +1,152 @@
@@ -10132,7 +10245,7 @@ index a90e42f6d..094fd108a 100644
  </resources>
 diff --git a/app/src/main/res/values-zh/plus_updates.xml b/app/src/main/res/values-zh/plus_updates.xml
 new file mode 100644
-index 000000000..97414b39c
+index 0000000..97414b3
 --- /dev/null
 +++ b/app/src/main/res/values-zh/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -10163,7 +10276,7 @@ index 000000000..97414b39c
 +</resources>
 diff --git a/app/src/main/res/values/custom_chord_popup.xml b/app/src/main/res/values/custom_chord_popup.xml
 new file mode 100644
-index 000000000..5c9fa8969
+index 0000000..5c9fa89
 --- /dev/null
 +++ b/app/src/main/res/values/custom_chord_popup.xml
 @@ -0,0 +1,9 @@
@@ -10178,7 +10291,7 @@ index 000000000..5c9fa8969
 +</resources>
 diff --git a/app/src/main/res/values/custom_dark_themes.xml b/app/src/main/res/values/custom_dark_themes.xml
 new file mode 100644
-index 000000000..5dcbf9147
+index 0000000..5dcbf91
 --- /dev/null
 +++ b/app/src/main/res/values/custom_dark_themes.xml
 @@ -0,0 +1,5 @@
@@ -10189,7 +10302,7 @@ index 000000000..5dcbf9147
 +</resources>
 diff --git a/app/src/main/res/values/ic_launcher_background.xml b/app/src/main/res/values/ic_launcher_background.xml
 deleted file mode 100644
-index c5d5899fd..000000000
+index c5d5899..0000000
 --- a/app/src/main/res/values/ic_launcher_background.xml
 +++ /dev/null
 @@ -1,4 +0,0 @@
@@ -10200,7 +10313,7 @@ index c5d5899fd..000000000
 \ No newline at end of file
 diff --git a/app/src/main/res/values/plus_format.xml b/app/src/main/res/values/plus_format.xml
 new file mode 100644
-index 000000000..5791c59fa
+index 0000000..5791c59
 --- /dev/null
 +++ b/app/src/main/res/values/plus_format.xml
 @@ -0,0 +1,12 @@
@@ -10218,7 +10331,7 @@ index 000000000..5791c59fa
 +</resources>
 diff --git a/app/src/main/res/values/plus_localization.xml b/app/src/main/res/values/plus_localization.xml
 new file mode 100644
-index 000000000..7bac55345
+index 0000000..7bac553
 --- /dev/null
 +++ b/app/src/main/res/values/plus_localization.xml
 @@ -0,0 +1,7 @@
@@ -10231,7 +10344,7 @@ index 000000000..7bac55345
 +</resources>
 diff --git a/app/src/main/res/values/plus_updates.xml b/app/src/main/res/values/plus_updates.xml
 new file mode 100644
-index 000000000..8c1a29212
+index 0000000..8c1a292
 --- /dev/null
 +++ b/app/src/main/res/values/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -10261,7 +10374,7 @@ index 000000000..8c1a29212
 +    <string name="plus_update_retry">Retry</string>
 +</resources>
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index 67de73459..0d95eb29f 100644
+index 67de734..0d95eb2 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
 @@ -69,7 +69,7 @@
@@ -10296,10 +10409,10 @@ index 67de73459..0d95eb29f 100644
  </resources>
 diff --git a/app/src/test/java/com/garethevans/church/opensongtablet/appdata/PlusUpdaterTest.java b/app/src/test/java/com/garethevans/church/opensongtablet/appdata/PlusUpdaterTest.java
 new file mode 100644
-index 000000000..e87294c57
+index 0000000..1fe5040
 --- /dev/null
 +++ b/app/src/test/java/com/garethevans/church/opensongtablet/appdata/PlusUpdaterTest.java
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,101 @@
 +package com.garethevans.church.opensongtablet.appdata;
 +
 +import org.junit.Test;
@@ -10322,6 +10435,8 @@ index 000000000..e87294c57
 +        assertTrue(PlusUpdater.compareVersions("7.0.5-plus.24", "7.0.5-plus.25") < 0);
 +        assertEquals(0, PlusUpdater.compareVersions("7.0.5-plus.25", "7.0.5-plus.25"));
 +        assertTrue(PlusUpdater.compareVersions("7.1.0-plus.1", "7.0.5-plus.25") > 0);
++        assertTrue(PlusUpdater.compareVersions("7.0.6-plus.29", "7.0.5-plus.28") > 0);
++        assertTrue(PlusUpdater.compareVersions("7.0.5-plus.28", "7.0.6-plus.29") < 0);
 +    }
 +
 +    @Test public void exactChecksumSelection() throws IOException {
@@ -10401,7 +10516,7 @@ index 000000000..e87294c57
 +}
 diff --git a/app/src/test/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFieldsTest.java b/app/src/test/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFieldsTest.java
 new file mode 100644
-index 000000000..1b738fd41
+index 0000000..1b738fd
 --- /dev/null
 +++ b/app/src/test/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFieldsTest.java
 @@ -0,0 +1,42 @@
