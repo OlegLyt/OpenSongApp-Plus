@@ -6,7 +6,7 @@ Licensed under [GNU General Public License version 3](LICENSE). Original copyrig
 
 ## Features
 
-Current version: **7.0.5-plus.27 (build 537)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
+Current version: **7.0.5-plus.28 (build 538)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
 
 - Capo metadata in the song list and toolbar uses the configured capo-chord color, including its brackets.
 - GitHub Releases update checks on startup or manually in About: show the installed and available versions, release changes and APK size before downloading. Users can defer updates or cancel a download, follow its progress, and continue after granting Android installation permission. The downloaded APK is verified before passing it to the system installer for user confirmation.
@@ -32,7 +32,7 @@ See the pinned upstream [app build configuration](https://github.com/thebigg73/O
 ```sh
 git clone https://github.com/OlegLyt/OpenSongApp-Plus.git
 cd OpenSongApp-Plus
-git checkout v7.0.5-plus.27
+git checkout v7.0.5-plus.28
 git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
 git -C upstream checkout 4d70eb02d7210218ab3f939b557c59429ed5cb59
 git -C upstream apply --check "$PWD/patches/OpenSongApp_Plus.patch"
