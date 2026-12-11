@@ -3,11 +3,16 @@ package com.garethevans.church.opensongtablet.appdata;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.widget.Button;
+import android.widget.ProgressBar;
+import androidx.core.graphics.ColorUtils;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.garethevans.church.opensongtablet.R;
+import com.garethevans.church.opensongtablet.screensetup.Palette;
+import com.garethevans.church.opensongtablet.screensetup.CustomDarkThemes;
 
 import org.json.JSONObject;
 import org.junit.Test;
@@ -93,5 +98,29 @@ public class PlusUpdaterInstrumentedTest {
         } catch (java.io.IOException expected) {
             // Correct: a draft must never be offered for public updates.
         }
+    }
+    @Test public void updateActionAndProgressAreReadableInEveryInterfaceTheme() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            Context c = context();
+            String[] themes = {"graphiteAmber", "midnightCyan", "charcoalSage", "dark", "light", "amoled", "custom1", "custom2"};
+            for (String theme : themes) {
+                // Set theme flags without writing shared preferences, then use the real resources.
+                Palette palette = new Palette(null);
+                palette.savePref(null, theme);
+                palette.setColors(c);
+                Button action = new Button(c);
+                ProgressBar indicator = new ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal);
+                PlusUpdater.applyUpdateAccent(palette, action, indicator);
+                int accent = action.getCurrentTextColor();
+                assertTrue(theme + " action contrast", ColorUtils.calculateContrast(accent, palette.background) >= 4.5);
+                if (CustomDarkThemes.isCustom(theme)) assertEquals(theme, palette.secondaryFixed, accent);
+                assertEquals(theme, accent, indicator.getProgressTintList().getDefaultColor());
+                assertEquals(theme, accent, indicator.getIndeterminateTintList().getDefaultColor());
+                int track = indicator.getProgressBackgroundTintList().getDefaultColor();
+                assertTrue(theme + " progress contrast", ColorUtils.calculateContrast(accent, track) >= 3.0);
+                assertTrue(theme + " track contrast", ColorUtils.calculateContrast(track, palette.background) >= 3.0);
+                assertTrue(theme + " action remains enabled", action.isEnabled());
+            }
+        });
     }
 }

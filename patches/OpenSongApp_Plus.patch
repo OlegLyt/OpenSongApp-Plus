@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3028901..6d59a64 100644
+index 3028901..d08ea7c 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3028901..6d59a64 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 512     // Also change in wear if we need to update that as well
 -        versionName = '7.0.6' // Also change in wear if we need to update that as well
-+        versionCode = 539     // Plus build
-+        versionName = '7.0.6-plus.29' // Plus build
++        versionCode = 540     // Plus build
++        versionName = '7.0.6-plus.30' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -707,10 +707,10 @@ index 13f65c4..b6abfc0 100644
          int[][] states = new int[][]{
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/PlusUpdater.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/PlusUpdater.java
 new file mode 100644
-index 0000000..8124076
+index 0000000..67397f7
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/PlusUpdater.java
-@@ -0,0 +1,825 @@
+@@ -0,0 +1,854 @@
 +package com.garethevans.church.opensongtablet.appdata;
 +
 +import android.app.Activity;
@@ -735,6 +735,7 @@ index 0000000..8124076
 +import android.text.format.Formatter;
 +import android.view.View;
 +import android.view.ViewGroup;
++import android.widget.Button;
 +import android.widget.LinearLayout;
 +import android.widget.ProgressBar;
 +import android.widget.ScrollView;
@@ -743,6 +744,7 @@ index 0000000..8124076
 +
 +import androidx.appcompat.app.AlertDialog;
 +import androidx.core.content.FileProvider;
++import androidx.core.graphics.ColorUtils;
 +import androidx.core.os.ConfigurationCompat;
 +import androidx.lifecycle.Lifecycle;
 +import androidx.lifecycle.LifecycleOwner;
@@ -1249,13 +1251,40 @@ index 0000000..8124076
 +        background.setCornerRadius(dp(activity, 16));
 +        dialog.getWindow().setBackgroundDrawable(background);
 +        tintText(dialog.getWindow().getDecorView(), palette.textColor);
-+        if (dialog.getButton(AlertDialog.BUTTON_POSITIVE) != null)
-+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(palette.secondary);
++        applyUpdateAccent(palette, dialog.getButton(AlertDialog.BUTTON_POSITIVE), progressBar);
 +        if (dialog.getButton(AlertDialog.BUTTON_NEGATIVE) != null)
 +            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.textColor);
-+        if (progressBar != null && Build.VERSION.SDK_INT >= 21) {
-+            progressBar.setProgressTintList(ColorStateList.valueOf(palette.secondary));
-+            progressBar.setIndeterminateTintList(ColorStateList.valueOf(palette.secondary));
++    }
++
++    /** The secondary surface is not a foreground accent. Preserve the theme hue where it is readable. */
++    static int updateAccent(Palette palette) {
++        int accent = palette.secondaryFixed;
++        // Reserve enough contrast for both the track and the filled progress bar.
++        if (ColorUtils.calculateContrast(accent, palette.background) >= 9.5) return accent;
++        for (int step = 1; step <= 10; step++) {
++            int candidate = ColorUtils.blendARGB(accent, palette.textColor, step / 10f);
++            if (ColorUtils.calculateContrast(candidate, palette.background) >= 9.5) return candidate;
++        }
++        return palette.textColor;
++    }
++
++    static void applyUpdateAccent(Palette palette, Button positive, ProgressBar indicator) {
++        int accent = updateAccent(palette);
++        if (positive != null) positive.setTextColor(accent);
++        if (indicator != null && Build.VERSION.SDK_INT >= 21) {
++            int track = palette.background;
++            // Keep the track visible at 0% and distinguish it from the filled part.
++            for (int step = 1; step < 100; step++) {
++                int candidate = ColorUtils.blendARGB(palette.background, accent, step / 100f);
++                if (ColorUtils.calculateContrast(candidate, palette.background) >= 3.0
++                        && ColorUtils.calculateContrast(accent, candidate) >= 3.0) {
++                    track = candidate;
++                    break;
++                }
++            }
++            indicator.setProgressBackgroundTintList(ColorStateList.valueOf(track));
++            indicator.setProgressTintList(ColorStateList.valueOf(accent));
++            indicator.setIndeterminateTintList(ColorStateList.valueOf(accent));
 +        }
 +    }
 +

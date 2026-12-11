@@ -4,6 +4,7 @@ All listed changes are modifications of OpenSongApp, originally developed by Gar
 
 | Version | Build | Date | Changes |
 |---|---:|---|---|
+| 7.0.6-plus.30 | 540 | 2026-12-11 | Improve updater dialog contrast across all interface themes: use a readable theme accent for the main action and visible determinate and indeterminate download progress. Preserve the update and APK verification flow. |
 | 7.0.6-plus.29 | 539 | 2026-12-11 | Rebase on upstream OpenSongApp 7.0.6 (528eac1): integrate upstream crash fixes, dropdown fix and dependency updates; preserve Plus features and the monotonic versionCode. Restore the device-audio chord detection callback omitted by upstream while preserving its foreground-service fix. |
 | 7.0.5-plus.28 | 538 | 2026-12-11 | Version-only release for testing the in-app update flow from Plus 27. No functional changes. |
 | 7.0.5-plus.27 | 537 | 2026-12-11 | Redesign GitHub-based updating: show installed and available versions, release changes and APK size before consent to download; allow deferral and cancellation, display download and verification progress, retry automatic checks after network failure and continue after granting Android installation permission. Preserve APK integrity, version and signature verification and system installation confirmation. |
