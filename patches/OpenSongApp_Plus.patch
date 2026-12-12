@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3028901..2e43f65 100644
+index 3028901f5..03d519226 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3028901..2e43f65 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 512     // Also change in wear if we need to update that as well
 -        versionName = '7.0.6' // Also change in wear if we need to update that as well
-+        versionCode = 542     // Plus build
-+        versionName = '7.0.6-plus.32' // Plus build
++        versionCode = 543     // Plus build
++        versionName = '7.0.6-plus.33' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -29,7 +29,7 @@ index 3028901..2e43f65 100644
          beta {
              initWith release
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index 45a396a..8431c1c 100644
+index 45a396ac7..8431c1cae 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
 @@ -98,6 +98,7 @@
@@ -64,7 +64,7 @@ index 45a396a..8431c1c 100644
              <intent-filter>
 diff --git a/app/src/main/assets/ABC/chord-piano.html b/app/src/main/assets/ABC/chord-piano.html
 new file mode 100644
-index 0000000..49b4129
+index 000000000..49b41299e
 --- /dev/null
 +++ b/app/src/main/assets/ABC/chord-piano.html
 @@ -0,0 +1,430 @@
@@ -499,7 +499,7 @@ index 0000000..49b4129
 +</body>
 +</html>
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java b/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
-index f84fccc..c771e4d 100644
+index f84fccc0f..c771e4d79 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
 @@ -521,15 +521,21 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
@@ -614,7 +614,7 @@ index f84fccc..c771e4d 100644
          // Copy the persistent database from app storage to user storage
          if (nonOpenSongSQLiteHelper != null) {
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java b/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java
-index ef4478a..e8425fb 100644
+index ef4478a8e..e8425fb3a 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/abcnotation/ABCEditorBottomSheet.java
 @@ -245,7 +245,8 @@ public class ABCEditorBottomSheet extends BottomSheetCommon {
@@ -628,7 +628,7 @@ index ef4478a..e8425fb 100644
              } else {
                  darkPref = darkPref + "0";
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java
-index 14bf0b4..e14d001 100644
+index 14bf0b48e..e14d00178 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AboutAppFragment.java
 @@ -20,9 +20,7 @@ public class AboutAppFragment extends Fragment {
@@ -693,7 +693,7 @@ index 14bf0b4..e14d001 100644
          myView.logsButton.setOnClickListener(v -> mainActivityInterface.navigateToFragment(deeplink_logs,0));
      }
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AlertChecks.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AlertChecks.java
-index 2e8006b..5b5716a 100644
+index 2e8006ba5..5b5716a11 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AlertChecks.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AlertChecks.java
 @@ -22,7 +22,6 @@ public class AlertChecks {
@@ -731,7 +731,7 @@ index 2e8006b..5b5716a 100644
  
      public boolean appHasUpdated() {
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AlertInfoBottomSheet.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AlertInfoBottomSheet.java
-index 9cd450f..71843c6 100644
+index 9cd450f23..71843c605 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AlertInfoBottomSheet.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/AlertInfoBottomSheet.java
 @@ -23,7 +23,6 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -796,7 +796,7 @@ index 9cd450f..71843c6 100644
          if (mainActivityInterface.getAlertChecks().showPlayServicesAlert()) {
              Log.d(TAG, "onresume()  Play store isn't installed");
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/BootUpFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/BootUpFragment.java
-index c0826b9..3f65e02 100644
+index c0826b9d9..3f65e0261 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/BootUpFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/BootUpFragment.java
 @@ -113,8 +113,8 @@ public class BootUpFragment extends Fragment {
@@ -838,7 +838,7 @@ index c0826b9..3f65e02 100644
                      mainActivityInterface.getMainHandler().post(() -> {
                          mainActivityInterface.navHome();
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
-index 13f65c4..b6abfc0 100644
+index 13f65c4f2..b6abfc0b2 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/LanguageFragment.java
 @@ -64,7 +64,7 @@ public class LanguageFragment extends Fragment {
@@ -852,7 +852,7 @@ index 13f65c4..b6abfc0 100644
          int[][] states = new int[][]{
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/PlusUpdater.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/PlusUpdater.java
 new file mode 100644
-index 0000000..67397f7
+index 000000000..67397f7ee
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/PlusUpdater.java
 @@ -0,0 +1,854 @@
@@ -1711,7 +1711,7 @@ index 0000000..67397f7
 +    }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java
-index 017f7f2..71180e2 100644
+index 017f7f202..71180e2c8 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/appdata/SearchSettingsAdapter.java
 @@ -307,7 +307,7 @@ public class SearchSettingsAdapter extends RecyclerView.Adapter<SearchSettingsVi
@@ -1733,7 +1733,7 @@ index 017f7f2..71180e2 100644
                          settings+"/"+display+"/"+c.getString(R.string.song_display)),
  
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
-index 1011513..16325b0 100644
+index 101151337..16325b076 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/backupandrestore/BackupOSBFragment.java
 @@ -495,7 +495,7 @@ public class BackupOSBFragment extends Fragment {
@@ -1746,7 +1746,7 @@ index 1011513..16325b0 100644
                  Intent intent = mainActivityInterface.getExportActions().exportBackup(newUri, backupFilename);
                  startActivity(Intent.createChooser(intent, string_backup_info));
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordDisplayProcessing.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordDisplayProcessing.java
-index ff906ca..e3a5ab6 100644
+index ff906cab1..e3a5ab6cb 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordDisplayProcessing.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordDisplayProcessing.java
 @@ -21,6 +21,7 @@ import androidx.vectordrawable.graphics.drawable.VectorDrawableCompat;
@@ -1780,7 +1780,7 @@ index ff906ca..e3a5ab6 100644
  
      // The display for stringed instruments
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java
-index e7a59ff..5450794 100644
+index e7a59fff6..545079493 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java
 @@ -84,6 +84,7 @@ public class ChordFormatFragment extends Fragment {
@@ -1817,7 +1817,7 @@ index e7a59ff..5450794 100644
                      "onscreenCapoHide",b);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java
 new file mode 100644
-index 0000000..d980a85
+index 000000000..d980a8562
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java
 @@ -0,0 +1,254 @@
@@ -2077,7 +2077,7 @@ index 0000000..d980a85
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPianoAudio.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPianoAudio.java
 new file mode 100644
-index 0000000..3570c37
+index 000000000..3570c3711
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPianoAudio.java
 @@ -0,0 +1,285 @@
@@ -2368,7 +2368,7 @@ index 0000000..3570c37
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 new file mode 100644
-index 0000000..df2f772
+index 000000000..df2f77287
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 @@ -0,0 +1,329 @@
@@ -2703,7 +2703,7 @@ index 0000000..df2f772
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java
 new file mode 100644
-index 0000000..8dc2856
+index 000000000..8dc28565a
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java
 @@ -0,0 +1,265 @@
@@ -2974,7 +2974,7 @@ index 0000000..8dc2856
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java
 new file mode 100644
-index 0000000..816e6f8
+index 000000000..816e6f80a
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/GuitarVoicings.java
 @@ -0,0 +1,184 @@
@@ -3164,7 +3164,7 @@ index 0000000..816e6f8
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoKeyboard.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoKeyboard.java
 new file mode 100644
-index 0000000..d23cf4f
+index 000000000..d23cf4fad
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoKeyboard.java
 @@ -0,0 +1,180 @@
@@ -3350,7 +3350,7 @@ index 0000000..d23cf4f
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoVoicings.java
 new file mode 100644
-index 0000000..b7d41d3
+index 000000000..b7d41d3af
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoVoicings.java
 @@ -0,0 +1,205 @@
@@ -3560,7 +3560,7 @@ index 0000000..b7d41d3
 +    }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/Transpose.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/Transpose.java
-index 674f788..60546e8 100644
+index 674f78846..60546e851 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/chords/Transpose.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/Transpose.java
 @@ -731,16 +731,23 @@ public class Transpose {
@@ -3597,7 +3597,7 @@ index 674f788..60546e8 100644
  
      private ArrayList<String> quickCapoKey(String key) {
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java b/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java
-index 8178570..4352e77 100644
+index 817857013..4352e774f 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/controls/CommonControls.java
 @@ -109,6 +109,7 @@ public class CommonControls {
@@ -3609,7 +3609,7 @@ index 8178570..4352e77 100644
          addString("curlybracketsdevice",c.getString(R.string.curly_brackets_hide)+" - "+c.getString(R.string.device)+" "+showhide);
          addString("filtersection",c.getString(R.string.filter_section) + " - "+ c.getString(R.string.on) +" / " + c.getString(R.string.off));
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java b/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java
-index 0a546d6..58ddb70 100644
+index 0a546d69c..58ddb70bb 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java
 @@ -28,6 +28,15 @@ public class GestureListener extends GestureDetector.SimpleOnGestureListener {
@@ -3629,7 +3629,7 @@ index 0a546d6..58ddb70 100644
      public boolean onDoubleTap(@NonNull MotionEvent e) {
          // Make sure this isn't sent while we are already dealing with it
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java b/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java
-index 5e22ea8..571e11d 100644
+index 5e22ea84b..571e11dd0 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/controls/PageButtons.java
 @@ -246,6 +246,7 @@ public class PageButtons {
@@ -3641,7 +3641,7 @@ index 5e22ea8..571e11d 100644
          prepareOption("curlybracketsdevice",c.getString(R.string.curly_brackets_hide)+" ("+c.getString(R.string.device)+")",c.getString(R.string.show) + " / " + c.getString(R.string.hide),"",R.drawable.curly_brackets_device);
          prepareOption("filtershow",c.getString(R.string.filter_section),c.getString(R.string.show)+" / "+c.getString(R.string.hide),c.getString(R.string.on)+" / "+c.getString(R.string.off),R.drawable.filter_on);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyRecyclerView.java b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyRecyclerView.java
-index 075a075..f42781e 100644
+index 075a0758c..f42781ea6 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyRecyclerView.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyRecyclerView.java
 @@ -484,6 +484,12 @@ public class MyRecyclerView extends RecyclerView  implements RecyclerView.Smooth
@@ -3658,7 +3658,7 @@ index 075a075..f42781e 100644
      protected void dispatchDraw(@NonNull Canvas canvas) {
          canvas.save();
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyToolbar.java b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyToolbar.java
-index c39c274..51ccc5b 100644
+index c39c274ef..51ccc5ba4 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyToolbar.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/MyToolbar.java
 @@ -25,6 +25,7 @@ import com.garethevans.church.opensongtablet.MainActivity;
@@ -3733,7 +3733,7 @@ index c39c274..51ccc5b 100644
          clock.setTextColor(mainActivityInterface.getPalette().textColor);
          setIcon.setColorFilter(mainActivityInterface.getPalette().textColor);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java
-index 3b0932c..5d6c158 100644
+index 3b0932cdd..5d6c158a5 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/customviews/OnScreenInfo.java
 @@ -28,7 +28,7 @@ public class OnScreenInfo extends LinearLayout {
@@ -3814,7 +3814,7 @@ index 3b0932c..5d6c158 100644
              capo.clearAnimation();
              capo.setVisibility(View.GONE);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportActions.java b/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportActions.java
-index cb48166..91fb388 100644
+index cb4816670..91fb3881e 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportActions.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportActions.java
 @@ -6,6 +6,7 @@ import android.net.Uri;
@@ -3845,7 +3845,7 @@ index cb48166..91fb388 100644
                                          String key = "";
                                          String author = "";
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java
-index 09861a1..2d9e129 100644
+index 09861a1c6..2d9e12904 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/export/ExportFragment.java
 @@ -1039,7 +1039,7 @@ public class ExportFragment extends Fragment {
@@ -3858,7 +3858,7 @@ index 09861a1..2d9e129 100644
                              newFilenames.add(file.getName());
                          }
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/LoadSong.java b/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/LoadSong.java
-index bcb33f9..99abe7e 100644
+index bcb33f9dd..99abe7e11 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/LoadSong.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/LoadSong.java
 @@ -5,6 +5,7 @@ import android.net.Uri;
@@ -3878,7 +3878,7 @@ index bcb33f9..99abe7e 100644
          if (folder.equals(c.getString(R.string.mainfoldername)) || folder.equals("MAIN") || folder.isEmpty()) {
              where = file;
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/StorageAccess.java b/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/StorageAccess.java
-index 9d5d6f7..194fecf 100644
+index 9d5d6f7c2..194fecfb2 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/StorageAccess.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/filemanagement/StorageAccess.java
 @@ -26,6 +26,7 @@ import androidx.annotation.RequiresApi;
@@ -3906,7 +3906,7 @@ index 9d5d6f7..194fecf 100644
          location[0] = "Songs";
          location[1] = folder;
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOnlineFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOnlineFragment.java
-index 72470e9..20e601a 100644
+index 72470e9ed..20e601ac9 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOnlineFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOnlineFragment.java
 @@ -452,7 +452,8 @@ public class ImportOnlineFragment extends Fragment {
@@ -3930,7 +3930,7 @@ index 72470e9..20e601a 100644
              AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
          } else {
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java
-index dc1b3f5..1a65760 100644
+index dc1b3f580..1a65760de 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/importsongs/ImportOptionsFragment.java
 @@ -291,12 +291,12 @@ public class ImportOptionsFragment extends Fragment {
@@ -3949,7 +3949,7 @@ index dc1b3f5..1a65760 100644
              }
          }
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/interfaces/MainActivityInterface.java b/app/src/main/java/com/garethevans/church/opensongtablet/interfaces/MainActivityInterface.java
-index 9d69c67..f5e3a04 100644
+index 9d69c67ad..f5e3a040f 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/interfaces/MainActivityInterface.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/interfaces/MainActivityInterface.java
 @@ -349,6 +349,7 @@ public interface MainActivityInterface {
@@ -3961,7 +3961,7 @@ index 9d69c67..f5e3a04 100644
  
      // Screen recorder
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/midi/MidiShortHandBottomSheet.java b/app/src/main/java/com/garethevans/church/opensongtablet/midi/MidiShortHandBottomSheet.java
-index 75a35ff..ec26829 100644
+index 75a35ff18..ec26829d1 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/midi/MidiShortHandBottomSheet.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/midi/MidiShortHandBottomSheet.java
 @@ -145,7 +145,8 @@ public class MidiShortHandBottomSheet extends BottomSheetCommon {
@@ -3975,7 +3975,7 @@ index 75a35ff..ec26829 100644
              string_midi_shorthand_website = c.getString(R.string.website_midi_shorthand);
              string_program_change = c.getString(R.string.midi_program);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/openchords/OpenChordsAPI.java b/app/src/main/java/com/garethevans/church/opensongtablet/openchords/OpenChordsAPI.java
-index 9a6386f..b72b98e 100644
+index 9a6386f9b..b72b98e7d 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/openchords/OpenChordsAPI.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/openchords/OpenChordsAPI.java
 @@ -17,6 +17,7 @@ import androidx.annotation.Nullable;
@@ -3995,7 +3995,7 @@ index 9a6386f..b72b98e 100644
                      itemTitle = mainActivityInterface.getStorageAccess().removeWhiteSpaceFromFilename(itemTitle);
                      byte[] decodedString = Base64.decode(itemCustomData, Base64.DEFAULT);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
-index 189aad7..d19a09f 100644
+index 189aad736..d19a09fc3 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
 @@ -267,13 +267,16 @@ public class PerformanceFragment extends Fragment {
@@ -4033,7 +4033,7 @@ index 189aad7..d19a09f 100644
              // Any interaction with the screen should trigger the display prev/next (if required)
              // It should also show the action bar
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java
-index fb40d4d..1b34fd6 100644
+index fb40d4dc1..1b34fd6e8 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceGestures.java
 @@ -335,12 +335,16 @@ public class PerformanceGestures {
@@ -4070,7 +4070,7 @@ index fb40d4d..1b34fd6 100644
      public void showCurlyBrackets() {
          mainActivityInterface.getPreferences().setMyPreferenceBoolean("curlyBrackets",!mainActivityInterface.getPreferences().getMyPreferenceBoolean("curlyBrackets",true));
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/presenter/PresenterFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/presenter/PresenterFragment.java
-index 414c3a9..9fe83f7 100644
+index 414c3a9c4..9fe83f772 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/presenter/PresenterFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/presenter/PresenterFragment.java
 @@ -155,12 +155,12 @@ public class PresenterFragment extends Fragment {
@@ -4091,7 +4091,7 @@ index 414c3a9..9fe83f7 100644
  
          return myView.getRoot();
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ActionBarSettingsFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ActionBarSettingsFragment.java
-index d29fab4..8fbe7c8 100644
+index d29fab464..8fbe7c8b8 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ActionBarSettingsFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ActionBarSettingsFragment.java
 @@ -128,6 +128,9 @@ public class ActionBarSettingsFragment extends Fragment {
@@ -4106,7 +4106,7 @@ index d29fab4..8fbe7c8 100644
              updateActionBar("hideActionBar",0.0f,!isChecked);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/CustomDarkThemes.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/CustomDarkThemes.java
 new file mode 100644
-index 0000000..fe182a3
+index 000000000..fe182a323
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/CustomDarkThemes.java
 @@ -0,0 +1,47 @@
@@ -4158,7 +4158,7 @@ index 0000000..fe182a3
 +    }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java
-index 16baeca..c0fbc16 100644
+index 16baeca87..12e65abeb 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayExtraFragment.java
 @@ -1,6 +1,9 @@
@@ -4171,7 +4171,11 @@ index 16baeca..c0fbc16 100644
  import android.graphics.Typeface;
  import android.os.Bundle;
  import android.text.Editable;
-@@ -13,6 +16,7 @@ import android.view.WindowManager;
+@@ -10,17 +13,23 @@ import android.view.LayoutInflater;
+ import android.view.View;
+ import android.view.ViewGroup;
+ import android.view.WindowManager;
++import android.widget.LinearLayout;
  
  import androidx.annotation.NonNull;
  import androidx.annotation.Nullable;
@@ -4179,15 +4183,34 @@ index 16baeca..c0fbc16 100644
  import androidx.fragment.app.Fragment;
  
  import com.garethevans.church.opensongtablet.R;
-@@ -21,6 +25,7 @@ import com.garethevans.church.opensongtablet.databinding.SettingsDisplayExtraBin
+ import com.garethevans.church.opensongtablet.customviews.ExposedDropDownArrayAdapter;
++import com.garethevans.church.opensongtablet.customviews.MyMaterialButton;
++import com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView;
+ import com.garethevans.church.opensongtablet.databinding.SettingsDisplayExtraBinding;
  import com.garethevans.church.opensongtablet.interfaces.DisplayInterface;
  import com.garethevans.church.opensongtablet.interfaces.MainActivityInterface;
++import com.garethevans.church.opensongtablet.songprocessing.GuitarStrumView;
  import com.google.android.material.slider.Slider;
 +import com.google.android.material.button.MaterialButton;
  
  public class DisplayExtraFragment extends Fragment {
  
-@@ -97,8 +102,19 @@ public class DisplayExtraFragment extends Fragment {
+@@ -35,6 +44,14 @@ public class DisplayExtraFragment extends Fragment {
+             filters_string="", format_text_normal_string="", format_text_italic_string="",
+             format_text_bold_string="", format_text_bolditalic_string="";
+     private String webAddress;
++    private boolean strumSizeDragging;
++    private static final int[] STRUM_COLORS = {
++            0xffe7ad36, 0xffffffff, 0xffa5a5a5, 0xff79b6f2, 0xff81c995, 0xfff28b82
++    };
++    private static final int[] STRUM_COLOR_NAMES = {
++            R.string.plus_strum_amber, R.string.plus_strum_white, R.string.plus_strum_gray,
++            R.string.plus_strum_blue, R.string.plus_strum_green, R.string.plus_strum_red
++    };
+ 
+     @Override
+     public void onResume() {
+@@ -97,8 +114,19 @@ public class DisplayExtraFragment extends Fragment {
          myView.onscreenAutoscrollHide.setChecked(getChecked("onscreenAutoscrollHide",true));
          myView.onscreenCapoHide.setChecked(getChecked("onscreenCapoHide", true));
          myView.onscreenPadHide.setChecked(getChecked("onscreenPadHide",true));
@@ -4209,7 +4232,146 @@ index 16baeca..c0fbc16 100644
          myView.showChords.setChecked(getChecked("displayChords",true));
          myView.showLyrics.setChecked(getChecked("displayLyrics",true));
          myView.hideInlineMidi.setChecked(getChecked("hideInlineMidi",false));
-@@ -206,16 +222,16 @@ public class DisplayExtraFragment extends Fragment {
+@@ -135,6 +163,138 @@ public class DisplayExtraFragment extends Fragment {
+         myView.curlyBrackets.setChecked(getChecked("curlyBrackets",true));
+         myView.curlyBracketsDevice.setChecked(getChecked("curlyBracketsDevice",false));
+         myView.pdfHorizontal.setChecked(getChecked("pdfLandscapeView",true));
++        setupStrumSettings();
++    }
++
++    private void setupStrumSettings() {
++        Context context = requireContext();
++        myView.strumEnabled.setOnCheckedChangeListener(null);
++        myView.strumCount.setOnCheckedChangeListener(null);
++        myView.strumColorChoices.removeAllViews();
++        strumSizeDragging = false;
++        String mode = StrumDisplayPreferences.getMode(context);
++        boolean enabled = !StrumDisplayPreferences.MODE_OFF.equals(mode);
++        myView.strumEnabled.setChecked(enabled);
++        myView.strumCount.setChecked(StrumDisplayPreferences.MODE_FULL.equals(
++                enabled ? mode : StrumDisplayPreferences.getLastMode(context)));
++        myView.strumSize.setValue(StrumDisplayPreferences.getSizeSp(context));
++        myView.strumSize.setLabelFormatter(value -> getString(R.string.plus_strum_size_value, Math.round(value)));
++        myView.strumSize.setHint(getString(R.string.plus_strum_size_value, StrumDisplayPreferences.getSizeSp(context)));
++
++        // The six swatches have accessible names and contrasting selection marks.
++        int dp48 = Math.round(48 * getResources().getDisplayMetrics().density);
++        int dp4 = Math.round(4 * getResources().getDisplayMetrics().density);
++        for (int i = 0; i < STRUM_COLORS.length; i++) {
++            int color = STRUM_COLORS[i];
++            MaterialButton swatch = new MyMaterialButton(context);
++            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp48, dp48);
++            params.setMarginEnd(dp4);
++            swatch.setLayoutParams(params);
++            swatch.setMinWidth(0);
++            swatch.setMinHeight(0);
++            swatch.setMinimumWidth(0);
++            swatch.setMinimumHeight(0);
++            swatch.setPadding(0, 0, 0, 0);
++            swatch.setCornerRadius(dp48 / 2);
++            swatch.setCheckable(true);
++            swatch.setContentDescription(getString(STRUM_COLOR_NAMES[i]));
++            swatch.setBackgroundTintList(ColorStateList.valueOf(color));
++            swatch.setTextColor(ColorUtils.calculateLuminance(color) > 0.179 ? Color.BLACK : Color.WHITE);
++            swatch.setStrokeColor(ColorStateList.valueOf(mainActivityInterface.getPalette().textColor));
++            swatch.setStrokeWidth(Math.max(1, dp4 / 4));
++            swatch.setOnClickListener(view -> {
++                StrumDisplayPreferences.setColor(context, color);
++                strumPreferencesChanged();
++            });
++            myView.strumColorChoices.addView(swatch);
++        }
++        myView.strumThemeColor.setOnClickListener(view -> {
++            StrumDisplayPreferences.setColor(context, 0);
++            strumPreferencesChanged();
++        });
++        myView.strumEnabled.setOnCheckedChangeListener((button, checked) -> {
++            StrumDisplayPreferences.setMode(context, checked
++                    ? (myView.strumCount.getChecked() ? StrumDisplayPreferences.MODE_FULL : StrumDisplayPreferences.MODE_COMPACT)
++                    : StrumDisplayPreferences.MODE_OFF);
++            strumPreferencesChanged();
++        });
++        myView.strumCount.setOnCheckedChangeListener((button, checked) -> {
++            if (myView.strumEnabled.getChecked()) {
++                StrumDisplayPreferences.setMode(context, checked
++                        ? StrumDisplayPreferences.MODE_FULL : StrumDisplayPreferences.MODE_COMPACT);
++                strumPreferencesChanged();
++            }
++        });
++        myView.strumSize.addOnChangeListener((slider, value, fromUser) -> {
++            int sizeSp = Math.round(value);
++            myView.strumSize.setHint(getString(R.string.plus_strum_size_value, sizeSp));
++            if (fromUser) {
++                StrumDisplayPreferences.setSizeSp(context, sizeSp);
++                refreshStrumPreview();
++                if (!strumSizeDragging) {
++                    // Also apply keyboard and accessibility changes immediately.
++                    updateStrumDisplay();
++                }
++            }
++        });
++        myView.strumSize.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
++            @Override
++            public void onStartTrackingTouch(@NonNull Slider slider) {
++                strumSizeDragging = true;
++            }
++
++            @Override
++            public void onStopTrackingTouch(@NonNull Slider slider) {
++                strumSizeDragging = false;
++                updateStrumDisplay();
++            }
++        });
++        refreshStrumPreview();
++    }
++
++    private void strumPreferencesChanged() {
++        refreshStrumPreview();
++        updateStrumDisplay();
++    }
++
++    private void updateStrumDisplay() {
++        mainActivityInterface.getProcessSong().updateProcessingPreferences();
++        displayInterface.updateDisplay("setSongContentPrefs");
++    }
++
++    private void refreshStrumPreview() {
++        Context context = requireContext();
++        String mode = StrumDisplayPreferences.getMode(context);
++        boolean enabled = !StrumDisplayPreferences.MODE_OFF.equals(mode);
++        myView.strumCount.setEnabled(enabled);
++        myView.strumSize.setEnabled(enabled);
++        myView.strumThemeColor.setEnabled(enabled);
++
++        int colorChoice = StrumDisplayPreferences.getColorChoice(context);
++        for (int i = 0; i < STRUM_COLORS.length; i++) {
++            MaterialButton swatch = (MaterialButton) myView.strumColorChoices.getChildAt(i);
++            boolean selected = colorChoice == STRUM_COLORS[i];
++            swatch.setChecked(selected);
++            swatch.setText(selected ? getString(R.string.plus_strum_selected_mark) : "");
++            swatch.setEnabled(enabled);
++            swatch.setAlpha(enabled ? 1f : 0.45f);
++        }
++        myView.strumThemeColor.setText(colorChoice == 0
++                ? R.string.plus_strum_theme_color_active : R.string.plus_strum_theme_color);
++
++        int backgroundColor = mainActivityInterface.getMyThemeColors().getLyricsBackgroundColor();
++        int color = StrumDisplayPreferences.getColor(context,
++                mainActivityInterface.getMyThemeColors().getLyricsChordsColor());
++        myView.strumPreview.removeAllViews();
++        View preview = GuitarStrumView.create(context, "D - D U - U D U", "4/4", mode,
++                StrumDisplayPreferences.getSizeSp(context), color, backgroundColor);
++        if (preview != null) {
++            myView.strumPreview.addView(preview);
++        } else {
++            MyMaterialSimpleTextView hidden = new MyMaterialSimpleTextView(context);
++            hidden.setText(R.string.plus_strum_hidden);
++            myView.strumPreview.addView(hidden);
++        }
+     }
+ 
+     private int getBracketValueFromString(String string) {
+@@ -206,16 +366,16 @@ public class DisplayExtraFragment extends Fragment {
              updateBooleanPreference("onscreenPadHide", isChecked, null);
              mainActivityInterface.updateOnScreenInfo("setpreferences");
          });
@@ -4236,7 +4398,7 @@ index 16baeca..c0fbc16 100644
          myView.showChords.setOnCheckedChangeListener((buttonView, isChecked) -> {
              updateBooleanPreference("displayChords",isChecked,null);
              mainActivityInterface.getProcessSong().updateProcessingPreferences();
-@@ -330,6 +346,28 @@ public class DisplayExtraFragment extends Fragment {
+@@ -330,6 +490,28 @@ public class DisplayExtraFragment extends Fragment {
          myView.pdfHorizontal.setOnCheckedChangeListener((compoundButton, b) -> mainActivityInterface.getPreferences().setMyPreferenceBoolean("pdfLandscapeView", b));
      }
  
@@ -4266,7 +4428,7 @@ index 16baeca..c0fbc16 100644
          mainActivityInterface.getPreferences().setMyPreferenceBoolean(prefName,isChecked);
          mainActivityInterface.getProcessSong().updateProcessingPreferences();
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayMenuFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayMenuFragment.java
-index 4da1ca5..5d96b56 100644
+index 4da1ca5a9..5d96b5637 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayMenuFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/DisplayMenuFragment.java
 @@ -73,7 +73,8 @@ public class DisplayMenuFragment extends Fragment {
@@ -4280,7 +4442,7 @@ index 4da1ca5..5d96b56 100644
                  themeName = theme_light_string;
                  break;
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/FontSetupPreviewFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/FontSetupPreviewFragment.java
-index 210fc19..4507cec 100644
+index 210fc198a..4507cec90 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/FontSetupPreviewFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/FontSetupPreviewFragment.java
 @@ -5,6 +5,7 @@ import android.content.Context;
@@ -4344,7 +4506,7 @@ index 210fc19..4507cec 100644
          }
          return rows;
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/Palette.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/Palette.java
-index d9a25b9..4aab9cf 100644
+index d9a25b98c..4aab9cfbe 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/Palette.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/Palette.java
 @@ -14,6 +14,7 @@ import com.garethevans.church.opensongtablet.R;
@@ -4417,8 +4579,108 @@ index d9a25b9..4aab9cf 100644
          if (context == null) {
              background = 0xFF121212;
              onBackground = 0xFFFFFFFF;
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/StrumDisplayPreferences.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/StrumDisplayPreferences.java
+new file mode 100644
+index 000000000..29be58994
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/StrumDisplayPreferences.java
+@@ -0,0 +1,94 @@
++package com.garethevans.church.opensongtablet.screensetup;
++
++import android.content.Context;
++import android.content.SharedPreferences;
++
++/** User profile preferences for optional guitar strumming notation. */
++public final class StrumDisplayPreferences {
++    public static final String MODE_COMPACT = "compact";
++    public static final String MODE_FULL = "full";
++    public static final String MODE_OFF = "off";
++    public static final int DEFAULT_SIZE_SP = 24;
++    public static final int MIN_SIZE_SP = 14;
++    public static final int MAX_SIZE_SP = 36;
++
++    private static final String MODE = "plusStrumMode";
++    private static final String LAST_MODE = "plusStrumLastMode";
++    private static final String SIZE = "plusStrumSizeSp";
++    private static final String COLOR = "plusStrumColor";
++
++    private StrumDisplayPreferences() {}
++
++    private static SharedPreferences prefs(Context context) {
++        // Use the same file as Preferences/ProfileActions so the values are backed up with profiles.
++        return context.getSharedPreferences("CurrentPreferences", Context.MODE_PRIVATE);
++    }
++
++    public static String getMode(Context context) {
++        return normaliseMode(readString(context, MODE, MODE_COMPACT));
++    }
++
++    public static String getLastMode(Context context) {
++        return MODE_FULL.equals(readString(context, LAST_MODE, MODE_COMPACT)) ? MODE_FULL : MODE_COMPACT;
++    }
++
++    public static void setMode(Context context, String mode) {
++        String value = normaliseMode(mode);
++        SharedPreferences.Editor editor = prefs(context).edit().putString(MODE, value);
++        if (!MODE_OFF.equals(value)) {
++            editor.putString(LAST_MODE, value);
++        }
++        editor.apply();
++    }
++
++    public static int getSizeSp(Context context) {
++        return clampSize(readInt(context, SIZE, DEFAULT_SIZE_SP));
++    }
++
++    public static void setSizeSp(Context context, int sizeSp) {
++        prefs(context).edit().putInt(SIZE, clampSize(sizeSp)).apply();
++    }
++
++    /** 0 means follow the current theme instead of using an explicit color. */
++    public static int getColorChoice(Context context) {
++        return readInt(context, COLOR, 0);
++    }
++
++    public static int getColor(Context context, int fallback) {
++        int value = getColorChoice(context);
++        return value == 0 ? fallback : value;
++    }
++
++    public static void setColor(Context context, int color) {
++        prefs(context).edit().putInt(COLOR, color).apply();
++    }
++
++    private static String normaliseMode(String value) {
++        if (MODE_FULL.equals(value) || MODE_OFF.equals(value)) {
++            return value;
++        }
++        return MODE_COMPACT;
++    }
++
++    private static int clampSize(int value) {
++        return Math.max(MIN_SIZE_SP, Math.min(MAX_SIZE_SP, value));
++    }
++
++    private static String readString(Context context, String key, String fallback) {
++        if (context == null) return fallback;
++        try {
++            return prefs(context).getString(key, fallback);
++        } catch (ClassCastException e) {
++            return fallback;
++        }
++    }
++
++    private static int readInt(Context context, String key, int fallback) {
++        if (context == null) return fallback;
++        try {
++            return prefs(context).getInt(key, fallback);
++        } catch (ClassCastException e) {
++            return fallback;
++        }
++    }
++}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeColors.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeColors.java
-index 5f215ec..bd8d4ff 100644
+index 5f215ec71..bd8d4ff67 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeColors.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeColors.java
 @@ -277,37 +277,25 @@ public class ThemeColors {
@@ -4524,7 +4786,7 @@ index 5f215ec..bd8d4ff 100644
          setInvertPDF(mainActivityInterface.getPreferences().getMyPreferenceBoolean("dark_invertPDF",             true));
          setMetronomeColor(mainActivityInterface.getPreferences().getMyPreferenceInt("dark_metronomeColor",               darkishred));
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java
-index 22836f1..3f16b14 100644
+index 22836f1bb..3f16b1484 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/screensetup/ThemeSetupFragment.java
 @@ -99,6 +99,7 @@ public class ThemeSetupFragment extends Fragment {
@@ -4586,7 +4848,7 @@ index 22836f1..3f16b14 100644
              myView.resetTheme.setPalette(mainActivityInterface.getPalette());
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/LegacyUkrainianSetLabels.java b/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/LegacyUkrainianSetLabels.java
 new file mode 100644
-index 0000000..ef86885
+index 000000000..ef868858e
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/LegacyUkrainianSetLabels.java
 @@ -0,0 +1,56 @@
@@ -4647,7 +4909,7 @@ index 0000000..ef86885
 +    }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/SetActions.java b/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/SetActions.java
-index 808bea0..057177c 100644
+index 808bea04c..057177c4a 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/SetActions.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/SetActions.java
 @@ -124,6 +124,7 @@ public class SetActions {
@@ -4688,7 +4950,7 @@ index 808bea0..057177c 100644
          String noteStringOpt1 = "# " + c.getResources().getString(R.string.note) + " # - ";
          String noteStringOpt2 = "# Note # - ";
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongListAdapter.java b/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongListAdapter.java
-index 4a0f33a..9dff97d 100644
+index 4a0f33a67..9dff97dc7 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongListAdapter.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongListAdapter.java
 @@ -2,6 +2,9 @@ package com.garethevans.church.opensongtablet.songmenu;
@@ -4749,7 +5011,7 @@ index 4a0f33a..9dff97d 100644
                      if (subtitleSizeFile == 7) {
                          // This is the 'off' value
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongMenuFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongMenuFragment.java
-index 3d5edec..8931d2b 100644
+index 3d5edec27..8931d2be3 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongMenuFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songmenu/SongMenuFragment.java
 @@ -89,6 +89,7 @@ public class SongMenuFragment extends Fragment implements SongListAdapter.Adapte
@@ -4769,19 +5031,709 @@ index 3d5edec..8931d2b 100644
              songListAdapter.getUpdatedPreferences();
              mainActivityInterface.getMainHandler().post(() -> songListAdapter.notifyDataSetChanged());
          }
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ConvertChoPro.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ConvertChoPro.java
+index f9183a05b..a1131fe24 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ConvertChoPro.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ConvertChoPro.java
+@@ -540,6 +540,10 @@ public class ConvertChoPro {
+         parsedLines = new StringBuilder();
+ 
+         for (String line : lines) {
++            if (GuitarStrum.pattern(line) != null) {
++                parsedLines.append(GuitarStrum.canonicalLine(line)).append("\n");
++                continue;
++            }
+             // If line is just empty spaces, clear them
+             if (!line.isEmpty() && line.trim().isEmpty()) {
+                 line = "";
+@@ -1119,6 +1123,10 @@ public class ConvertChoPro {
+                     newlyrics.append(thisLine);
+                     break;
+ 
++                case "strum":
++                    newlyrics.append("#").append(GuitarStrum.canonicalLine(thisLine).substring(1));
++                    break;
++
+                 case "comment_no_chord":
+                     newlyrics.append("{c:").append(thisLine.replaceFirst(";","")).append("}");
+                     break;
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ConvertTextSong.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ConvertTextSong.java
+index 470c04b81..6de76234b 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ConvertTextSong.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ConvertTextSong.java
+@@ -28,6 +28,10 @@ public class ConvertTextSong {
+             // Split the whole thing into lines
+             String[] lines = oldtext.split("\n");
+             for (String l : lines) {
++                if (GuitarStrum.pattern(l) != null) {
++                    newtext.append(GuitarStrum.canonicalLine(l)).append("\n");
++                    continue;
++                }
+ 
+                 // Fix lines that have tags [ ]
+                 l = fixTags(l);
+@@ -50,6 +54,12 @@ public class ConvertTextSong {
+             e.printStackTrace();
+         }
+         String compiledtext = newtext.toString();
++        // Keep a song-level marker ahead of any implicit headings inserted
++        // by text repair, otherwise it would accidentally become section-only.
++        GuitarStrum.PreparedLyrics strum = GuitarStrum.prepareLyrics(compiledtext);
++        if (strum.hasDefaultDirective()) {
++            compiledtext = strum.getLyrics();
++        }
+ 
+         // Remove any blank headings if they are redundant
+         compiledtext = fixBlankHeadings(compiledtext);
+@@ -57,6 +67,9 @@ public class ConvertTextSong {
+         // Replace double line spaces with blank sections
+         compiledtext = addInAutoSections(compiledtext);
+ 
++        if (strum.hasDefaultDirective()) {
++            compiledtext = GuitarStrum.PREFIX + strum.getDefaultPattern() + "\n" + compiledtext;
++        }
+         return compiledtext;
+     }
+ 
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/EditSongFragmentLyrics.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/EditSongFragmentLyrics.java
+index 71d172bee..8dbaf0b70 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/EditSongFragmentLyrics.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/EditSongFragmentLyrics.java
+@@ -17,11 +17,14 @@ import android.view.LayoutInflater;
+ import android.view.View;
+ import android.view.ViewGroup;
+ import android.view.WindowManager;
++import android.widget.CheckBox;
++import android.widget.EditText;
+ import android.widget.LinearLayout;
+ import android.widget.Toast;
+ 
+ import androidx.annotation.NonNull;
+ import androidx.annotation.Nullable;
++import androidx.appcompat.app.AlertDialog;
+ import androidx.appcompat.content.res.AppCompatResources;
+ import androidx.core.graphics.drawable.DrawableCompat;
+ import androidx.core.view.ViewCompat;
+@@ -30,6 +33,7 @@ import androidx.exifinterface.media.ExifInterface;
+ import androidx.fragment.app.Fragment;
+ 
+ import com.bumptech.glide.Glide;
++import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+ import com.bumptech.glide.signature.ObjectKey;
+ import com.garethevans.church.opensongtablet.R;
+ import com.garethevans.church.opensongtablet.abcnotation.ABCEditorBottomSheet;
+@@ -411,6 +415,7 @@ public class EditSongFragmentLyrics extends Fragment {
+ 
+                 // Add the song sections and fixed chords
+                 ArrayList<String> bitsToAdd = new ArrayList<>(Arrays.asList(strings));
++                bitsToAdd.add("{" + getString(R.string.plus_strum_insert) + "}");
+                 for (String chord : chordsInKey) {
+                     if (chord != null && !chord.trim().isEmpty()) {
+                         bitsToAdd.add(mainActivityInterface.getTempSong().getEditingAsChoPro() ? "[" + chord + "]" : chord + "  ");
+@@ -445,6 +450,14 @@ public class EditSongFragmentLyrics extends Fragment {
+                         textView.setText(string);
+                         int moveCursorBy;
+                         boolean addingChord;
++                        if (string.equals("{" + getString(R.string.plus_strum_insert) + "}")) {
++                            textView.setOnClickListener(view -> {
++                                cursorPos = myView.lyrics.getSelectionStart();
++                                showStrumEditor();
++                            });
++                            myView.imeBar.addView(textView);
++                            continue;
++                        }
+                         if (string.equals("{" + guitar_tab + "}")) {
+                             string = "\n;e |--------|\n" +
+                                     ";B |--------|\n" +
+@@ -567,6 +580,111 @@ public class EditSongFragmentLyrics extends Fragment {
+         this.editTextSize = editTextSize;
+         myView.lyrics.setTextSize(editTextSize);
+     }
++    public void showStrumEditor() {
++        if (myView == null || getContext() == null) return;
++        Context context = requireContext();
++        EditText pattern = new EditText(context);
++        pattern.setSingleLine(true);
++        pattern.setInputType(android.text.InputType.TYPE_CLASS_TEXT |
++                android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS |
++                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
++        String lyrics = myView.lyrics.getText().toString();
++        int cursor = Math.max(0, Math.min(cursorPos, lyrics.length()));
++        int lineStart = cursor == 0 ? 0 : lyrics.lastIndexOf('\n', cursor - 1) + 1;
++        int lineEnd = lyrics.indexOf('\n', lineStart);
++        if (lineEnd < 0) lineEnd = lyrics.length();
++        String current = lyrics.substring(lineStart, lineEnd);
++        if (current.startsWith("#")) current = ";" + current.substring(1);
++        String existing = GuitarStrum.pattern(current);
++        pattern.setText(existing == null ? "D - D U - U D U" : existing);
++        pattern.selectAll();
++        LinearLayout container = new LinearLayout(context);
++        int padding = (int) (24 * context.getResources().getDisplayMetrics().density);
++        container.setPadding(padding, 0, padding, 0);
++        container.setOrientation(LinearLayout.VERTICAL);
++        container.addView(pattern, new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
++        CheckBox wholeSong = new CheckBox(context);
++        wholeSong.setText(R.string.plus_strum_whole_song);
++        container.addView(wholeSong);
++        AlertDialog dialog = new MaterialAlertDialogBuilder(context)
++                .setTitle(R.string.plus_strum_insert)
++                .setMessage(R.string.plus_strum_insert_help)
++                .setView(container)
++                .setNegativeButton(R.string.cancel, null)
++                .setPositiveButton(R.string.okay, null)
++                .create();
++        dialog.show();
++        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
++            String marker = GuitarStrum.canonicalLine(";STRUM: " + pattern.getText().toString());
++            if (marker == null) {
++                pattern.setError(getString(R.string.plus_strum_insert_invalid));
++                return;
++            }
++            insertStrumLine(marker, wholeSong.isChecked());
++            dialog.dismiss();
++        });
++    }
++
++    private void insertStrumLine(String marker, boolean wholeSong) {
++        if (myView == null || myView.lyrics.getText() == null) return;
++        Editable text = myView.lyrics.getText();
++        String lyrics = text.toString();
++        int cursor = Math.max(0, Math.min(cursorPos, lyrics.length()));
++        int start = cursor == 0 ? 0 : lyrics.lastIndexOf('\n', cursor - 1) + 1;
++        int end = lyrics.indexOf('\n', start);
++        if (end < 0) end = lyrics.length();
++        boolean chordPro = mainActivityInterface.getTempSong().getEditingAsChoPro();
++        if (wholeSong) {
++            // An explicit whole-song pattern belongs before the first section.
++            // Replace a leading marker when present; otherwise prepend a new one.
++            start = 0;
++            end = lyrics.indexOf('\n');
++            if (end < 0) end = lyrics.length();
++            // A group of leading directives has last-marker-wins semantics.
++            // Replace that last marker rather than adding one it would mask.
++            int offset = 0;
++            while (offset < lyrics.length()) {
++                int next = lyrics.indexOf('\n', offset);
++                if (next < 0) next = lyrics.length();
++                String leading = lyrics.substring(offset, next);
++                String candidate = leading.startsWith("#") ? ";" + leading.substring(1) : leading;
++                if (GuitarStrum.pattern(candidate) != null) {
++                    start = offset;
++                    end = next;
++                } else if (!leading.trim().isEmpty()) {
++                    break;
++                }
++                offset = next + 1;
++            }
++        }
++        String currentLine = lyrics.substring(start, end).trim();
++        String existingLine = currentLine.startsWith("#") ?
++                ";" + currentLine.substring(1) : currentLine;
++        if (GuitarStrum.pattern(existingLine) != null) {
++            if (chordPro) marker = "#" + marker.substring(1);
++            text.replace(start, end, marker);
++            myView.lyrics.setSelection(start + marker.length());
++            return;
++        }
++        // After a heading; otherwise before the current line, keeping any chord/lyric pair intact.
++        boolean heading = chordPro ? currentLine.matches("#\\s*\\[.*\\]") ||
++                currentLine.matches("\\{(?:sov|soc|sob|sop|start_of_.*)(?::.*)?\\}") :
++                currentLine.startsWith("[") && currentLine.endsWith("]");
++        if (!wholeSong && heading) {
++            start = end < lyrics.length() ? end + 1 : end;
++        } else if (!wholeSong && !chordPro && start > 0) {
++            int previous = start < 2 ? 0 : lyrics.lastIndexOf('\n', start - 2) + 1;
++            String previousLine = lyrics.substring(previous, start - 1);
++            if (previousLine.startsWith(".")) start = previous;
++        }
++        if (chordPro) marker = "#" + marker.substring(1);
++        String prefix = start > 0 && lyrics.charAt(start - 1) != '\n' ? "\n" : "";
++        String line = prefix + marker + "\n";
++        text.insert(start, line);
++        myView.lyrics.setSelection(start + line.length());
++    }
++
+     public void insertSection(String bitToAdd, int moveCursorBy) {
+         try {
+             // This comes from the bottom sheet
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrum.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrum.java
+new file mode 100644
+index 000000000..4ef852e28
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrum.java
+@@ -0,0 +1,276 @@
++package com.garethevans.church.opensongtablet.songprocessing;
++
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Locale;
++
++/**
++ * Guitar-strumming notation is stored as ordinary OpenSong comment lines. Only
++ * complete, valid strumming directives are interpreted; no new XML fields are needed.
++ */
++public final class GuitarStrum {
++    public static final String PREFIX = ";STRUM: ";
++    private static final int MAX_SLOTS = 32;
++    public static final String OFF = "OFF";
++
++    private GuitarStrum() {}
++
++    /** Returns a canonical pattern (or OFF), or null for any ordinary/invalid line. */
++    public static String pattern(String line) {
++        if (line == null || !line.regionMatches(true, 0, ";STRUM:", 0, 7)) {
++            return null;
++        }
++        String input = line.substring(7).trim().toUpperCase(Locale.ROOT);
++        if (OFF.equals(input)) {
++            return OFF;
++        }
++        if (input.isEmpty() || input.length() > MAX_SLOTS * 5) {
++            return null;
++        }
++        String[] tokens = input.split("\\s+");
++        if (tokens.length > MAX_SLOTS) {
++            return null;
++        }
++        StringBuilder result = new StringBuilder();
++        for (String raw : tokens) {
++            String token = raw.replace("↓", "D").replace("↑", "U").replace("×", "X")
++                    .replace("–", "-").replace("—", "-").replace("\u0301", "!");
++            switch (token) {
++                case "D": case "U": case "X": case "-": case "B":
++                case "D!": case "U!": case "B!":
++                    break;
++                default:
++                    return null;
++            }
++            if (result.length() > 0) {
++                result.append(' ');
++            }
++            result.append(token);
++        }
++        return result.toString();
++    }
++
++    public static String canonicalLine(String line) {
++        String value = pattern(line);
++        return value == null ? null : PREFIX + value;
++    }
++
++    public static final class PreparedLyrics {
++        private final String lyrics;
++        private final String defaultPattern;
++        private final boolean markers;
++        private final boolean defaultDirective;
++
++        private PreparedLyrics(String lyrics, String defaultPattern, boolean markers, boolean defaultDirective) {
++            this.lyrics = lyrics;
++            this.defaultPattern = defaultPattern;
++            this.markers = markers;
++            this.defaultDirective = defaultDirective;
++        }
++
++        public String getLyrics() { return lyrics; }
++        public String getDefaultPattern() { return defaultPattern; }
++        public boolean hasMarkers() { return markers; }
++        public boolean hasDefaultDirective() { return defaultDirective; }
++    }
++
++    /**
++     * Extract a leading song-level pattern, normalize the remaining directives
++     * and keep the original lyrics intact in the Song object.
++     */
++    public static PreparedLyrics prepareLyrics(String lyrics) {
++        if (lyrics == null) {
++            return new PreparedLyrics("", OFF, false, false);
++        }
++        String[] lines = lyrics.split("\\n", -1);
++        String defaultPattern = OFF;
++        boolean leading = true, markers = false, defaultDirective = false;
++        ArrayList<String> prepared = new ArrayList<>();
++        for (String line : lines) {
++            String value = pattern(line);
++            if (value != null) {
++                markers = true;
++                if (leading) {
++                    defaultPattern = value;
++                    defaultDirective = true;
++                    continue;
++                }
++                prepared.add(PREFIX + value);
++            } else {
++                if (!line.trim().isEmpty() && !line.startsWith(";")) {
++                    leading = false;
++                }
++                prepared.add(line);
++            }
++        }
++
++        if (!markers) {
++            return new PreparedLyrics(lyrics, OFF, false, false);
++        }
++
++        // Should a directive accidentally have been put between aligned chords
++        // and lyrics, put it before the chord line for rendering only.
++        for (int i = 1; i < prepared.size() - 1; i++) {
++            if (pattern(prepared.get(i)) != null && prepared.get(i - 1).startsWith(".")) {
++                int next = i + 1;
++                while (next < prepared.size() && pattern(prepared.get(next)) != null) {
++                    next++;
++                }
++                if (next < prepared.size() && prepared.get(next).startsWith(" ")
++                        && !prepared.get(next).trim().isEmpty()) {
++                    String chord = prepared.remove(i - 1);
++                    prepared.add(next - 1, chord);
++                    i = next - 1;
++                }
++            }
++        }
++        StringBuilder result = new StringBuilder();
++        for (int i = 0; i < prepared.size(); i++) {
++            if (i > 0) {
++                result.append('\n');
++            }
++            result.append(prepared.get(i));
++        }
++        return new PreparedLyrics(result.toString(), defaultPattern, true, defaultDirective);
++    }
++
++    /**
++     * Give each independently displayable block its effective starting pattern,
++     * before reordering/filtering sections. A real header resets to the song
++     * default; a split/continuation block carries forward the current pattern.
++     */
++    public static ArrayList<String> annotateSections(List<String> sections, String defaultPattern) {
++        ArrayList<String> result = new ArrayList<>();
++        String base = defaultPattern == null ? OFF : defaultPattern;
++        String active = base;
++        for (String section : sections) {
++            if (section == null || section.trim().isEmpty()) {
++                result.add(section);
++                continue;
++            }
++            String[] lines = section.split("\\n", -1);
++            boolean header = lines[0].startsWith("[");
++            if (header && !lines[0].equals("[]")) {
++                active = base;
++            }
++            int start = header ? 1 : 0;
++            int firstContent = start;
++            while (firstContent < lines.length && lines[firstContent].trim().isEmpty()) {
++                firstContent++;
++            }
++            boolean explicitAtStart = firstContent < lines.length && pattern(lines[firstContent]) != null;
++            if (firstContent == lines.length) {
++                result.add(section);
++                continue;
++            }
++            StringBuilder annotated = new StringBuilder();
++            for (int i = 0; i <= lines.length; i++) {
++                if (i == start && !explicitAtStart) {
++                    // Use a newline-terminated comment to avoid changing header
++                    // or chord alignment and preserve trailing/leading spaces.
++                    annotated.append(PREFIX).append(active).append('\n');
++                }
++                if (i == lines.length) {
++                    break;
++                }
++                String line = lines[i];
++                String value = pattern(line);
++                if (value != null) {
++                    active = value;
++                }
++                annotated.append(line);
++                if (i < lines.length - 1) {
++                    annotated.append('\n');
++                }
++            }
++            result.add(annotated.toString());
++        }
++        return result;
++    }
++
++    private static String[] tokens(String pattern) {
++        String valid = pattern(PREFIX + pattern);
++        return valid == null || OFF.equals(valid) ? new String[0] : valid.split(" ");
++    }
++
++    public static String[] symbols(String pattern) {
++        String[] tokens = tokens(pattern);
++        for (int i = 0; i < tokens.length; i++) {
++            switch (tokens[i]) {
++                case "D": tokens[i] = "↓"; break;
++                case "U": tokens[i] = "↑"; break;
++                case "X": tokens[i] = "×"; break;
++                case "-": tokens[i] = "–"; break;
++                case "D!": tokens[i] = "↓\u0301"; break;
++                case "U!": tokens[i] = "↑\u0301"; break;
++                case "B!": tokens[i] = "B\u0301"; break;
++                default: break;
++            }
++        }
++        return tokens;
++    }
++
++    /** Time signature numerator (number of written beats per bar). */
++    private static int beats(String meter) {
++        if (meter == null || meter.trim().isEmpty()) {
++            return 4;
++        }
++        String[] parts = meter.trim().split("/");
++        if (parts.length == 2) {
++            try {
++                int numerator = Integer.parseInt(parts[0].trim());
++                int denominator = Integer.parseInt(parts[1].trim());
++                if (numerator > 0 && numerator <= 32 && denominator > 0
++                        && (denominator & (denominator - 1)) == 0) {
++                    return numerator;
++                }
++            } catch (NumberFormatException ignored) {
++                // Missing or unrecognized time signature uses conventional 4/4.
++            }
++        }
++        return 4;
++    }
++
++    private static int subdivisions(int slots, String meter) {
++        int beats = beats(meter);
++        if (slots % beats == 0 && slots / beats >= 1 && slots / beats <= 4) {
++            return slots / beats;
++        }
++        return 0;
++    }
++
++    /** Count labels for one bar (1 &, triplets, sixteenths); otherwise enumerate slots. */
++    public static String[] countLabels(String pattern, String meter) {
++        int slots = tokens(pattern).length;
++        int subdivisions = subdivisions(slots, meter);
++        String[] labels = new String[slots];
++        String[][] sub = {{}, {}, {"", "&"}, {"", "trip", "let"}, {"", "e", "&", "a"}};
++        for (int i = 0; i < slots; i++) {
++            if (subdivisions == 0) {
++                labels[i] = Integer.toString(i + 1);
++            } else if (i % subdivisions == 0) {
++                labels[i] = Integer.toString(i / subdivisions + 1);
++            } else {
++                labels[i] = sub[subdivisions][i % subdivisions];
++            }
++        }
++        return labels;
++    }
++
++    /** Concise, grouped pattern with no count row. Keep pauses as a timing cue. */
++    public static String compact(String pattern, String meter) {
++        String[] glyphs = symbols(pattern);
++        int subdivisions = subdivisions(glyphs.length, meter);
++        if (subdivisions == 0) {
++            subdivisions = 1;
++        }
++        StringBuilder output = new StringBuilder();
++        for (int i = 0; i < glyphs.length; i++) {
++            if (i > 0) {
++                output.append(i % subdivisions == 0 ? "  " : " ");
++            }
++            output.append(glyphs[i]);
++        }
++        return output.toString();
++    }
++}
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumView.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumView.java
+new file mode 100644
+index 000000000..0177fc09f
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumView.java
+@@ -0,0 +1,151 @@
++package com.garethevans.church.opensongtablet.songprocessing;
++
++import android.content.Context;
++import android.graphics.Color;
++import android.graphics.Typeface;
++import android.graphics.drawable.GradientDrawable;
++import android.os.Build;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import java.util.Locale;
++
++/** Shared strum renderer for song layout and the display-settings preview. */
++public final class GuitarStrumView {
++    public static final String TAG = "guitarStrum";
++
++    private GuitarStrumView() {}
++
++    public static View create(Context c, String pattern, String timeSig, String mode,
++                              int sizeSp, int color, int backgroundColor) {
++        String[] symbols = GuitarStrum.symbols(pattern);
++        if ("off".equals(mode) || symbols.length == 0) {
++            return null;
++        }
++        int size = Math.max(14, Math.min(36, sizeSp));
++        LinearLayout container = new LinearLayout(c);
++        container.setTag(TAG);
++        container.setOrientation(LinearLayout.VERTICAL);
++        container.setLayoutParams(new LinearLayout.LayoutParams(
++                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
++        container.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
++        container.setGravity(Gravity.START);
++        container.setClipChildren(false);
++        container.setClipToPadding(false);
++
++        GradientDrawable background = new GradientDrawable();
++        background.setColor(blend(backgroundColor, color, 0.10f));
++        background.setCornerRadius(dp(c, 4));
++        container.setBackground(background);
++        container.setPadding(dp(c, 4), dp(c, 2), dp(c, 4), dp(c, 2));
++
++        int screenWidth = Math.max(1, c.getResources().getDisplayMetrics().widthPixels - dp(c, 48));
++        if (!"full".equals(mode)) {
++            String compact = GuitarStrum.compact(pattern, timeSig);
++            container.setContentDescription(compact);
++            TextView text = text(c, size, color, Typeface.MONOSPACE);
++            // Wrap extended patterns into manageable rows, rather than making
++            // the song auto-scaler shrink all lyrics to fit a long rhythm line.
++            String[] tokens = compact.split(" ");
++            StringBuilder output = new StringBuilder();
++            StringBuilder row = new StringBuilder();
++            int visible = 0;
++            for (String token : tokens) {
++                String next = row.length() == 0 ? token : row + " " + token;
++                if (!token.isEmpty() && row.length() > 0
++                        && (visible == 8 || text.getPaint().measureText(next) > screenWidth)) {
++                    if (output.length() > 0) {
++                        output.append('\n');
++                    }
++                    output.append(row.toString().trim());
++                    row.setLength(0);
++                    visible = 0;
++                }
++                if (row.length() > 0) {
++                    row.append(' ');
++                }
++                row.append(token);
++                if (!token.isEmpty()) {
++                    visible++;
++                }
++            }
++            if (output.length() > 0) {
++                output.append('\n');
++            }
++            output.append(row.toString().trim());
++            text.setText(output.toString());
++            text.setGravity(Gravity.START);
++            container.addView(text);
++            return container;
++        }
++
++        String[] labels = GuitarStrum.countLabels(pattern, timeSig);
++        Locale locale;
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
++            locale = c.getResources().getConfiguration().getLocales().get(0);
++        } else {
++            locale = c.getResources().getConfiguration().locale;
++        }
++        boolean ukrainian = locale != null && "uk".equals(locale.getLanguage());
++        int labelColor = blend(backgroundColor, color, 0.72f);
++        int pauseColor = blend(backgroundColor, color, 0.56f);
++        StringBuilder description = new StringBuilder();
++        int slotWidth = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
++                size * 1.25f, c.getResources().getDisplayMetrics()));
++
++        int slotsPerRow = Math.max(1, Math.min(8, screenWidth / Math.max(1, slotWidth)));
++        for (int start = 0; start < symbols.length; start += slotsPerRow) {
++            LinearLayout row = new LinearLayout(c);
++            row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
++            row.setOrientation(LinearLayout.HORIZONTAL);
++            for (int i = start; i < symbols.length && i < start + slotsPerRow; i++) {
++                LinearLayout column = new LinearLayout(c);
++                column.setOrientation(LinearLayout.VERTICAL);
++                column.setGravity(Gravity.CENTER);
++                column.setLayoutParams(new LinearLayout.LayoutParams(slotWidth, LinearLayout.LayoutParams.WRAP_CONTENT));
++                TextView label = text(c, Math.max(10, Math.round(size * 0.5f)), labelColor, Typeface.DEFAULT);
++                String count = ukrainian && "&".equals(labels[i]) ? "і" : labels[i];
++                label.setText(count);
++                column.addView(label, new LinearLayout.LayoutParams(
++                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
++                TextView symbol = text(c, size, "–".equals(symbols[i]) ? pauseColor : color, Typeface.DEFAULT);
++                symbol.setText(symbols[i]);
++                column.addView(symbol, new LinearLayout.LayoutParams(
++                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
++                row.addView(column);
++                if (description.length() > 0) {
++                    description.append(' ');
++                }
++                description.append(count).append(' ').append(symbols[i]);
++            }
++            container.addView(row);
++        }
++        container.setContentDescription(description);
++        return container;
++    }
++
++    private static TextView text(Context c, int size, int color, Typeface typeface) {
++        TextView view = new TextView(c);
++        view.setTextDirection(View.TEXT_DIRECTION_LTR);
++        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
++        view.setTextColor(color);
++        view.setTypeface(typeface);
++        view.setGravity(Gravity.CENTER);
++        view.setIncludeFontPadding(true);
++        return view;
++    }
++
++    private static int dp(Context c, int value) {
++        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
++                c.getResources().getDisplayMetrics()));
++    }
++
++    private static int blend(int from, int to, float ratio) {
++        return Color.rgb(Math.round(Color.red(from) + (Color.red(to) - Color.red(from)) * ratio),
++                Math.round(Color.green(from) + (Color.green(to) - Color.green(from)) * ratio),
++                Math.round(Color.blue(from) + (Color.blue(to) - Color.blue(from)) * ratio));
++    }
++}
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/LyricsOptionsBottomSheet.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/LyricsOptionsBottomSheet.java
+index 2f4ab6833..99fab4b40 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/LyricsOptionsBottomSheet.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/LyricsOptionsBottomSheet.java
+@@ -152,6 +152,10 @@ public class LyricsOptionsBottomSheet extends BottomSheetCommon {
+                 e.printStackTrace();
+             }
+         });
++        myView.insertGuitarStrum.setOnClickListener(v -> {
++            if (openingFragment != null) openingFragment.showStrumEditor();
++            dismiss();
++        });
+         myView.insertInlineAbc.setOnClickListener(v -> {
+             try {
+                 if (openingFragment != null) {
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
-index 63dd286..119f3b5 100644
+index 63dd28635..71a0312b3 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
-@@ -44,6 +44,7 @@ import com.bumptech.glide.Glide;
+@@ -44,6 +44,8 @@ import com.bumptech.glide.Glide;
  import com.bumptech.glide.load.DecodeFormat;
  import com.bumptech.glide.signature.ObjectKey;
  import com.garethevans.church.opensongtablet.R;
 +import com.garethevans.church.opensongtablet.setprocessing.LegacyUkrainianSetLabels;
++import com.garethevans.church.opensongtablet.screensetup.StrumDisplayPreferences;
  import com.garethevans.church.opensongtablet.abcnotation.InlineAbcObject;
  import com.garethevans.church.opensongtablet.customviews.MyMaterialEditText;
  import com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView;
-@@ -79,8 +80,16 @@ public class ProcessSong {
+@@ -58,6 +60,8 @@ import java.util.ArrayList;
+ import java.util.Arrays;
+ import java.util.Collections;
+ import java.util.Locale;
++import java.util.Map;
++import java.util.TreeMap;
+ import java.util.UUID;
+ import java.util.regex.Matcher;
+ import java.util.regex.Pattern;
+@@ -79,8 +83,16 @@ public class ProcessSong {
      private boolean addSectionSpace;
      //private boolean addSectionBox;
      private boolean blockShadow;
@@ -4799,7 +5751,7 @@ index 63dd286..119f3b5 100644
      private boolean displayChords;
      private boolean displayLyrics;
      private boolean displayCapoChords;
-@@ -138,8 +147,18 @@ public class ProcessSong {
+@@ -138,8 +150,18 @@ public class ProcessSong {
          displayChordDiagrams = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayChordDiagrams",false);
          displayChords = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayChords", true);
          displayLyrics = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayLyrics", true);
@@ -4819,7 +5771,78 @@ index 63dd286..119f3b5 100644
          songAutoScale = mainActivityInterface.getPreferences().getMyPreferenceString("songAutoScale", "W");
          songAutoScaleColumnMaximise = mainActivityInterface.getPreferences().getMyPreferenceBoolean("songAutoScaleColumnMaximise", true);
          songAutoScaleOverrideFull = mainActivityInterface.getPreferences().getMyPreferenceBoolean("songAutoScaleOverrideFull", true);
-@@ -1191,7 +1210,7 @@ public class ProcessSong {
+@@ -570,7 +592,9 @@ public class ProcessSong {
+ 
+     public String determineLineTypes(String string) {
+         String type;
+-        if (string.startsWith("[")) {
++        if (GuitarStrum.pattern(string) != null) {
++            type = "strum";
++        } else if (string.startsWith("[")) {
+             type = "heading";
+         } else if (string.startsWith(".")) {
+             type = "chord";
+@@ -610,7 +634,7 @@ public class ProcessSong {
+                     what = "chord_then_lyric";
+                 /*} else if (linenum < totallines - 1 && nextlinetype.equals("comment")) {
+                     what = "chord_then_comment";*/
+-                } else if (totallines == 1 || nextlinetype.isEmpty() || nextlinetype.equals("chord") || nextlinetype.equals("heading")) {
++                } else if (totallines == 1 || nextlinetype.isEmpty() || nextlinetype.equals("chord") || nextlinetype.equals("heading") || nextlinetype.equals("strum")) {
+                     what = "chord_only";
+                 }
+                 break;
+@@ -637,6 +661,9 @@ public class ProcessSong {
+             case "heading":
+                 what = "heading";
+                 break;
++            case "strum":
++                what = "strum";
++                break;
+             case "abc":
+                 what = "abc_notation";
+                 break;
+@@ -913,7 +940,9 @@ public class ProcessSong {
+     }
+ 
+     public String getLineType(String string) {
+-        if (string.startsWith(".")) {
++        if (GuitarStrum.pattern(string) != null) {
++            return "strum";
++        } else if (string.startsWith(".")) {
+             return "chord";
+         } else if (string.startsWith("˄")) {
+             return "capoline";
+@@ -1123,7 +1152,10 @@ public class ProcessSong {
+ 
+         // Go through each line and when displaying chords add lines together as groups ('groupline_string' between bits, \n for new group)
+         for (int i=0; i<lines.length; i++) {
+-            if (lines[i].startsWith(".") && showChords) {
++            if (GuitarStrum.pattern(lines[i]) != null) {
++                // Preserve metadata as its own row, even when chords or lyrics are hidden.
++                sb.append("\n").append(lines[i]);
++            } else if (lines[i].startsWith(".") && showChords) {
+                 // This is a chord line = this needs to be part of a group
+                 sb.append("\n").append(lines[i]).append(groupline_string);
+                 // If the next line is a lyric or comment add this to the group and stop there
+@@ -1170,6 +1202,7 @@ public class ProcessSong {
+         // IV - We make section breaks \n\n§
+         fixed = fixed.replace (groupline_string + "\n§", groupline_string + "\n\n§").
+                 replace("]\n§","]\n\n§");
++        fixed = fixed.replaceAll("(?m)(^;STRUM:[^\\n]+)\\n§", "$1\n\n§");
+         if (fixed.startsWith("§")) {
+             fixed = "\n\n" + fixed;
+         } else if (fixed.startsWith("\n§")) {
+@@ -1180,6 +1213,9 @@ public class ProcessSong {
+     }
+ 
+     private boolean shouldNextLineBeAdded(int nl, String[] lines, boolean incnormallyricline) {
++        if (nl < lines.length && GuitarStrum.pattern(lines[nl]) != null) {
++            return false;
++        }
+         boolean isNlTabLine = nl < lines.length && lines[nl].startsWith(";") && lines[nl].contains("|") && lines[nl].indexOf("|")==3;
+         boolean isAbcLine = nl < lines.length && lines[nl].startsWith(mainActivityInterface.getAbcNotation().getInlineAbcLineIndicator());
+         if (incnormallyricline) {
+@@ -1191,7 +1227,7 @@ public class ProcessSong {
      }
  
      private TableLayout groupTable(Song thisSong, String string, int lyricColor, int multilingualColor, int chordColor, int capoColor,
@@ -4828,7 +5851,7 @@ index 63dd286..119f3b5 100644
          TableLayout tableLayout = newTableLayout();
          tableLayout.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
          //tableLayout.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT));
-@@ -1433,9 +1452,8 @@ public class ProcessSong {
+@@ -1433,9 +1469,8 @@ public class ProcessSong {
                                      }
                                  }
                                  SpannableStringBuilder spannableString = getSpannableBracketString(str);
@@ -4840,7 +5863,7 @@ index 63dd286..119f3b5 100644
                                  }
                                  textView.setText(spannableString);
                                  if (linetype.equals("lyric")) {
-@@ -1462,9 +1480,8 @@ public class ProcessSong {
+@@ -1462,9 +1497,8 @@ public class ProcessSong {
                                  }
  
                                  SpannableStringBuilder spannableString = getSpannableBracketString(str);
@@ -4852,7 +5875,7 @@ index 63dd286..119f3b5 100644
                                  }
                                  textView.setText(spannableString);
                                  // Comment line with chords above still needs comment background
-@@ -1495,6 +1512,9 @@ public class ProcessSong {
+@@ -1495,6 +1529,9 @@ public class ProcessSong {
                      } else if (chordLayout != null) {
                          rowViews.add(chordLayout);
                      } else if (textView != null) {
@@ -4862,7 +5885,116 @@ index 63dd286..119f3b5 100644
                          rowViews.add(textView);
                      }
  
-@@ -2222,7 +2242,7 @@ public class ProcessSong {
+@@ -1753,6 +1790,8 @@ public class ProcessSong {
+ 
+             StringBuilder versechords = new StringBuilder();
+             StringBuilder choruschords = new StringBuilder();
++            Map<Integer, String> verseStrums = new TreeMap<>(), chorusStrums = new TreeMap<>();
++            int verseChordCount = 0, chorusChordCount = 0;
+ 
+             // Split the string into separate lines
+             String[] lines = string.split("\n");
+@@ -1765,11 +1804,20 @@ public class ProcessSong {
+                 String l_1 = "";
+                 String l_2 = "";
+ 
+-                if (lines.length > z + 1) {
+-                    l_1 = lines[z + 1];
++                // Strum directives are metadata, not lyric lines. Do not let
++                // them hide the first numbered verse used to detect multiline sections.
++                int look = z + 1;
++                while (look < lines.length && GuitarStrum.pattern(lines[look]) != null) {
++                    look++;
++                }
++                if (look < lines.length) {
++                    l_1 = lines[look++];
+                 }
+-                if (lines.length > z + 2) {
+-                    l_2 = lines[z + 2];
++                while (look < lines.length && GuitarStrum.pattern(lines[look]) != null) {
++                    look++;
++                }
++                if (look < lines.length) {
++                    l_2 = lines[look];
+                 }
+ 
+                 boolean mlv = isMultiLine(l, l_1, l_2, "v");
+@@ -1789,8 +1837,12 @@ public class ProcessSong {
+                 }
+ 
+                 if (gettingverse) {
+-                    if (lines[z].startsWith(".")) {
++                    if (GuitarStrum.pattern(lines[z]) != null) {
++                        verseStrums.put(verseChordCount, lines[z]);
++                        lines[z] = "__REMOVED__";
++                    } else if (lines[z].startsWith(".")) {
+                         versechords.append(lines[z]).append("\n");
++                        verseChordCount++;
+                         lines[z] = "__REMOVED__";
+                     } else if (Character.isDigit((lines[z] + " ").charAt(0))) {
+                         int vnum = Integer.parseInt((lines[z] + " ").substring(0, 1));
+@@ -1803,8 +1855,12 @@ public class ProcessSong {
+                         lines[z] = "__REMOVED__";
+                     }
+                 } else if (gettingchorus) {
+-                    if (lines[z].startsWith(".")) {
++                    if (GuitarStrum.pattern(lines[z]) != null) {
++                        chorusStrums.put(chorusChordCount, lines[z]);
++                        lines[z] = "__REMOVED__";
++                    } else if (lines[z].startsWith(".")) {
+                         choruschords.append(lines[z]).append("\n");
++                        chorusChordCount++;
+                         lines[z] = "__REMOVED__";
+                     } else if (Character.isDigit((lines[z] + " ").charAt(0))) {
+                         int cnum = Integer.parseInt((lines[z] + " ").substring(0, 1));
+@@ -1818,8 +1874,8 @@ public class ProcessSong {
+             }
+ 
+             // Get the replacement text
+-            String versereplacement = addchordstomultiline(verse, versechords.toString());
+-            String chorusreplacement = addchordstomultiline(chorus, choruschords.toString());
++            String versereplacement = addchordstomultiline(verse, versechords.toString(), verseStrums);
++            String chorusreplacement = addchordstomultiline(chorus, choruschords.toString(), chorusStrums);
+ 
+             // Now go back through the lines and extract the new improved version
+             StringBuilder improvedlyrics = new StringBuilder();
+@@ -1878,7 +1934,8 @@ public class ProcessSong {
+         return isit;
+     }
+ 
+-    private String addchordstomultiline(String[] multiline, String chords) {
++    private String addchordstomultiline(String[] multiline, String chords,
++                                         Map<Integer, String> strums) {
+         String[] chordlines = chords.split("\n");
+         StringBuilder replacementtext = new StringBuilder();
+ 
+@@ -1890,6 +1947,9 @@ public class ProcessSong {
+                 replacementtext.append(section[0]).append("\n");
+                 // Only works if there are the same number of lyric lines as chords!
+                 for (int x = 0; x < chordlines.length; x++) {
++                    if (strums.containsKey(x)) {
++                        replacementtext.append(strums.get(x)).append("\n");
++                    }
+                     if (!section[x+1].startsWith(".") && !section[x+1].startsWith("[") &&
+                             !section[x+1].startsWith(";") && !section[x+1].startsWith(" ")) {
+                         replacementtext.append(chordlines[x]).append("\n").append(" ").append(section[x + 1]).append("\n");
+@@ -1898,6 +1958,15 @@ public class ProcessSong {
+                     }
+                 }
+                 replacementtext.append("\n");
++            } else if (!strums.isEmpty() && section.length > 1) {
++                replacementtext.append(section[0]).append("\n");
++                for (int i = 1; i < section.length; i++) {
++                    if (strums.containsKey(i - 1)) {
++                        replacementtext.append(strums.get(i - 1)).append("\n");
++                    }
++                    replacementtext.append(section[i]).append("\n");
++                }
++                replacementtext.append("\n");
+             } else {
+                 replacementtext.append(sections).append("\n");
+             }
+@@ -2222,7 +2291,7 @@ public class ProcessSong {
      private MyMaterialSimpleTextView lineText(Song thisSong, String linetype,
                                String string, Typeface typeface, float size, int color,
                                int highlightHeadingColor, int highlightChordColor,
@@ -4871,7 +6003,7 @@ index 63dd286..119f3b5 100644
          MyMaterialSimpleTextView textView = newTextView(presentation, linetype, typeface, size, color);
          textView.setGravity(Gravity.START);
          boolean applyFixExcessSpaces = (trimWordSpacing || presentation ||
-@@ -2280,9 +2300,13 @@ public class ProcessSong {
+@@ -2280,9 +2349,13 @@ public class ProcessSong {
                  }
              }
          }
@@ -4888,7 +6020,49 @@ index 63dd286..119f3b5 100644
          }
          return textView;
      }
-@@ -2461,6 +2485,7 @@ public class ProcessSong {
+@@ -2298,6 +2371,16 @@ public class ProcessSong {
+ 
+         StringBuilder text = new StringBuilder();
+ 
++        if ("strum".equals(linetype)) {
++            String pattern = GuitarStrum.pattern(string);
++            String mode = StrumDisplayPreferences.getMode(c);
++            if (pattern == null || GuitarStrum.OFF.equals(pattern) || "off".equals(mode)) {
++                return "";
++            }
++            // The validated rhythm tokens render safely without exposing raw metadata.
++            return "<div class=\"chord\">" + GuitarStrum.compact(pattern, thisSong.getTimesig())
++                    .replace(" ", "&nbsp;") + "</div>\n";
++        }
+         String str = trimOutLineIdentifiers(thisSong, linetype, string);
+         str = str.replace(" ","&nbsp;");
+         if (linetype.equals("heading")) {
+@@ -2403,14 +2486,21 @@ public class ProcessSong {
+         if (song.getLyrics()==null) {
+             song.setLyrics("");
+         }
+-        if (!song.getLyrics().trim().startsWith("[")) {
+-            song.setLyrics("[ ]\n"+song.getLyrics());
++        GuitarStrum.PreparedLyrics strumLyrics = GuitarStrum.prepareLyrics(song.getLyrics());
++        String sourceLyrics = strumLyrics.getLyrics();
++        if (!sourceLyrics.trim().startsWith("[")) {
++            sourceLyrics = "[ ]\n" + sourceLyrics;
++            // The leading strum directive belongs to the entire song and must
++            // not be moved under an artificial header in the persistent source.
++            if (!strumLyrics.hasMarkers()) {
++                song.setLyrics(sourceLyrics);
++            }
+         }
+ 
+         // First we process the song (could be the loaded song, or a temp song - that's why we take a reference)
+         // 1. Get a temporary version of the lyrics (as we are going to process them)
+         // Replace [ or ] that aren't in headers to protect them
+-        String[] lines = song.getLyrics().split("\n");
++        String[] lines = sourceLyrics.split("\n");
+         StringBuilder sb = new StringBuilder();
+         for (String line : lines) {
+             if (!line.startsWith("[")) {
+@@ -2461,6 +2551,7 @@ public class ProcessSong {
          // 6. Prepare for double new line section split - needed for all except scripture or performance primary (not presentation) screen
          String doubleNewlineSplit = "\n\n";
          if (!song.getFolder().contains(c.getResources().getString(R.string.scripture)) &&
@@ -4896,7 +6070,40 @@ index 63dd286..119f3b5 100644
                  !(mainActivityInterface.getMode().equals(c.getString(R.string.mode_performance)) && !presentation) &&
                  !(mainActivityInterface.getMode().equals(c.getString(R.string.mode_hybrid)) && !presentation)) {
              doubleNewlineSplit = "§";
-@@ -2778,7 +2803,7 @@ public class ProcessSong {
+@@ -2548,6 +2639,12 @@ public class ProcessSong {
+             }
+         }
+ 
++        // Materialize each section's effective strum pattern before section filtering
++        // and presentation-order reordering. Continuation pages retain the active pattern.
++        if (strumLyrics.hasMarkers()) {
++            songSections = GuitarStrum.annotateSections(songSections, strumLyrics.getDefaultPattern());
++        }
++
+         // 10. Pack up as lyric string.  Carry forward the section header to split sections for Stage and Presenter modes
+         StringBuilder fixedlyrics = new StringBuilder();
+         String sectionHeader = "";
+@@ -2749,9 +2846,19 @@ public class ProcessSong {
+             textColor = mainActivityInterface.getMyThemeColors().getLyricsTextColor();
+         }
+         overallBackgroundColor = backgroundColor;
++        final String strumMode = StrumDisplayPreferences.getMode(c);
++        final int strumSize = StrumDisplayPreferences.getSizeSp(c);
++        final int strumColor = StrumDisplayPreferences.getColor(c,
++                mainActivityInterface.getMyThemeColors().getLyricsChordsColor());
++        final boolean independentlyDisplayedSections = !mainActivityInterface.getMode().equals(c.getString(R.string.mode_performance))
++                && !mainActivityInterface.getMode().equals(c.getString(R.string.mode_hybrid));
++        String lastStrum = GuitarStrum.OFF;
+ 
+         for (int sect = 0; sect < song.getPresoOrderSongSections().size(); sect++) {
+             String section = song.getPresoOrderSongSections().get(sect);
++            if (independentlyDisplayedSections) {
++                lastStrum = GuitarStrum.OFF;
++            }
+             if (!section.isEmpty()) {
+                 // Look for MIDI inline commands - these start with ;MIDI or raw as ;0x
+                 if (song.getFiletype()!=null && song.getFiletype().equals("XML") &&
+@@ -2778,7 +2885,7 @@ public class ProcessSong {
                      song.addInlineMidiMessage(sect,midiString.toString());
                  }
  
@@ -4905,7 +6112,28 @@ index 63dd286..119f3b5 100644
                  section = section.replace(columnbreak_string,"");
                  if (trimSections) {
                      // IV - End trim only as a section may start with a lyric line and have no header
-@@ -2809,6 +2834,9 @@ public class ProcessSong {
+@@ -2796,6 +2903,20 @@ public class ProcessSong {
+                     String[] lines = section.split("\n",-1);
+                     for (int l=0; l<lines.length; l++) {
+                         String line = lines[l];
++                        String strum = GuitarStrum.pattern(line);
++                        if (strum != null) {
++                            // Consume metadata before normal text/chord processing.
++                            // Audience presentations and PDF exports don't need guitarist cues.
++                            if (!presentation && !asPDF && !strum.equals(lastStrum)) {
++                                View strumView = GuitarStrumView.create(c, strum, song.getTimesig(),
++                                        strumMode, strumSize, strumColor, overallBackgroundColor);
++                                if (strumView != null) {
++                                    linearLayout.addView(strumView);
++                                }
++                            }
++                            lastStrum = strum;
++                            continue;
++                        }
+                         line = line.replace("__OPENSQUAREBRACKETS__","[").replace("__CLOSESQUAREBRACKETS__","]");
+                         line = line.replace("- OPENSQUAREBRACKETS- ","[").replace("- CLOSESQUAREBRACKETS- ","]");
+ 
+@@ -2809,6 +2930,9 @@ public class ProcessSong {
                              boolean clearedCurlyText = false;
                              if (presentation && !performancePresentation) {
                                  if (notLyricOrChord) {
@@ -4915,7 +6143,7 @@ index 63dd286..119f3b5 100644
                                      // Do not use these lines with the second screen
                                      continue;
                                  } else if (curlyBrackets) {
-@@ -2829,14 +2857,14 @@ public class ProcessSong {
+@@ -2829,14 +2953,14 @@ public class ProcessSong {
                                  int[] colors = getBGColor(line);
                                  backgroundColor = colors[0];
                                  if (l==0) {
@@ -4932,7 +6160,7 @@ index 63dd286..119f3b5 100644
                                      overallBackgroundColor = backgroundColor;
                                  }
                              }
-@@ -2863,7 +2891,7 @@ public class ProcessSong {
+@@ -2863,7 +2987,7 @@ public class ProcessSong {
                                              mainActivityInterface.getMyThemeColors().getPdfChordsColor(),
                                              mainActivityInterface.getMyThemeColors().getPdfCapoColor(),
                                              mainActivityInterface.getMyThemeColors().getPdfHighlightChordColor(),
@@ -4941,7 +6169,7 @@ index 63dd286..119f3b5 100644
                                  } else if (presentation && !performancePresentation) {
                                      linearLayout.addView(groupTable(song, line,
                                              mainActivityInterface.getMyThemeColors().getPresoFontColor(),
-@@ -2871,7 +2899,7 @@ public class ProcessSong {
+@@ -2871,7 +2995,7 @@ public class ProcessSong {
                                              mainActivityInterface.getMyThemeColors().getPresoChordColor(),
                                              mainActivityInterface.getMyThemeColors().getPresoCapoColor(),
                                              mainActivityInterface.getMyThemeColors().getHighlightChordColor(),
@@ -4950,7 +6178,7 @@ index 63dd286..119f3b5 100644
                                  } else {
                                      TableLayout tl = groupTable(song, line,
                                              mainActivityInterface.getMyThemeColors().getLyricsTextColor(),
-@@ -2879,7 +2907,7 @@ public class ProcessSong {
+@@ -2879,7 +3003,7 @@ public class ProcessSong {
                                              mainActivityInterface.getMyThemeColors().getLyricsChordsColor(),
                                              mainActivityInterface.getMyThemeColors().getLyricsCapoColor(),
                                              mainActivityInterface.getMyThemeColors().getHighlightChordColor(),
@@ -4959,7 +6187,7 @@ index 63dd286..119f3b5 100644
                                      tl.setBackgroundColor(backgroundColor);
                                      linearLayout.addView(tl);
                                  }
-@@ -2904,7 +2932,7 @@ public class ProcessSong {
+@@ -2904,7 +3028,7 @@ public class ProcessSong {
                                              MyMaterialSimpleTextView tv = lineText(song, "comment", ";" + c.getString(R.string.abc_not_available), typeface, size, textColor,
                                                      mainActivityInterface.getMyThemeColors().getHighlightHeadingColor(),
                                                      mainActivityInterface.getMyThemeColors().getHighlightChordColor(),
@@ -4968,7 +6196,7 @@ index 63dd286..119f3b5 100644
                                              tv.setGravity(gravityToUseForRtl);
                                              linearLayout.addView(tv);
  
-@@ -2930,7 +2958,7 @@ public class ProcessSong {
+@@ -2930,7 +3054,7 @@ public class ProcessSong {
                                              TextView tv = lineText(song, "comment", ";"+c.getString(R.string.abc_not_available), typeface, size, textColor,
                                                      mainActivityInterface.getMyThemeColors().getHighlightHeadingColor(),
                                                      mainActivityInterface.getMyThemeColors().getHighlightChordColor(),
@@ -4977,7 +6205,7 @@ index 63dd286..119f3b5 100644
                                              linearLayout.addView(tv);
                                          }*/
                                          }
-@@ -2952,7 +2980,10 @@ public class ProcessSong {
+@@ -2952,7 +3076,10 @@ public class ProcessSong {
                                      MyMaterialSimpleTextView tv = lineText(song, linetype, line, typeface,
                                              size, textColor,
                                              mainActivityInterface.getMyThemeColors().getHighlightHeadingColor(),
@@ -4989,7 +6217,7 @@ index 63dd286..119f3b5 100644
                                      tv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
                                      tv.setBackgroundColor(backgroundColor);
                                      tv.setGravity(gravityToUseForRtl);
-@@ -2971,11 +3002,11 @@ public class ProcessSong {
+@@ -2971,11 +3098,11 @@ public class ProcessSong {
                                                  size, textColor,
                                                  mainActivityInterface.getMyThemeColors().getPdfHighlightHeadingColor(),
                                                  mainActivityInterface.getMyThemeColors().getPdfHighlightChordColor(),
@@ -5003,7 +6231,7 @@ index 63dd286..119f3b5 100644
                                      }
                                  }
                              }
-@@ -2990,7 +3021,7 @@ public class ProcessSong {
+@@ -2990,7 +3117,7 @@ public class ProcessSong {
                              sect != (song.getPresoOrderSongSections().size() - 1)) {
                          linearLayout.addView(lineText(song, "lyric", "", getTypeface(false, "lyric"),
                                  getFontSize("lyric") / 2, Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT,
@@ -5012,7 +6240,7 @@ index 63dd286..119f3b5 100644
                      }
  
  
-@@ -3180,24 +3211,24 @@ public class ProcessSong {
+@@ -3180,24 +3307,24 @@ public class ProcessSong {
          textView.setTypeface(typeface);
          textView.setTextColor(color);
          textView.setIncludeFontPadding(false);
@@ -5052,7 +6280,7 @@ index 63dd286..119f3b5 100644
          MyMaterialSimpleTextView textView = new MyMaterialSimpleTextView(c);
          textView.setGravity(gravityToUseForRtl);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongActionsMenuFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongActionsMenuFragment.java
-index 76f3d6d..8cc6811 100644
+index 76f3d6d7e..8cc68116b 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongActionsMenuFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongActionsMenuFragment.java
 @@ -108,6 +108,7 @@ public class SongActionsMenuFragment extends Fragment {
@@ -5064,7 +6292,7 @@ index 76f3d6d..8cc6811 100644
          myView.mutitrackPlayer.setVisibility(Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP ? View.VISIBLE:View.GONE);
      }
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongSheetHeaders.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongSheetHeaders.java
-index aade344..5fd54ce 100644
+index aade3444c..5fd54ce7a 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongSheetHeaders.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongSheetHeaders.java
 @@ -122,7 +122,7 @@ public class SongSheetHeaders {
@@ -5078,7 +6306,7 @@ index aade344..5fd54ce 100644
          keyCapoTempo = keyCapoTempo.trim().replaceFirst("\\| ","");
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTextFormatting.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTextFormatting.java
 new file mode 100644
-index 0000000..049b2d5
+index 000000000..049b2d5d3
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTextFormatting.java
 @@ -0,0 +1,35 @@
@@ -5119,7 +6347,7 @@ index 0000000..049b2d5
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFields.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFields.java
 new file mode 100644
-index 0000000..42509cc
+index 000000000..42509ccfc
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFields.java
 @@ -0,0 +1,39 @@
@@ -5163,7 +6391,7 @@ index 0000000..42509cc
 +    }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/sqlite/CommonSQL.java b/app/src/main/java/com/garethevans/church/opensongtablet/sqlite/CommonSQL.java
-index dabbcc1..f90e1f3 100644
+index dabbcc103..f90e1f3eb 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/sqlite/CommonSQL.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/sqlite/CommonSQL.java
 @@ -10,6 +10,7 @@ import android.net.Uri;
@@ -5213,7 +6441,7 @@ index dabbcc1..f90e1f3 100644
                      folder = folder.replace("MAIN/", mainFolder).replace(mainFolder + "/", mainFolder);
                      folderSet.add(folder);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/utilities/ScreenRecorderService.java b/app/src/main/java/com/garethevans/church/opensongtablet/utilities/ScreenRecorderService.java
-index f284182..01356a9 100644
+index f284182ed..01356a900 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/utilities/ScreenRecorderService.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/utilities/ScreenRecorderService.java
 @@ -86,16 +86,23 @@ public class ScreenRecorderService extends Service {
@@ -5250,7 +6478,7 @@ index f284182..01356a9 100644
              }
  
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/variations/Variations.java b/app/src/main/java/com/garethevans/church/opensongtablet/variations/Variations.java
-index fcca20c..57367aa 100644
+index fcca20c0c..57367aa98 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/variations/Variations.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/variations/Variations.java
 @@ -8,6 +8,7 @@ import android.util.Log;
@@ -5287,7 +6515,7 @@ index fcca20c..57367aa 100644
                  filename.contains("_");
 diff --git a/app/src/main/res/drawable/custom_chord_next.xml b/app/src/main/res/drawable/custom_chord_next.xml
 new file mode 100644
-index 0000000..9ccdb18
+index 000000000..9ccdb18d5
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_chord_next.xml
 @@ -0,0 +1,7 @@
@@ -5300,7 +6528,7 @@ index 0000000..9ccdb18
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_chord_prev.xml b/app/src/main/res/drawable/custom_chord_prev.xml
 new file mode 100644
-index 0000000..3978064
+index 000000000..397806455
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_chord_prev.xml
 @@ -0,0 +1,7 @@
@@ -5313,7 +6541,7 @@ index 0000000..3978064
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_banjo4.xml b/app/src/main/res/drawable/custom_instrument_banjo4.xml
 new file mode 100644
-index 0000000..58f6187
+index 000000000..58f618740
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_banjo4.xml
 @@ -0,0 +1,11 @@
@@ -5330,7 +6558,7 @@ index 0000000..58f6187
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_banjo5.xml b/app/src/main/res/drawable/custom_instrument_banjo5.xml
 new file mode 100644
-index 0000000..073dd75
+index 000000000..073dd7551
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_banjo5.xml
 @@ -0,0 +1,12 @@
@@ -5348,7 +6576,7 @@ index 0000000..073dd75
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_cavaquinho.xml b/app/src/main/res/drawable/custom_instrument_cavaquinho.xml
 new file mode 100644
-index 0000000..09027c8
+index 000000000..09027c8da
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_cavaquinho.xml
 @@ -0,0 +1,11 @@
@@ -5365,7 +6593,7 @@ index 0000000..09027c8
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_mandolin.xml b/app/src/main/res/drawable/custom_instrument_mandolin.xml
 new file mode 100644
-index 0000000..57c8321
+index 000000000..57c832118
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_mandolin.xml
 @@ -0,0 +1,11 @@
@@ -5382,7 +6610,7 @@ index 0000000..57c8321
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_piano.xml b/app/src/main/res/drawable/custom_instrument_piano.xml
 new file mode 100644
-index 0000000..658e0b7
+index 000000000..658e0b73f
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_piano.xml
 @@ -0,0 +1,10 @@
@@ -5398,7 +6626,7 @@ index 0000000..658e0b7
 +</vector>
 diff --git a/app/src/main/res/drawable/custom_instrument_ukulele.xml b/app/src/main/res/drawable/custom_instrument_ukulele.xml
 new file mode 100644
-index 0000000..15b3618
+index 000000000..15b361813
 --- /dev/null
 +++ b/app/src/main/res/drawable/custom_instrument_ukulele.xml
 @@ -0,0 +1,9 @@
@@ -5413,7 +6641,7 @@ index 0000000..15b3618
 +</vector>
 diff --git a/app/src/main/res/drawable/plus_launcher_background.xml b/app/src/main/res/drawable/plus_launcher_background.xml
 new file mode 100644
-index 0000000..820ea64
+index 000000000..820ea64a1
 --- /dev/null
 +++ b/app/src/main/res/drawable/plus_launcher_background.xml
 @@ -0,0 +1,3 @@
@@ -5422,7 +6650,7 @@ index 0000000..820ea64
 +</shape>
 diff --git a/app/src/main/res/drawable/plus_launcher_foreground.xml b/app/src/main/res/drawable/plus_launcher_foreground.xml
 new file mode 100644
-index 0000000..2352217
+index 000000000..2352217df
 --- /dev/null
 +++ b/app/src/main/res/drawable/plus_launcher_foreground.xml
 @@ -0,0 +1,16 @@
@@ -5444,7 +6672,7 @@ index 0000000..2352217
 +</vector>
 diff --git a/app/src/main/res/drawable/plus_launcher_monochrome.xml b/app/src/main/res/drawable/plus_launcher_monochrome.xml
 new file mode 100644
-index 0000000..9c7fced
+index 000000000..9c7fced1a
 --- /dev/null
 +++ b/app/src/main/res/drawable/plus_launcher_monochrome.xml
 @@ -0,0 +1,15 @@
@@ -5464,7 +6692,7 @@ index 0000000..9c7fced
 +    </group>
 +</vector>
 diff --git a/app/src/main/res/layout/bottom_sheet_alert_info.xml b/app/src/main/res/layout/bottom_sheet_alert_info.xml
-index 1f78a4e..c7f111a 100644
+index 1f78a4e73..c7f111a6b 100644
 --- a/app/src/main/res/layout/bottom_sheet_alert_info.xml
 +++ b/app/src/main/res/layout/bottom_sheet_alert_info.xml
 @@ -20,31 +20,6 @@
@@ -5499,8 +6727,28 @@ index 1f78a4e..c7f111a 100644
              <LinearLayout
                  android:id="@+id/playServices"
                  android:layout_width="match_parent"
+diff --git a/app/src/main/res/layout/bottom_sheet_edit_song_lyrics.xml b/app/src/main/res/layout/bottom_sheet_edit_song_lyrics.xml
+index edfa63f26..61be7e027 100644
+--- a/app/src/main/res/layout/bottom_sheet_edit_song_lyrics.xml
++++ b/app/src/main/res/layout/bottom_sheet_edit_song_lyrics.xml
+@@ -42,6 +42,15 @@
+             <com.garethevans.church.opensongtablet.customviews.MyDivider
+                 style="@style/MyDividerLine"/>
+ 
++            <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
++                android:id="@+id/insertGuitarStrum"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:hint="@string/plus_strum_insert_summary"
++                android:text="@string/plus_strum_insert" />
++            <com.garethevans.church.opensongtablet.customviews.MyDivider
++                style="@style/MyDividerLine"/>
++
+             <com.garethevans.church.opensongtablet.customviews.MyMaterialTextView
+                 android:id="@+id/insertInlineAbc"
+                 android:layout_width="match_parent"
 diff --git a/app/src/main/res/layout/bottom_sheet_midi_board.xml b/app/src/main/res/layout/bottom_sheet_midi_board.xml
-index c43bfc4..204a707 100644
+index c43bfc42b..204a7072f 100644
 --- a/app/src/main/res/layout/bottom_sheet_midi_board.xml
 +++ b/app/src/main/res/layout/bottom_sheet_midi_board.xml
 @@ -35,7 +35,7 @@
@@ -5531,7 +6779,7 @@ index c43bfc4..204a707 100644
                      android:text="@string/number_3"
                      tools:ignore="HardcodedText" />
 diff --git a/app/src/main/res/layout/item_drum_track.xml b/app/src/main/res/layout/item_drum_track.xml
-index e7eeb26..c10a2ee 100644
+index e7eeb2600..c10a2eec8 100644
 --- a/app/src/main/res/layout/item_drum_track.xml
 +++ b/app/src/main/res/layout/item_drum_track.xml
 @@ -10,7 +10,7 @@
@@ -5544,7 +6792,7 @@ index e7eeb26..c10a2ee 100644
          android:textSize="12sp"
          app:layout_constraintBottom_toBottomOf="parent"
 diff --git a/app/src/main/res/layout/settings_about.xml b/app/src/main/res/layout/settings_about.xml
-index 6d22bd8..a099d93 100644
+index 6d22bd848..a099d93f1 100644
 --- a/app/src/main/res/layout/settings_about.xml
 +++ b/app/src/main/res/layout/settings_about.xml
 @@ -16,16 +16,6 @@
@@ -5625,7 +6873,7 @@ index 6d22bd8..a099d93 100644
  </LinearLayout>
 \ No newline at end of file
 diff --git a/app/src/main/res/layout/settings_chords_format.xml b/app/src/main/res/layout/settings_chords_format.xml
-index 70bfcf3..6c85940 100644
+index 70bfcf38a..6c859407a 100644
 --- a/app/src/main/res/layout/settings_chords_format.xml
 +++ b/app/src/main/res/layout/settings_chords_format.xml
 @@ -22,6 +22,13 @@
@@ -5643,7 +6891,7 @@ index 70bfcf3..6c85940 100644
                  android:layout_width="match_parent"
                  android:layout_height="wrap_content"
 diff --git a/app/src/main/res/layout/settings_display_extra.xml b/app/src/main/res/layout/settings_display_extra.xml
-index 04a209b..3a79c77 100644
+index 04a209b27..12d288c11 100644
 --- a/app/src/main/res/layout/settings_display_extra.xml
 +++ b/app/src/main/res/layout/settings_display_extra.xml
 @@ -31,7 +31,7 @@
@@ -5682,27 +6930,19 @@ index 04a209b..3a79c77 100644
  
              <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
                  android:id="@+id/prevNextTextButtons"
-@@ -124,23 +124,186 @@
+@@ -124,23 +124,275 @@
                  android:layout_marginTop="16dp"
                  android:text="@string/song_display" />
  
--            <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
--                android:id="@+id/boldChordsHeadings"
 +            <LinearLayout
-                 android:layout_width="match_parent"
-                 android:layout_height="wrap_content"
--                android:layout_marginTop="8dp"
--                android:layout_marginBottom="8dp"
--                android:text="@string/bold_chords_headings"
--                android:hint="@string/appearance_change"/>
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
 +                android:layout_marginStart="16dp"
 +                android:layout_marginEnd="16dp"
 +                android:layout_marginTop="4dp"
 +                android:gravity="center_vertical"
 +                android:orientation="horizontal">
- 
--            <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
--                android:id="@+id/boldChorus"
++
 +                <com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView
 +                    android:layout_width="0dp"
 +                    android:layout_height="wrap_content"
@@ -5738,12 +6978,8 @@ index 04a209b..3a79c77 100644
 +            </LinearLayout>
 +
 +            <LinearLayout
-                 android:layout_width="match_parent"
-                 android:layout_height="wrap_content"
--                android:layout_marginTop="8dp"
--                android:layout_marginBottom="8dp"
--                android:text="@string/bold_chorus"
--                android:hint="@string/appearance_change"/>
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
 +                android:layout_marginStart="16dp"
 +                android:layout_marginEnd="16dp"
 +                android:layout_marginTop="4dp"
@@ -5878,11 +7114,106 @@ index 04a209b..3a79c77 100644
 +                    android:contentDescription="@string/plus_format_chorus_uppercase" />
 +
 +            </LinearLayout>
++
++            <!-- Guitar strumming notation -->
++            <com.garethevans.church.opensongtablet.customviews.MyDivider
++                style="@style/MyDividerLine"/>
++
++            <com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView
++                style="@style/largeText"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:layout_marginTop="8dp"
++                android:text="@string/plus_strum_title"/>
++
+             <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
+-                android:id="@+id/boldChordsHeadings"
++                android:id="@+id/strumEnabled"
+                 android:layout_width="match_parent"
+                 android:layout_height="wrap_content"
+                 android:layout_marginTop="8dp"
+                 android:layout_marginBottom="8dp"
+-                android:text="@string/bold_chords_headings"
+-                android:hint="@string/appearance_change"/>
++                android:checked="true"
++                android:text="@string/plus_strum_show"/>
+ 
+             <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
+-                android:id="@+id/boldChorus"
++                android:id="@+id/strumCount"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:layout_marginTop="8dp"
++                android:layout_marginBottom="8dp"
++                android:text="@string/plus_strum_show_count"/>
++
++            <com.garethevans.church.opensongtablet.customviews.MyMaterialSlider
++                android:id="@+id/strumSize"
+                 android:layout_width="match_parent"
+                 android:layout_height="wrap_content"
+                 android:layout_marginTop="8dp"
+                 android:layout_marginBottom="8dp"
+-                android:text="@string/bold_chorus"
+-                android:hint="@string/appearance_change"/>
++                android:text="@string/plus_strum_size"
++                android:valueFrom="14"
++                android:valueTo="36"
++                android:value="24"
++                android:stepSize="1"/>
++
++            <com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:layout_marginStart="16dp"
++                android:layout_marginEnd="16dp"
++                android:text="@string/plus_strum_color"/>
++
++            <HorizontalScrollView
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:layout_marginStart="16dp"
++                android:layout_marginEnd="16dp"
++                android:fillViewport="false">
++                <LinearLayout
++                    android:id="@+id/strumColorChoices"
++                    android:layout_width="wrap_content"
++                    android:layout_height="wrap_content"
++                    android:gravity="center_vertical"
++                    android:orientation="horizontal"/>
++            </HorizontalScrollView>
++
++            <com.garethevans.church.opensongtablet.customviews.MyMaterialButton
++                android:id="@+id/strumThemeColor"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:layout_marginStart="16dp"
++                android:layout_marginEnd="16dp"
++                android:text="@string/plus_strum_theme_color"/>
++
++            <com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:layout_marginStart="16dp"
++                android:layout_marginEnd="16dp"
++                android:layout_marginTop="12dp"
++                android:text="@string/plus_strum_preview"/>
++
++            <LinearLayout
++                android:id="@+id/strumPreview"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:layout_marginStart="16dp"
++                android:layout_marginEnd="16dp"
++                android:layout_marginBottom="12dp"
++                android:orientation="vertical"/>
++
++            <com.garethevans.church.opensongtablet.customviews.MyDivider
++                style="@style/MyDividerLine"/>
  
              <com.garethevans.church.opensongtablet.customviews.MyMaterialSwitch
                  android:id="@+id/showChords"
 diff --git a/app/src/main/res/layout/settings_songactions.xml b/app/src/main/res/layout/settings_songactions.xml
-index 649b2f5..8e5bcfa 100644
+index 649b2f58c..8e5bcfa3b 100644
 --- a/app/src/main/res/layout/settings_songactions.xml
 +++ b/app/src/main/res/layout/settings_songactions.xml
 @@ -242,8 +242,8 @@
@@ -5898,7 +7229,7 @@ index 649b2f5..8e5bcfa 100644
                  style="@style/MyDividerLine"/>
 diff --git a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 deleted file mode 100644
-index 7353dbd..0000000
+index 7353dbd1f..000000000
 --- a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 +++ /dev/null
 @@ -1,5 +0,0 @@
@@ -5910,7 +7241,7 @@ index 7353dbd..0000000
 \ No newline at end of file
 diff --git a/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml b/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 deleted file mode 100644
-index 7353dbd..0000000
+index 7353dbd1f..000000000
 --- a/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 +++ /dev/null
 @@ -1,5 +0,0 @@
@@ -5922,7 +7253,7 @@ index 7353dbd..0000000
 \ No newline at end of file
 diff --git a/app/src/main/res/mipmap-anydpi-v26/plus_launcher.xml b/app/src/main/res/mipmap-anydpi-v26/plus_launcher.xml
 new file mode 100644
-index 0000000..205d64e
+index 000000000..205d64e47
 --- /dev/null
 +++ b/app/src/main/res/mipmap-anydpi-v26/plus_launcher.xml
 @@ -0,0 +1,5 @@
@@ -7696,7 +9027,7 @@ HcmV?d00001
 
 diff --git a/app/src/main/res/values-af/plus_updates.xml b/app/src/main/res/values-af/plus_updates.xml
 new file mode 100644
-index 0000000..18291b9
+index 000000000..18291b9d3
 --- /dev/null
 +++ b/app/src/main/res/values-af/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7727,7 +9058,7 @@ index 0000000..18291b9
 +</resources>
 diff --git a/app/src/main/res/values-cs/plus_updates.xml b/app/src/main/res/values-cs/plus_updates.xml
 new file mode 100644
-index 0000000..3544889
+index 000000000..3544889df
 --- /dev/null
 +++ b/app/src/main/res/values-cs/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7758,7 +9089,7 @@ index 0000000..3544889
 +</resources>
 diff --git a/app/src/main/res/values-de/plus_updates.xml b/app/src/main/res/values-de/plus_updates.xml
 new file mode 100644
-index 0000000..419775a
+index 000000000..419775ad8
 --- /dev/null
 +++ b/app/src/main/res/values-de/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7789,7 +9120,7 @@ index 0000000..419775a
 +</resources>
 diff --git a/app/src/main/res/values-el/plus_updates.xml b/app/src/main/res/values-el/plus_updates.xml
 new file mode 100644
-index 0000000..7a4afa0
+index 000000000..7a4afa0ea
 --- /dev/null
 +++ b/app/src/main/res/values-el/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7820,7 +9151,7 @@ index 0000000..7a4afa0
 +</resources>
 diff --git a/app/src/main/res/values-es/plus_updates.xml b/app/src/main/res/values-es/plus_updates.xml
 new file mode 100644
-index 0000000..76cf97a
+index 000000000..76cf97ad6
 --- /dev/null
 +++ b/app/src/main/res/values-es/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7851,7 +9182,7 @@ index 0000000..76cf97a
 +</resources>
 diff --git a/app/src/main/res/values-fr/plus_updates.xml b/app/src/main/res/values-fr/plus_updates.xml
 new file mode 100644
-index 0000000..c5c82f7
+index 000000000..c5c82f760
 --- /dev/null
 +++ b/app/src/main/res/values-fr/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7882,7 +9213,7 @@ index 0000000..c5c82f7
 +</resources>
 diff --git a/app/src/main/res/values-hu/plus_updates.xml b/app/src/main/res/values-hu/plus_updates.xml
 new file mode 100644
-index 0000000..8bf1392
+index 000000000..8bf13928c
 --- /dev/null
 +++ b/app/src/main/res/values-hu/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7913,7 +9244,7 @@ index 0000000..8bf1392
 +</resources>
 diff --git a/app/src/main/res/values-it/plus_updates.xml b/app/src/main/res/values-it/plus_updates.xml
 new file mode 100644
-index 0000000..ff83c3e
+index 000000000..ff83c3e34
 --- /dev/null
 +++ b/app/src/main/res/values-it/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7944,7 +9275,7 @@ index 0000000..ff83c3e
 +</resources>
 diff --git a/app/src/main/res/values-iw/plus_updates.xml b/app/src/main/res/values-iw/plus_updates.xml
 new file mode 100644
-index 0000000..1aa11dc
+index 000000000..1aa11dca7
 --- /dev/null
 +++ b/app/src/main/res/values-iw/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -7975,7 +9306,7 @@ index 0000000..1aa11dc
 +</resources>
 diff --git a/app/src/main/res/values-ja/plus_updates.xml b/app/src/main/res/values-ja/plus_updates.xml
 new file mode 100644
-index 0000000..7d46f62
+index 000000000..7d46f624f
 --- /dev/null
 +++ b/app/src/main/res/values-ja/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -8006,7 +9337,7 @@ index 0000000..7d46f62
 +</resources>
 diff --git a/app/src/main/res/values-pl/plus_updates.xml b/app/src/main/res/values-pl/plus_updates.xml
 new file mode 100644
-index 0000000..3a72542
+index 000000000..3a7254213
 --- /dev/null
 +++ b/app/src/main/res/values-pl/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -8037,7 +9368,7 @@ index 0000000..3a72542
 +</resources>
 diff --git a/app/src/main/res/values-pt/plus_updates.xml b/app/src/main/res/values-pt/plus_updates.xml
 new file mode 100644
-index 0000000..94b7f48
+index 000000000..94b7f4845
 --- /dev/null
 +++ b/app/src/main/res/values-pt/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -8068,7 +9399,7 @@ index 0000000..94b7f48
 +</resources>
 diff --git a/app/src/main/res/values-ru/custom_chord_popup.xml b/app/src/main/res/values-ru/custom_chord_popup.xml
 new file mode 100644
-index 0000000..ddd109d
+index 000000000..ddd109d80
 --- /dev/null
 +++ b/app/src/main/res/values-ru/custom_chord_popup.xml
 @@ -0,0 +1,7 @@
@@ -8081,7 +9412,7 @@ index 0000000..ddd109d
 +</resources>
 diff --git a/app/src/main/res/values-ru/custom_dark_themes.xml b/app/src/main/res/values-ru/custom_dark_themes.xml
 new file mode 100644
-index 0000000..a82bc9e
+index 000000000..a82bc9e1d
 --- /dev/null
 +++ b/app/src/main/res/values-ru/custom_dark_themes.xml
 @@ -0,0 +1,5 @@
@@ -8090,9 +9421,48 @@ index 0000000..a82bc9e
 +    <string name="theme_midnight_cyan">Полночь и лазурь</string>
 +    <string name="theme_charcoal_sage">Уголь и шалфей</string>
 +</resources>
+diff --git a/app/src/main/res/values-ru/plus_strum.xml b/app/src/main/res/values-ru/plus_strum.xml
+new file mode 100644
+index 000000000..b0db6529f
+--- /dev/null
++++ b/app/src/main/res/values-ru/plus_strum.xml
+@@ -0,0 +1,19 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_strum_title">Гитарный бой</string>
++    <string name="plus_strum_show">Показывать гитарный бой</string>
++    <string name="plus_strum_show_count">Показывать ритмический счёт</string>
++    <string name="plus_strum_size">Размер символов</string>
++    <string name="plus_strum_size_value">%1$d sp</string>
++    <string name="plus_strum_color">Цвет</string>
++    <string name="plus_strum_amber">Янтарный</string>
++    <string name="plus_strum_white">Белый</string>
++    <string name="plus_strum_gray">Серый</string>
++    <string name="plus_strum_blue">Голубой</string>
++    <string name="plus_strum_green">Зелёный</string>
++    <string name="plus_strum_red">Красный</string>
++    <string name="plus_strum_theme_color">Цвет текущей темы</string>
++    <string name="plus_strum_theme_color_active">Цвет текущей темы ✓</string>
++    <string name="plus_strum_preview">Предварительный просмотр</string>
++    <string name="plus_strum_hidden">Отображение боя отключено</string>
++</resources>
+diff --git a/app/src/main/res/values-ru/plus_strum_editor.xml b/app/src/main/res/values-ru/plus_strum_editor.xml
+new file mode 100644
+index 000000000..2b2f4f74a
+--- /dev/null
++++ b/app/src/main/res/values-ru/plus_strum_editor.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_strum_insert">Добавить гитарный бой</string>
++    <string name="plus_strum_insert_summary">Вставить ритмический рисунок в позицию курсора</string>
++    <string name="plus_strum_insert_help">D — удар вниз, U — вверх, X — приглушённый удар, B — удар по басовой струне, - — пропуск удара. Добавьте ! для акцента (D!, U!, B!). OFF отменяет текущий бой. Вставьте перед первым разделом для всей песни или внутри раздела, чтобы изменить бой.</string>
++    <string name="plus_strum_insert_invalid">Введите обозначения ударов через пробел или OFF.</string>
++    <string name="plus_strum_whole_song">Применить ко всей песне</string>
++</resources>
 diff --git a/app/src/main/res/values-ru/plus_updates.xml b/app/src/main/res/values-ru/plus_updates.xml
 new file mode 100644
-index 0000000..bfaaf90
+index 000000000..bfaaf9057
 --- /dev/null
 +++ b/app/src/main/res/values-ru/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -8122,7 +9492,7 @@ index 0000000..bfaaf90
 +    <string name="plus_update_retry">Повторить</string>
 +</resources>
 diff --git a/app/src/main/res/values-ru/strings.xml b/app/src/main/res/values-ru/strings.xml
-index 8a0619e..10361b5 100644
+index 8a0619e9b..10361b53b 100644
 --- a/app/src/main/res/values-ru/strings.xml
 +++ b/app/src/main/res/values-ru/strings.xml
 @@ -1558,4 +1558,11 @@
@@ -8139,7 +9509,7 @@ index 8a0619e..10361b5 100644
  </resources>
 diff --git a/app/src/main/res/values-si/plus_updates.xml b/app/src/main/res/values-si/plus_updates.xml
 new file mode 100644
-index 0000000..3346963
+index 000000000..3346963f2
 --- /dev/null
 +++ b/app/src/main/res/values-si/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -8170,7 +9540,7 @@ index 0000000..3346963
 +</resources>
 diff --git a/app/src/main/res/values-sr/plus_updates.xml b/app/src/main/res/values-sr/plus_updates.xml
 new file mode 100644
-index 0000000..baebbb7
+index 000000000..baebbb7c8
 --- /dev/null
 +++ b/app/src/main/res/values-sr/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -8201,7 +9571,7 @@ index 0000000..baebbb7
 +</resources>
 diff --git a/app/src/main/res/values-sv/plus_updates.xml b/app/src/main/res/values-sv/plus_updates.xml
 new file mode 100644
-index 0000000..c6d9221
+index 000000000..c6d922156
 --- /dev/null
 +++ b/app/src/main/res/values-sv/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -8232,7 +9602,7 @@ index 0000000..c6d9221
 +</resources>
 diff --git a/app/src/main/res/values-uk/custom_chord_popup.xml b/app/src/main/res/values-uk/custom_chord_popup.xml
 new file mode 100644
-index 0000000..ce34fa4
+index 000000000..ce34fa447
 --- /dev/null
 +++ b/app/src/main/res/values-uk/custom_chord_popup.xml
 @@ -0,0 +1,7 @@
@@ -8245,7 +9615,7 @@ index 0000000..ce34fa4
 +</resources>
 diff --git a/app/src/main/res/values-uk/custom_dark_themes.xml b/app/src/main/res/values-uk/custom_dark_themes.xml
 new file mode 100644
-index 0000000..407f5d9
+index 000000000..407f5d9b5
 --- /dev/null
 +++ b/app/src/main/res/values-uk/custom_dark_themes.xml
 @@ -0,0 +1,5 @@
@@ -8256,7 +9626,7 @@ index 0000000..407f5d9
 +</resources>
 diff --git a/app/src/main/res/values-uk/plus_format.xml b/app/src/main/res/values-uk/plus_format.xml
 new file mode 100644
-index 0000000..56848e2
+index 000000000..56848e26b
 --- /dev/null
 +++ b/app/src/main/res/values-uk/plus_format.xml
 @@ -0,0 +1,14 @@
@@ -8276,7 +9646,7 @@ index 0000000..56848e2
 +</resources>
 diff --git a/app/src/main/res/values-uk/plus_localization.xml b/app/src/main/res/values-uk/plus_localization.xml
 new file mode 100644
-index 0000000..9e826e4
+index 000000000..9e826e4c5
 --- /dev/null
 +++ b/app/src/main/res/values-uk/plus_localization.xml
 @@ -0,0 +1,6 @@
@@ -8286,9 +9656,48 @@ index 0000000..9e826e4
 +    <string name="song_header_time">Розмір</string>
 +    <string name="page_buttons_hint">Кнопки сторінок.</string>
 +</resources>
+diff --git a/app/src/main/res/values-uk/plus_strum.xml b/app/src/main/res/values-uk/plus_strum.xml
+new file mode 100644
+index 000000000..926bb8c34
+--- /dev/null
++++ b/app/src/main/res/values-uk/plus_strum.xml
+@@ -0,0 +1,19 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_strum_title">Гітарний бій</string>
++    <string name="plus_strum_show">Показувати гітарний бій</string>
++    <string name="plus_strum_show_count">Показувати ритмічний рахунок</string>
++    <string name="plus_strum_size">Розмір символів</string>
++    <string name="plus_strum_size_value">%1$d sp</string>
++    <string name="plus_strum_color">Колір</string>
++    <string name="plus_strum_amber">Бурштиновий</string>
++    <string name="plus_strum_white">Білий</string>
++    <string name="plus_strum_gray">Сірий</string>
++    <string name="plus_strum_blue">Блакитний</string>
++    <string name="plus_strum_green">Зелений</string>
++    <string name="plus_strum_red">Червоний</string>
++    <string name="plus_strum_theme_color">Колір поточної теми</string>
++    <string name="plus_strum_theme_color_active">Колір поточної теми ✓</string>
++    <string name="plus_strum_preview">Попередній перегляд</string>
++    <string name="plus_strum_hidden">Відображення бою вимкнено</string>
++</resources>
+diff --git a/app/src/main/res/values-uk/plus_strum_editor.xml b/app/src/main/res/values-uk/plus_strum_editor.xml
+new file mode 100644
+index 000000000..b9530f169
+--- /dev/null
++++ b/app/src/main/res/values-uk/plus_strum_editor.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="plus_strum_insert">Додати гітарний бій</string>
++    <string name="plus_strum_insert_summary">Вставити ритмічний малюнок у позиції курсора</string>
++    <string name="plus_strum_insert_help">D — удар униз, U — угору, X — приглушений удар, B — удар по басовій струні, - — пропуск удару. Додайте ! для акценту (D!, U!, B!). OFF скасовує поточний бій. Вставте перед першим розділом для всієї пісні або в межах розділу, щоб змінити бій.</string>
++    <string name="plus_strum_insert_invalid">Введіть позначення ударів через пробіл або OFF.</string>
++    <string name="plus_strum_whole_song">Застосувати до всієї пісні</string>
++</resources>
 diff --git a/app/src/main/res/values-uk/plus_updates.xml b/app/src/main/res/values-uk/plus_updates.xml
 new file mode 100644
-index 0000000..a022257
+index 000000000..a02225764
 --- /dev/null
 +++ b/app/src/main/res/values-uk/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -8318,7 +9727,7 @@ index 0000000..a022257
 +    <string name="plus_update_retry">Повторити</string>
 +</resources>
 diff --git a/app/src/main/res/values-uk/strings.xml b/app/src/main/res/values-uk/strings.xml
-index a90e42f..094fd10 100644
+index a90e42f6d..094fd108a 100644
 --- a/app/src/main/res/values-uk/strings.xml
 +++ b/app/src/main/res/values-uk/strings.xml
 @@ -1,152 +1,152 @@
@@ -10842,7 +12251,7 @@ index a90e42f..094fd10 100644
  </resources>
 diff --git a/app/src/main/res/values-zh/plus_updates.xml b/app/src/main/res/values-zh/plus_updates.xml
 new file mode 100644
-index 0000000..97414b3
+index 000000000..97414b39c
 --- /dev/null
 +++ b/app/src/main/res/values-zh/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -10873,7 +12282,7 @@ index 0000000..97414b3
 +</resources>
 diff --git a/app/src/main/res/values/custom_chord_popup.xml b/app/src/main/res/values/custom_chord_popup.xml
 new file mode 100644
-index 0000000..5c9fa89
+index 000000000..5c9fa8969
 --- /dev/null
 +++ b/app/src/main/res/values/custom_chord_popup.xml
 @@ -0,0 +1,9 @@
@@ -10888,7 +12297,7 @@ index 0000000..5c9fa89
 +</resources>
 diff --git a/app/src/main/res/values/custom_dark_themes.xml b/app/src/main/res/values/custom_dark_themes.xml
 new file mode 100644
-index 0000000..5dcbf91
+index 000000000..5dcbf9147
 --- /dev/null
 +++ b/app/src/main/res/values/custom_dark_themes.xml
 @@ -0,0 +1,5 @@
@@ -10899,7 +12308,7 @@ index 0000000..5dcbf91
 +</resources>
 diff --git a/app/src/main/res/values/ic_launcher_background.xml b/app/src/main/res/values/ic_launcher_background.xml
 deleted file mode 100644
-index c5d5899..0000000
+index c5d5899fd..000000000
 --- a/app/src/main/res/values/ic_launcher_background.xml
 +++ /dev/null
 @@ -1,4 +0,0 @@
@@ -10910,7 +12319,7 @@ index c5d5899..0000000
 \ No newline at end of file
 diff --git a/app/src/main/res/values/plus_format.xml b/app/src/main/res/values/plus_format.xml
 new file mode 100644
-index 0000000..5bc6b74
+index 000000000..5bc6b741b
 --- /dev/null
 +++ b/app/src/main/res/values/plus_format.xml
 @@ -0,0 +1,19 @@
@@ -10935,7 +12344,7 @@ index 0000000..5bc6b74
 +</resources>
 diff --git a/app/src/main/res/values/plus_localization.xml b/app/src/main/res/values/plus_localization.xml
 new file mode 100644
-index 0000000..7bac553
+index 000000000..7bac55345
 --- /dev/null
 +++ b/app/src/main/res/values/plus_localization.xml
 @@ -0,0 +1,7 @@
@@ -10946,9 +12355,51 @@ index 0000000..7bac553
 +    <string name="song_header_time" tools:ignore="MissingTranslation">@string/time</string>
 +    <string name="page_buttons_hint" tools:ignore="MissingTranslation">@string/page_buttons</string>
 +</resources>
+diff --git a/app/src/main/res/values/plus_strum.xml b/app/src/main/res/values/plus_strum.xml
+new file mode 100644
+index 000000000..79217688e
+--- /dev/null
++++ b/app/src/main/res/values/plus_strum.xml
+@@ -0,0 +1,21 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources xmlns:tools="http://schemas.android.com/tools">
++    <!-- English fallback for locales outside the English, Ukrainian and Russian scope. -->
++    <string name="plus_strum_title" tools:ignore="MissingTranslation">Guitar strumming</string>
++    <string name="plus_strum_show" tools:ignore="MissingTranslation">Show guitar strumming</string>
++    <string name="plus_strum_show_count" tools:ignore="MissingTranslation">Show rhythmic count</string>
++    <string name="plus_strum_size" tools:ignore="MissingTranslation">Symbol size</string>
++    <string name="plus_strum_size_value" tools:ignore="MissingTranslation">%1$d sp</string>
++    <string name="plus_strum_color" tools:ignore="MissingTranslation">Color</string>
++    <string name="plus_strum_amber" tools:ignore="MissingTranslation">Amber</string>
++    <string name="plus_strum_white" tools:ignore="MissingTranslation">White</string>
++    <string name="plus_strum_gray" tools:ignore="MissingTranslation">Gray</string>
++    <string name="plus_strum_blue" tools:ignore="MissingTranslation">Blue</string>
++    <string name="plus_strum_green" tools:ignore="MissingTranslation">Green</string>
++    <string name="plus_strum_red" tools:ignore="MissingTranslation">Red</string>
++    <string name="plus_strum_theme_color" tools:ignore="MissingTranslation">Use theme color</string>
++    <string name="plus_strum_theme_color_active" tools:ignore="MissingTranslation">Use theme color ✓</string>
++    <string name="plus_strum_selected_mark" translatable="false">✓</string>
++    <string name="plus_strum_preview" tools:ignore="MissingTranslation">Preview</string>
++    <string name="plus_strum_hidden" tools:ignore="MissingTranslation">Guitar strumming is hidden</string>
++</resources>
+diff --git a/app/src/main/res/values/plus_strum_editor.xml b/app/src/main/res/values/plus_strum_editor.xml
+new file mode 100644
+index 000000000..961cd89bd
+--- /dev/null
++++ b/app/src/main/res/values/plus_strum_editor.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources xmlns:tools="http://schemas.android.com/tools">
++    <!-- English fallback for locales not yet translated; Ukrainian is checked in CI. -->
++    <string tools:ignore="MissingTranslation" name="plus_strum_insert">Insert guitar strum</string>
++    <string tools:ignore="MissingTranslation" name="plus_strum_insert_summary">Add a strumming pattern at the cursor</string>
++    <string tools:ignore="MissingTranslation" name="plus_strum_insert_help">D = down, U = up, X = muted, B = bass, - = no stroke. Add ! for an accent (D!, U!, B!). OFF clears the current pattern. Place before the first section to apply to the whole song, or inside a section to change it.</string>
++    <string tools:ignore="MissingTranslation" name="plus_strum_insert_invalid">Enter valid space-separated strokes or OFF.</string>
++    <string tools:ignore="MissingTranslation" name="plus_strum_whole_song">Apply to entire song</string>
++</resources>
 diff --git a/app/src/main/res/values/plus_updates.xml b/app/src/main/res/values/plus_updates.xml
 new file mode 100644
-index 0000000..8c1a292
+index 000000000..8c1a29212
 --- /dev/null
 +++ b/app/src/main/res/values/plus_updates.xml
 @@ -0,0 +1,25 @@
@@ -10978,7 +12429,7 @@ index 0000000..8c1a292
 +    <string name="plus_update_retry">Retry</string>
 +</resources>
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index 67de734..0d95eb2 100644
+index 67de73459..0d95eb29f 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
 @@ -69,7 +69,7 @@
@@ -11013,7 +12464,7 @@ index 67de734..0d95eb2 100644
  </resources>
 diff --git a/app/src/test/java/com/garethevans/church/opensongtablet/appdata/PlusUpdaterTest.java b/app/src/test/java/com/garethevans/church/opensongtablet/appdata/PlusUpdaterTest.java
 new file mode 100644
-index 0000000..1fe5040
+index 000000000..1fe504083
 --- /dev/null
 +++ b/app/src/test/java/com/garethevans/church/opensongtablet/appdata/PlusUpdaterTest.java
 @@ -0,0 +1,101 @@
@@ -11120,7 +12571,7 @@ index 0000000..1fe5040
 +}
 diff --git a/app/src/test/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFieldsTest.java b/app/src/test/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFieldsTest.java
 new file mode 100644
-index 0000000..1b738fd
+index 000000000..1b738fd41
 --- /dev/null
 +++ b/app/src/test/java/com/garethevans/church/opensongtablet/songprocessing/SongTitleFieldsTest.java
 @@ -0,0 +1,42 @@

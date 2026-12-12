@@ -72,3 +72,7 @@ The startup-alert regression test verifies that an installed update alone does n
 ### Song text formatting
 
 The Android instrumentation overlay checks the real text formatter and song-line renderer: combined bold and italic styles, underlining and uppercase transformation without modifying original lyrics/spans, unchanged chord notation, independent chorus and heading preferences, and compatibility with legacy bold settings. The tests exercise Android text rendering properties, not visual inspection on a physical phone.
+
+### Guitar strumming (Plus 33)
+
+The deterministic JVM tests cover marker recognition and normalization, preservation of ordinary comments and chord/lyric alignment, effective patterns on section continuations, rhythmic counts, accents and pauses. The device overlay checks the production renderer in compact, counted and hidden modes, preference defaults, filtering and presentation-order changes, unchanged song text, and ChordPro round-trip conversion. Physical-device review should additionally check the editor insertion dialog, settings preview, narrow-screen wrapping and the three display modes in a real song.
