@@ -80,3 +80,7 @@ The deterministic JVM tests cover marker recognition and normalization, preserva
 ### Strum rendering and scaling (Plus 34)
 
 The instrumentation overlay compares stroke glyphs, typeface, color, size and horizontal positions in both count modes at 14, 24 and 36 sp, including narrow layouts. It also exercises the production song layout under repeated manual, width and full auto-scaling changes, checking the effective screen size against an unscaled preview and the space reserved for the rhythm block. Physical-device review should confirm wrapping and readability in the performance and stage screens.
+
+### Lyric-scale independence (Plus 35)
+
+The instrumentation overlay compares the effective size of a lyric in the same song with no cue, hidden metadata, compact rhythm and counted rhythm, using the production 8 sp base font and a measured RelativeLayout test pane. It exercises a short chord table, 24/36 sp rhythm sizes, 8/16 strokes, repeated width changes and manual, width-only and full auto-scaling. The fixed rhythm size and its reserved scroll extent are checked independently.

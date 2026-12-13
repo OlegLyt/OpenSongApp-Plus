@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3028901f5..b873fa5f3 100644
+index 3028901f5..af2137760 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3028901f5..b873fa5f3 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 512     // Also change in wear if we need to update that as well
 -        versionName = '7.0.6' // Also change in wear if we need to update that as well
-+        versionCode = 544     // Plus build
-+        versionName = '7.0.6-plus.34' // Plus build
++        versionCode = 545     // Plus build
++        versionName = '7.0.6-plus.35' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -4861,6 +4861,28 @@ index 22836f1bb..3f16b1484 100644
              myView.getRoot().setBackgroundColor(mainActivityInterface.getPalette().background);
              myView.invertPDF.setPalette(mainActivityInterface.getPalette());
              myView.resetTheme.setPalette(mainActivityInterface.getPalette());
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/secondarydisplay/SecondaryDisplay.java b/app/src/main/java/com/garethevans/church/opensongtablet/secondarydisplay/SecondaryDisplay.java
+index 6304c1c9d..d04da440e 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/secondarydisplay/SecondaryDisplay.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/secondarydisplay/SecondaryDisplay.java
+@@ -40,6 +40,7 @@ import com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextVie
+ import com.garethevans.church.opensongtablet.databinding.CastScreenBinding;
+ import com.garethevans.church.opensongtablet.interfaces.MainActivityInterface;
+ import com.garethevans.church.opensongtablet.songprocessing.Song;
++import com.garethevans.church.opensongtablet.songprocessing.FixedStrumLayout;
+ 
+ import java.util.ArrayList;
+ import java.util.Timer;
+@@ -1422,6 +1423,9 @@ public class SecondaryDisplay extends Presentation {
+                     (!mainActivityInterface.getMode().equals(c.getString(R.string.mode_performance))) &&
+                         !mainActivityInterface.getMode().equals(c.getString(R.string.mode_hybrid)))
+                     .get(0);
++            // This individual slide bypasses the primary column layout.
++            // Preserve its previous direct-view rhythm footprint.
++            FixedStrumLayout.showUnscaled(newView);
+             // Replace the old view with this one once it has been measured etc.
+             newView.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+                 @Override
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/LegacyUkrainianSetLabels.java b/app/src/main/java/com/garethevans/church/opensongtablet/setprocessing/LegacyUkrainianSetLabels.java
 new file mode 100644
 index 000000000..ef868858e
@@ -5274,10 +5296,10 @@ index 71d172bee..8dbaf0b70 100644
              // This comes from the bottom sheet
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/FixedStrumLayout.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/FixedStrumLayout.java
 new file mode 100644
-index 000000000..5841b09c9
+index 000000000..5ca7686b5
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/FixedStrumLayout.java
-@@ -0,0 +1,211 @@
+@@ -0,0 +1,207 @@
 +package com.garethevans.church.opensongtablet.songprocessing;
 +
 +import android.content.Context;
@@ -5301,7 +5323,6 @@ index 000000000..5841b09c9
 +    private final int sizeSp, color, backgroundColor;
 +    private View block;
 +    private int physicalWidth, blockWidth, blockHeight;
-+    private final int initialWidth, initialHeight;
 +
 +    private FixedStrumLayout(Context context, String pattern, String timeSig,
 +                             String mode, int sizeSp, int color, int backgroundColor, View block) {
@@ -5318,11 +5339,14 @@ index 000000000..5841b09c9
 +        int margin = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP,
 +                48, context.getResources().getDisplayMetrics()));
 +        physicalWidth = Math.max(1, context.getResources().getDisplayMetrics().widthPixels - margin);
-+        setLayoutParams(new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
++        // The existing song measurement pass must see exactly the same
++        // geometry as a song without a rhythm cue. In particular, even a
++        // fixed-width child in a wrap-content LinearLayout can force every
++        // MATCH_PARENT lyric/table sibling to its width on a second measure.
++        // Reserve the cue only after the original text scale has been chosen.
++        setLayoutParams(new LinearLayout.LayoutParams(0, 0));
 +        setBlock(block);
-+        initialWidth = blockWidth;
-+        initialHeight = blockHeight;
-+        reserve(1f);
++        setVisibility(View.GONE);
 +    }
 +
 +    static View create(Context context, String pattern, String timeSig, String mode,
@@ -5371,6 +5395,7 @@ index 000000000..5841b09c9
 +        params.width = reserveDimension(blockWidth, scale);
 +        params.height = reserveDimension(blockHeight, scale);
 +        setLayoutParams(params);
++        setVisibility(View.VISIBLE);
 +    }
 +
 +    public static boolean contains(View root) {
@@ -5408,11 +5433,22 @@ index 000000000..5841b09c9
 +        }
 +    }
 +
++    /** Restore the original unscaled footprint for direct-view consumers that
++     * do not go through the primary song layout (an individually edited slide).
++     */
++    public static void showUnscaled(View root) {
++        List<FixedStrumLayout> blocks = new ArrayList<>();
++        collect(root, blocks);
++        for (FixedStrumLayout block : blocks) {
++            block.reserve(1f);
++        }
++    }
++
 +    /**
-+     * Section dimensions captured before the column was scaled. All fixed blocks
-+     * are direct children of the section's vertical layout. Preserve its measured
-+     * width (including other objects, e.g. inline scores), remove only the
-+     * original cue heights from its measured height, and insert the reflowed cues.
++     * Measured section dimensions already exclude every rhythm cue because
++     * the placeholders start out GONE and zero sized. Preserve these original
++     * dimensions (including deferred inline scores) across all later layouts,
++     * even after the lyrics and placeholders acquire scaled layout parameters.
 +     */
 +    public static final class Metrics {
 +        private final int baseWidth, baseHeight;
@@ -5421,29 +5457,11 @@ index 000000000..5841b09c9
 +        private Metrics(View root, int measuredWidth, int measuredHeight, int availableWidth) {
 +            blocks = new ArrayList<>();
 +            collect(root, blocks);
-+            int initialCuesHeight = 0;
-+            int initialCuesWidth = 0;
++            baseWidth = Math.max(0, measuredWidth);
++            baseHeight = Math.max(0, measuredHeight);
 +            for (FixedStrumLayout block : blocks) {
-+                initialCuesHeight += block.initialHeight;
-+                initialCuesWidth = Math.max(initialCuesWidth, block.initialWidth);
 +                block.reflow(availableWidth);
 +            }
-+            // When the original strum is the widest child, use the natural
-+            // width of the remaining direct children. Keep any larger width
-+            // (including deferred inline score measurements) intact.
-+            int remainingWidth = measuredWidth;
-+            if (!blocks.isEmpty() && root instanceof LinearLayout && measuredWidth <= initialCuesWidth) {
-+                remainingWidth = 0;
-+                LinearLayout section = (LinearLayout) root;
-+                for (int i = 0; i < section.getChildCount(); i++) {
-+                    View child = section.getChildAt(i);
-+                    if (!(child instanceof FixedStrumLayout) && child.getVisibility() != View.GONE) {
-+                        remainingWidth = Math.max(remainingWidth, child.getMeasuredWidth());
-+                    }
-+                }
-+            }
-+            baseWidth = remainingWidth;
-+            baseHeight = Math.max(0, measuredHeight - initialCuesHeight);
 +        }
 +
 +        public int baseWidth() { return baseWidth; }
@@ -5924,7 +5942,7 @@ index 2f4ab6833..99fab4b40 100644
              try {
                  if (openingFragment != null) {
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
-index 63dd28635..b439b2538 100644
+index 63dd28635..b3634735a 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
 @@ -44,6 +44,8 @@ import com.bumptech.glide.Glide;
@@ -6120,12 +6138,12 @@ index 63dd28635..b439b2538 100644
 +                }
 +                if (look < lines.length) {
 +                    l_1 = lines[look++];
-+                }
-+                while (look < lines.length && GuitarStrum.pattern(lines[look]) != null) {
-+                    look++;
                  }
 -                if (lines.length > z + 2) {
 -                    l_2 = lines[z + 2];
++                while (look < lines.length && GuitarStrum.pattern(lines[look]) != null) {
++                    look++;
++                }
 +                if (look < lines.length) {
 +                    l_2 = lines[look];
                  }
@@ -6509,7 +6527,7 @@ index 63dd28635..b439b2538 100644
 +                section.setPadding(0, 0, 0, 0);
 +            }
 +            columnInfo = accountForFixedStrum(sectionViews, sectionWidths, sectionHeights, columnInfo,
-+                    availableWidth, availableHeight - songSheetTitleHeight);
++                    availableWidth);
 +        }
 +
          if (columnInfo[0]==1) {
@@ -6521,45 +6539,34 @@ index 63dd28635..b439b2538 100644
                  currentWidth = availableWidth;
              }
              if (!presentation) {
-@@ -3803,6 +3950,139 @@ public class ProcessSong {
+@@ -3803,6 +3950,103 @@ public class ProcessSong {
  
  
  
-+    /** Dimensions of a column with independent rhythm cues. */
++    /** Final column geometry; original text scaling is already decided. */
 +    private static final class StrumColumn {
 +        final ArrayList<FixedStrumLayout.Metrics> sections = new ArrayList<>();
 +        final int width, sectionSpace;
-+        int baseWidth, baseHeight, fixedWidth, fixedHeight, blockCount;
-+        float scale;
++        final float scale;
 +
 +        StrumColumn(ArrayList<View> views, ArrayList<Integer> widths, ArrayList<Integer> heights,
 +                    int start, int end, int width, int sectionSpace, float scale) {
 +            this.width = Math.max(1, width);
 +            this.sectionSpace = sectionSpace;
-+            this.scale = scale;
-+            baseHeight = Math.max(0, end - start - 1) * sectionSpace;
++            this.scale = scale > 0f && !Float.isNaN(scale) && !Float.isInfinite(scale) ? scale : 1f;
 +            for (int i = start; i < end; i++) {
-+                FixedStrumLayout.Metrics m = FixedStrumLayout.measureSection(
-+                        views.get(i), widths.get(i), heights.get(i), this.width);
-+                sections.add(m);
-+                baseWidth = Math.max(baseWidth, m.baseWidth());
-+                baseHeight += m.baseHeight();
-+                fixedWidth = Math.max(fixedWidth, m.fixedWidth());
-+                fixedHeight += m.fixedHeight();
-+                blockCount += m.blockCount();
++                sections.add(FixedStrumLayout.measureSection(
++                        views.get(i), widths.get(i), heights.get(i), this.width));
 +            }
 +        }
 +
-+        float widthScale(float maxScale) {
-+            return baseWidth > 0 ? Math.min(maxScale, width / (float) baseWidth) : maxScale;
-+        }
-+
-+        float heightScale(float maxScale, int height) {
-+            // Each reserved cue height is rounded up in parent coordinates.
-+            // Budget one extra unscaled pixel per cue for this rounding.
-+            return baseHeight + blockCount > 0
-+                    ? Math.min(maxScale, (height - fixedHeight) / (float) (baseHeight + blockCount))
-+                    : maxScale;
++        boolean fixedCuesFit() {
++            for (FixedStrumLayout.Metrics m : sections) {
++                if (m.fixedWidth() > width) {
++                    return false;
++                }
++            }
++            return true;
 +        }
 +
 +        int widthAtScale() {
@@ -6587,38 +6594,31 @@ index 63dd28635..b439b2538 100644
 +
 +    private float[] accountForFixedStrum(ArrayList<View> views, ArrayList<Integer> widths,
 +                                         ArrayList<Integer> heights, float[] info,
-+                                         int availableWidth, int availableHeight) {
++                                         int availableWidth) {
++        // The initial measurements excluded every rhythm placeholder, so
++        // columnInfo is exactly the original algorithm's choice for the lyrics.
++        // Never feed the fixed cue width or height back into the text scaler.
++        // Extend the scrollable content to fit cues instead of shrinking lyrics.
 +        int count = (int) info[0];
 +        int sectionSpace = (int) info[info.length - 1];
-+        float minScale = fontSizeMin / defFontSize;
-+        float maxScale = fontSizeMax / defFontSize;
 +        if (count > 1) {
 +            int[] limits = count == 2
 +                    ? new int[]{0, (int) info[2], views.size()}
 +                    : new int[]{0, (int) info[2], (int) info[3], views.size()};
 +            StrumColumn[] columns = new StrumColumn[count];
-+            float common = Float.MAX_VALUE;
 +            boolean fits = true;
 +            for (int i = 0; i < count; i++) {
 +                int offset = count + 1 + 3 * i;
 +                int colWidth = availableWidth / count - padding * (count == 3 && i == 1 ? 2 : 1);
++                float scale = songAutoScaleColumnMaximise ? info[offset] : info[1];
 +                StrumColumn column = new StrumColumn(views, widths, heights, limits[i], limits[i + 1],
-+                        colWidth, sectionSpace, info[offset]);
-+                column.scale = column.heightScale(column.widthScale(column.scale), availableHeight);
++                        colWidth, sectionSpace, scale);
 +                columns[i] = column;
-+                common = Math.min(common, column.scale);
-+                if (column.fixedWidth > column.width || !(column.scale > 0f)
-+                        || (songAutoScaleOverrideFull && column.scale < minScale)) {
-+                    fits = false;
-+                }
++                fits &= column.fixedCuesFit();
 +            }
 +            if (fits) {
-+                info[1] = common;
 +                for (int i = 0; i < count; i++) {
 +                    StrumColumn column = columns[i];
-+                    if (!songAutoScaleColumnMaximise) {
-+                        column.scale = common;
-+                    }
 +                    int offset = count + 1 + 3 * i;
 +                    info[offset] = column.scale;
 +                    info[offset + 1] = column.widthAtScale();
@@ -6627,33 +6627,15 @@ index 63dd28635..b439b2538 100644
 +                }
 +                return info;
 +            }
-+            // If fixed-size symbols cannot fit in narrow columns, fall back
-+            // to a single scrolling column rather than shrinking the cue.
++            // An unusually narrow lane cannot fit even one configured-size
++            // stroke. Keep the chosen common text scale but use a single
++            // scrolling column to accommodate the cue without clipping it.
 +        }
 +
 +        StrumColumn column = new StrumColumn(views, widths, heights, 0, views.size(),
-+                availableWidth, sectionSpace, 1f);
-+        if (songAutoScale.equals("N")) {
-+            column.scale = fontSize / defFontSize;
-+        } else {
-+            column.scale = column.widthScale(maxScale);
-+            if (count == 1 && songAutoScale.equals("Y")) {
-+                float full = column.heightScale(column.scale, availableHeight);
-+                if (full > 0f && (!songAutoScaleOverrideFull || full >= minScale)) {
-+                    column.scale = full;
-+                }
-+                // Otherwise let the user scroll rather than clipping a cue.
-+            }
-+            if (songAutoScaleOverrideWidth && column.scale < minScale) {
-+                column.scale = fontSize / defFontSize;
-+            }
-+        }
-+        if (!(column.scale > 0f) || Float.isInfinite(column.scale) || Float.isNaN(column.scale)) {
-+            column.scale = 1f;
-+        }
++                availableWidth, sectionSpace, info[1]);
 +        column.apply();
-+        // Fill the actual display width even when lyrics have been scaled down,
-+        // so the configured-size cue is never confined to a narrower surface.
++        // Fill the physical page width, including the inverse-scaled cue.
 +        int width = Math.max(column.widthAtScale(), (int) Math.ceil(availableWidth / (double) column.scale));
 +        return new float[]{1, column.scale, width, column.heightAtScale(), sectionSpace};
 +    }
@@ -6661,7 +6643,7 @@ index 63dd28635..b439b2538 100644
      // 1 column stuff
      private void createOneColumn(ArrayList<View> sectionViews,
                                   LinearLayout column1,
-@@ -3837,7 +4117,11 @@ public class ProcessSong {
+@@ -3837,7 +4081,11 @@ public class ProcessSong {
          // GE Adding extra height here.
          // It seems to be linked to the display cutout height (on rotation so cutout isn't there it isn't an issue)
          // For testing, this happens on Abba Medley, American Pie (i.e. long songs!)
@@ -6674,7 +6656,7 @@ index 63dd28635..b439b2538 100644
  
          // Sort the margins
          setMargins(innerCol1, 0, 0);
-@@ -4082,9 +4366,9 @@ public class ProcessSong {
+@@ -4082,9 +4330,9 @@ public class ProcessSong {
          int col2h = (int) (col2_3Height*col2_3ScaleBest);
          int col3h = (int) (col3_3Height*col3_3ScaleBest);
          // As with column 1 adding extra height
@@ -6849,7 +6831,7 @@ index dabbcc103..f90e1f3eb 100644
                      folder = folder.replace("MAIN/", mainFolder).replace(mainFolder + "/", mainFolder);
                      folderSet.add(folder);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/stage/StageSectionAdapter.java b/app/src/main/java/com/garethevans/church/opensongtablet/stage/StageSectionAdapter.java
-index de9581177..05d21d19a 100644
+index de9581177..0640cc754 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/stage/StageSectionAdapter.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/stage/StageSectionAdapter.java
 @@ -18,6 +18,7 @@ import androidx.recyclerview.widget.RecyclerView;
@@ -6874,55 +6856,50 @@ index de9581177..05d21d19a 100644
          float defFontSize = mainActivityInterface.getProcessSong().getDefFontSize();
          float maxFontSize = mainActivityInterface.getPreferences().getMyPreferenceFloat("fontSizeMax",50);
          maxScaleWidth = maxFontSize / defFontSize;
-@@ -152,6 +160,71 @@ public class StageSectionAdapter extends RecyclerView.Adapter<StageViewHolder> {
+@@ -152,6 +160,66 @@ public class StageSectionAdapter extends RecyclerView.Adapter<StageViewHolder> {
          }
      }
  
 +    // Stage and Hybrid scale a complete section rather than an inner
 +    // column. Recalculate the recycler's footprint using fixed cue heights.
 +    private void setFixedStrumSongInfo() {
-+        float maxScale = maxFontSize / mainActivityInterface.getProcessSong().getDefFontSize();
++        float defFontSize = mainActivityInterface.getProcessSong().getDefFontSize();
++        float maxScale = mainActivityInterface.getPreferences().getMyPreferenceFloat("fontSizeMax", 50f)
++                / defFontSize;
 +        int width = Math.max(1, availableWidth);
 +        ArrayList<FixedStrumLayout.Metrics> metrics = new ArrayList<>();
++        ArrayList<Float> textScales = new ArrayList<>();
 +        float commonScale = maxScale;
-+        int textHeight = spacing;
-+        int fixedHeight = 0;
++        float textHeight = spacing;
++        float stageHeight = (availableHeight - mainActivityInterface.getToolbar()
++                .getActionBarHeight(mainActivityInterface.needActionBar())) * stageModeScale;
 +        for (int i = 0; i < mainActivityInterface.getSectionViews().size(); i++) {
 +            FixedStrumLayout.Metrics m = FixedStrumLayout.measureSection(
 +                    mainActivityInterface.getSectionViews().get(i),
 +                    mainActivityInterface.getSectionWidths().get(i),
 +                    mainActivityInterface.getSectionHeights().get(i), width);
 +            metrics.add(m);
-+            if (m.baseWidth() > 0) {
-+                commonScale = Math.min(commonScale, width / (float) m.baseWidth());
-+            }
-+            textHeight += m.baseHeight() + m.blockCount();
-+            fixedHeight += m.fixedHeight() + spacing;
++            // Exactly the original Stage/Hybrid text-only scale. A fixed
++            // rhythm cue must not reduce it or the common hybrid scale.
++            float xScale = m.baseWidth() > 0 ? width / (float) m.baseWidth() : maxScale;
++            float yScale = m.baseHeight() > 0 ? stageHeight / m.baseHeight() : maxScale;
++            float scale = Math.min(maxScale, Math.min(xScale, yScale));
++            textScales.add(scale);
++            commonScale = Math.min(commonScale, scale);
++            textHeight += m.baseHeight() + spacing;
 +        }
 +
-+        String autoScale = mainActivityInterface.getPreferences().getMyPreferenceString("songAutoScale", "W");
 +        if (mode_hybrid) {
++            String autoScale = mainActivityInterface.getPreferences().getMyPreferenceString("songAutoScale", "W");
 +            if (autoScale.equals("Y")) {
-+                float fit = (availableHeight - fixedHeight) / (float) Math.max(1, textHeight);
-+                if (fit > 0f) {
-+                    commonScale = Math.min(commonScale, fit);
-+                }
++                commonScale = Math.min(availableHeight / Math.max(1f, textHeight), commonScale);
 +            } else if (!autoScale.equals("W")) {
 +                commonScale = 1f;
 +            }
 +        }
-+        int stageHeight = (int) ((availableHeight - mainActivityInterface.getToolbar()
-+                .getActionBarHeight(mainActivityInterface.needActionBar())) * stageModeScale);
 +        for (int i = 0; i < metrics.size(); i++) {
 +            FixedStrumLayout.Metrics m = metrics.get(i);
-+            float scale = commonScale;
-+            if (!mode_hybrid) {
-+                scale = m.baseWidth() > 0 ? Math.min(maxScale, width / (float) m.baseWidth()) : maxScale;
-+                float fit = (stageHeight - m.fixedHeight()) / (float) Math.max(1, m.baseHeight() + m.blockCount());
-+                if (fit > 0f) {
-+                    scale = Math.min(scale, fit);
-+                }
-+            }
++            float scale = mode_hybrid ? commonScale : textScales.get(i);
 +            if (!(scale > 0f) || Float.isInfinite(scale) || Float.isNaN(scale)) {
 +                scale = 1f;
 +            }
@@ -6946,7 +6923,7 @@ index de9581177..05d21d19a 100644
      @NonNull
      @Override
      public StageViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-@@ -217,6 +290,16 @@ public class StageSectionAdapter extends RecyclerView.Adapter<StageViewHolder> {
+@@ -217,6 +285,16 @@ public class StageSectionAdapter extends RecyclerView.Adapter<StageViewHolder> {
                  ((ViewGroup)v.getParent()).removeView(v);
              }
  

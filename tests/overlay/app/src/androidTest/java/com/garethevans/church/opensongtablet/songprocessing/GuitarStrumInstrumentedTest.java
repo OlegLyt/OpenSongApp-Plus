@@ -192,8 +192,8 @@ public class GuitarStrumInstrumentedTest {
                                                 List<TextView> previewLabels) {
         List<TextView> glyphs = taggedTextViews(root, GuitarStrumView.SYMBOL_TAG);
         List<TextView> labels = taggedTextViews(root, GuitarStrumView.LABEL_TAG);
-        assertEquals(8, glyphs.size());
-        assertEquals(8, labels.size());
+        assertEquals(previewSymbols.size(), glyphs.size());
+        assertEquals(previewLabels.size(), labels.size());
         for (int i = 0; i < glyphs.size(); i++) {
             TextView glyph = glyphs.get(i);
             TextView preview = previewSymbols.get(i);
@@ -329,6 +329,193 @@ public class GuitarStrumInstrumentedTest {
                         processor.setDefFontSize(originalDefSize);
                     }
                 } finally {
+                    activity.setMode(originalMode);
+                    activity.getPresenterSettings().setUsePresentationOrder(useOrder);
+                }
+            });
+        } finally {
+            restorePreferences(raw, snapshot, keys);
+        }
+    }
+
+    /**
+     * Measure freshly rendered sections through the same unscaled RelativeLayout
+     * test pane used by PerformanceFragment. Measuring each direct child alone
+     * would miss the MATCH_PARENT chord table's fill-width remeasurement.
+     */
+    private static final class SongScaleFixture {
+        final Song song;
+        final ArrayList<View> sections;
+        final ArrayList<Integer> widths = new ArrayList<>();
+        final ArrayList<Integer> heights = new ArrayList<>();
+        final RelativeLayout page;
+        final LinearLayout songLayout, c1, c2, c3;
+
+        SongScaleFixture(Context context, ProcessSong processor, String lyrics) {
+            song = song(lyrics, "");
+            sections = processor.setSongInLayout(song, false, false);
+            RelativeLayout testPane = new RelativeLayout(context);
+            testPane.setClipChildren(false);
+            for (View section : sections) testPane.addView(section);
+            testPane.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            testPane.layout(0, 0, testPane.getMeasuredWidth(), testPane.getMeasuredHeight());
+            for (View section : sections) {
+                widths.add(section.getWidth());
+                heights.add(section.getHeight());
+            }
+            testPane.removeAllViews();
+
+            page = new RelativeLayout(context);
+            songLayout = new LinearLayout(context);
+            songLayout.setOrientation(LinearLayout.HORIZONTAL);
+            page.addView(songLayout, new RelativeLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            c1 = column(context, songLayout);
+            c2 = column(context, songLayout);
+            c3 = column(context, songLayout);
+        }
+
+        float[] arrange(ProcessSong processor, Context context, int width, int height) {
+            float[] result = processor.addViewsToScreen(song, sections, widths, heights,
+                    page, songLayout, null, width, height, c1, c2, c3, false,
+                    context.getResources().getDisplayMetrics());
+            measureAndLayout(page, width);
+            return result;
+        }
+    }
+
+    private static TextView findTextContaining(View view, String text) {
+        if (view instanceof TextView && ((TextView) view).getText().toString().contains(text)) {
+            return (TextView) view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                TextView child = findTextContaining(group.getChildAt(i), text);
+                if (child != null) return child;
+            }
+        }
+        return null;
+    }
+
+    private static void assertSameLyricScale(View reference, View actual, String description) {
+        TextView expectedLyric = findTextContaining(reference, "LyricScaleCheck");
+        TextView actualLyric = findTextContaining(actual, "LyricScaleCheck");
+        assertNotNull("The unmarked song must contain the scale-check lyric", expectedLyric);
+        assertNotNull("The marked song must contain the scale-check lyric", actualLyric);
+        assertEquals(description + ": horizontal effective lyric size",
+                expectedLyric.getTextSize() * effectiveScale(expectedLyric, true),
+                actualLyric.getTextSize() * effectiveScale(actualLyric, true), 0.1f);
+        assertEquals(description + ": vertical effective lyric size",
+                expectedLyric.getTextSize() * effectiveScale(expectedLyric, false),
+                actualLyric.getTextSize() * effectiveScale(actualLyric, false), 0.1f);
+    }
+
+    @Test public void fixedCueCannotReduceLyricScaleComparedWithIdenticalUnmarkedSong() throws Exception {
+        String[] keys = {"plusStrumMode", "plusStrumSizeSp", "plusStrumColor", "songAutoScale",
+                "fontSize", "fontSizeMax", "fontSizeMin", "songAutoScaleOverrideWidth",
+                "songAutoScaleOverrideFull", "songAutoScaleColumnMaximise",
+                "displayChords", "displayLyrics", "filterSections"};
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        SharedPreferences raw = context.getSharedPreferences("CurrentPreferences", Context.MODE_PRIVATE);
+        Map<String, ?> snapshot = new HashMap<>(raw.getAll());
+        try (BoundedMainActivity scenario = BoundedMainActivity.launch()) {
+            scenario.onActivity(activity -> {
+                String originalMode = activity.getMode();
+                boolean useOrder = activity.getPresenterSettings().getUsePresentationOrder();
+                ProcessSong processor = activity.getProcessSong();
+                float originalDefSize = processor.getDefFontSize();
+                try {
+                    activity.setMode(activity.modePerformanceString());
+                    activity.getPresenterSettings().setUsePresentationOrder(false);
+                    // Actual initial measurement font used in performance mode.
+                    // At 8sp a 24/36sp rhythm cue can otherwise dominate the width
+                    // of the intro and indirectly enlarge the MATCH_PARENT chord table.
+                    processor.setDefFontSize(8f);
+                    processor.setMakingScaledScreenShot(true);
+                    assertTrue(raw.edit().putString("songAutoScale", "W")
+                            .putFloat("fontSize", 20f).putFloat("fontSizeMax", 50f)
+                            .putFloat("fontSizeMin", 8f)
+                            .putBoolean("songAutoScaleOverrideWidth", false)
+                            .putBoolean("songAutoScaleOverrideFull", false)
+                            .putBoolean("songAutoScaleColumnMaximise", false)
+                            .putBoolean("displayChords", true).putBoolean("displayLyrics", true)
+                            .putBoolean("filterSections", false).commit());
+
+                    int viewportWidth = activity.getResources().getDisplayMetrics().widthPixels;
+                    int viewportHeight = activity.getResources().getDisplayMetrics().heightPixels;
+                    for (int size : new int[]{24, 36}) {
+                        String pattern = size == 24 ? "D - D U - U D U"
+                                : "D - D U - U D U D - D U - U D U";
+                        String lyrics = "[Intro]\n.Gm | Gm\n[V1]\n LyricScaleCheck\n"
+                                + " The day is bright\n[V2]\n"
+                                + (size == 24 ? " A second verse" : " A much longer line that limits the natural lyric width when fitting")
+                                + "\n.C\n A final lyric";
+                        String marked = ";STRUM: " + pattern + "\n" + lyrics;
+                        assertTrue(raw.edit().putString("plusStrumMode", "compact")
+                                .putInt("plusStrumSizeSp", size).commit());
+                        processor.updateProcessingPreferences();
+                        SongScaleFixture plain = new SongScaleFixture(activity, processor, lyrics);
+                        SongScaleFixture compact = new SongScaleFixture(activity, processor, marked);
+                        assertTrue(raw.edit().putString("plusStrumMode", "off").commit());
+                        processor.updateProcessingPreferences();
+                        SongScaleFixture hidden = new SongScaleFixture(activity, processor, marked);
+                        assertTrue(raw.edit().putString("plusStrumMode", "full").commit());
+                        processor.updateProcessingPreferences();
+                        SongScaleFixture full = new SongScaleFixture(activity, processor, marked);
+
+                        // Deliberately reuse all four rendered section arrays rather
+                        // than refreshing them when the viewport changes. This
+                        // catches previously inflated MATCH_PARENT measurements
+                        // that persisted after a layout had been scaled once.
+                        for (String autoScale : new String[]{"W", "N", "Y", "W"}) {
+                            assertTrue(raw.edit().putString("songAutoScale", autoScale).commit());
+                            for (int width : new int[]{viewportWidth, viewportWidth / 2, viewportWidth}) {
+                                // In Y mode use a constrained height to exercise
+                                // the underlying text-fit/column-selection algorithm.
+                                int height = autoScale.equals("Y") ? viewportHeight / 2 : viewportHeight;
+                                float[] reference = plain.arrange(processor, activity, width, height);
+                                float[] hiddenInfo = hidden.arrange(processor, activity, width, height);
+                                assertEquals("Hidden metadata must not affect text scale", reference[1],
+                                        hiddenInfo[1], 0.01f);
+                                assertSameLyricScale(plain.page, hidden.page, "Hidden rhythm");
+                                List<View> hiddenCues = new ArrayList<>();
+                                collectStrums(hidden.page, hiddenCues);
+                                assertTrue(hiddenCues.isEmpty());
+
+                                for (SongScaleFixture fixture : new SongScaleFixture[]{compact, full}) {
+                                    String mode = fixture == compact ? "compact" : "full";
+                                    assertTrue(raw.edit().putString("plusStrumMode", mode).commit());
+                                    float[] result = fixture.arrange(processor, activity, width, height);
+                                    String description = mode + " " + autoScale + " at width " + width + ", " + size + "sp";
+                                    assertEquals(description + ": fixed cue must not reduce column text scale",
+                                            reference[1], result[1], 0.01f);
+                                    assertSameLyricScale(plain.page, fixture.page, description);
+                                    View preview = GuitarStrumView.create(activity, pattern, "4/4", mode,
+                                            size, 0xffe7ad36, 0xff202124, width);
+                                    assertNotNull(preview);
+                                    measureAndLayout(preview, width);
+                                    assertPhysicalStrumSize(fixture.page,
+                                            taggedTextViews(preview, GuitarStrumView.SYMBOL_TAG),
+                                            taggedTextViews(preview, GuitarStrumView.LABEL_TAG));
+                                    if (reference[0] == 1f && result[0] == 1f) {
+                                        List<View> cues = new ArrayList<>();
+                                        collectStrums(fixture.page, cues);
+                                        assertEquals(1, cues.size());
+                                        View cue = cues.get(0);
+                                        float cueHeight = cue.getMeasuredHeight() * effectiveScale(cue, false);
+                                        assertTrue(description + ": scrolling footprint must include the complete cue",
+                                                result[3] * result[1] + 2f
+                                                        >= reference[3] * reference[1] + cueHeight);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } finally {
+                    processor.setMakingScaledScreenShot(false);
+                    processor.setDefFontSize(originalDefSize);
                     activity.setMode(originalMode);
                     activity.getPresenterSettings().setUsePresentationOrder(useOrder);
                 }
