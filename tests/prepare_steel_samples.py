@@ -39,19 +39,20 @@ def name_for_midi(midi):
     return NOTE_NAMES[midi % 12] + str(midi // 12 - 1)
 
 
-def parse_bank(path):
+def parse_bank(path, instrument="acoustic_guitar_steel", sha256=BANK_SHA256):
     raw = path.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
-    if digest != BANK_SHA256:
-        raise ValueError(f"steel-guitar bank SHA-256 mismatch: expected {BANK_SHA256}, got {digest}")
+    if digest != sha256:
+        raise ValueError(f"{instrument} bank SHA-256 mismatch: expected {sha256}, got {digest}")
     text = raw.decode("ascii")
-    if not text.startswith(PREFIX) or not text.endswith(SUFFIX):
+    prefix = PREFIX.replace("acoustic_guitar_steel", instrument)
+    if not text.startswith(prefix) or not text.endswith(SUFFIX):
         raise ValueError("unexpected bank wrapper")
     notes = {}
-    for line in text[len(PREFIX):-len(SUFFIX)].splitlines():
+    for line in text[len(prefix):-len(SUFFIX)].splitlines():
         match = NOTE_LINE.fullmatch(line)
         if not match:
-            raise ValueError("unexpected note entry in steel-guitar bank")
+            raise ValueError(f"unexpected note entry in {instrument} bank")
         name, encoded = match.groups()
         if name in notes:
             raise ValueError(f"duplicate bank note: {name}")
@@ -71,17 +72,17 @@ def parse_bank(path):
     return notes
 
 
-def decode_pcm(ffmpeg, name, mp3):
+def decode_pcm(ffmpeg, name, audio, *, codec="mp3", filters=()):
     # Decode all input with explicit format and fatal error handling; only
     # after successful decoding truncate to a whole-frame duration limit.
     command = [
         ffmpeg, "-hide_banner", "-loglevel", "error", "-xerror", "-nostdin",
-        "-f", "mp3", "-err_detect", "explode", "-i", "pipe:0",
-        "-map", "0:a:0", "-threads", "1", "-ac", "1", "-ar", str(RATE),
+        "-f", codec, "-err_detect", "explode", "-i", "pipe:0",
+        "-map", "0:a:0", *filters, "-threads", "1", "-ac", "1", "-ar", str(RATE),
         "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1",
     ]
     try:
-        process = subprocess.run(command, input=mp3, capture_output=True, check=True, timeout=30)
+        process = subprocess.run(command, input=audio, capture_output=True, check=True, timeout=30)
     except subprocess.CalledProcessError as exc:
         detail = exc.stderr.decode("utf-8", errors="replace").strip()
         raise ValueError(f"ffmpeg failed to decode {name} (exit {exc.returncode}): {detail}") from exc

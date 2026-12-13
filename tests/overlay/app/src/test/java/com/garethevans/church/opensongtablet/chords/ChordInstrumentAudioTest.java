@@ -4,28 +4,46 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class ChordInstrumentAudioTest {
-    @Test public void downstrokeSeparatesStringsInPhysicalOrder() {
-        // Reentrant ukulele begins at G4, followed by the lower C4.
-        int[] pitches = FrettedVoicings.pitches("u", new int[]{0, 0, 0, 0});
-        assertArrayEquals(new int[]{67, 60, 64, 69}, pitches);
-        for (int i = 0; i < pitches.length; i++) {
-            assertEquals(i * 882, ChordInstrumentAudio.noteStartFrame(i, false));
+    @Test public void customAndDirectoryCodesPreserveStringOrderAndDuplicatePitches() {
+        assertArrayEquals(new int[]{45,52,57,60,64},
+                FrettedVoicings.directoryPitches("g", "x02210_1_g_Am"));
+        assertArrayEquals(new int[]{69,60,64,69},
+                FrettedVoicings.directoryPitches("u", "2000_1_u_Am"));
+        assertArrayEquals(new int[]{55,62,69,76},
+                FrettedVoicings.directoryPitches("m", "0000_1_m"));
+        for (String instrument : new String[]{"b","c"}) {
+            assertArrayEquals(new int[]{50,55,59,62},
+                    FrettedVoicings.directoryPitches(instrument, "0000_1_" + instrument));
         }
-        // Six strings span 100 ms, from the first to the final attack.
-        assertEquals(4410, ChordInstrumentAudio.noteStartFrame(5, false));
+        assertArrayEquals(new int[]{67,50,55,59,62},
+                FrettedVoicings.directoryPitches("B", "00000_1_B"));
     }
 
-    @Test public void pairedMandolinAttackPrecedesNextCourse() {
-        int first = ChordInstrumentAudio.noteStartFrame(1, false);
-        int second = ChordInstrumentAudio.pairedCourseStartFrame(first);
-        int following = ChordInstrumentAudio.noteStartFrame(2, false);
-        assertEquals(353, second - first); // 8 ms rounded at 44.1 kHz
-        assertTrue(second < following);
+    @Test public void offsetAffectsOnlyFrettedStringsAndInvalidCodesAreSilent() {
+        assertArrayEquals(new int[]{40,50,56,62,67},
+                FrettedVoicings.directoryPitches("g", "01234x_5_g_custom"));
+        for (String code : new String[]{null,"","_","xxxxxx","002","123456_999999999999"}) {
+            assertEquals(0, FrettedVoicings.directoryPitches("g", code).length);
+        }
     }
 
-    @Test public void pianoRemainsSimultaneous() {
-        for (int i = 0; i < 6; i++) {
-            assertEquals(0, ChordInstrumentAudio.noteStartFrame(i, true));
-        }
+    @Test public void livePianoEditorKeepsSelectedOctavesAcrossTheWholeKeyboard() {
+        java.util.List<Boolean> keys = new java.util.ArrayList<>(java.util.Collections.nCopies(29, false));
+        keys.set(12, true);
+        keys.set(28, true);
+        assertArrayEquals(new int[]{60,76}, PianoVoicings.editorPitches(keys));
+        java.util.Collections.fill(keys, true);
+        int[] notes = PianoVoicings.editorPitches(keys);
+        assertEquals(29, notes.length);
+        assertArrayEquals(notes, PianoVoicings.decodeDirectory(PianoVoicings.encode(notes)));
+    }
+
+    @Test public void pianoUsesOrderedDirectoryNotesAndOriginalExplicitOctaveConvention() {
+        assertArrayEquals(new int[]{57,60,64}, PianoVoicings.decodeDirectory("A,C,E_p_Am"));
+        assertArrayEquals(new int[]{52,57,60}, PianoVoicings.decodeDirectory("E,A,C_p_Am"));
+        int[] pitches = {38,57,69,76};
+        assertArrayEquals(pitches, PianoVoicings.decodeDirectory(PianoVoicings.encode(pitches)));
+        assertNull(PianoVoicings.decodeDirectory("E99"));
+        assertNull(PianoVoicings.decodeDirectory("_p_Am"));
     }
 }

@@ -1,6 +1,9 @@
 package com.garethevans.church.opensongtablet.songprocessing;
 
+import com.garethevans.church.opensongtablet.music.MusicMixer;
+import com.garethevans.church.opensongtablet.music.MusicSequence;
 import org.junit.Test;
+import java.util.concurrent.CancellationException;
 
 import java.util.Arrays;
 
@@ -69,6 +72,19 @@ public class GuitarStrumAudioTest {
         return false;
     }
 
+    private static short[] render(MusicSequence seq, MusicMixer.Bank bank) {
+        short[] data = new short[seq.frames];
+        new MusicMixer(seq, bank).render(data, data.length);
+        return data;
+    }
+
+    @Test public void malformedMeterCanStillBePlayed() {
+        GuitarStrumAudio.Plan plan = GuitarStrumAudio.plan("D U", "1/256", 120, D);
+        MusicSequence seq = MusicSequence.strum(plan);
+        assertEquals(4, seq.numerator);
+        assertEquals(4, seq.denominator);
+    }
+
     @Test public void offlineRendererProducesSoundForStrumAndMuteButNotAnAllRestBar() {
         GuitarStrumAudio.Plan rests = GuitarStrumAudio.plan("- - - -", "4/4", 125, D);
         GuitarStrumAudio.Plan mutes = GuitarStrumAudio.plan("X X X X", "4/4", 125, D);
@@ -76,9 +92,10 @@ public class GuitarStrumAudioTest {
         assertNotNull(rests);
         assertNotNull(mutes);
         assertNotNull(strokes);
-        short[] silent = GuitarStrumAudio.render(rests);
-        short[] percussive = GuitarStrumAudio.render(mutes);
-        short[] chord = GuitarStrumAudio.render(strokes);
+        MusicMixer.Bank bank = (instrument, pitch) -> new float[]{.1f, .3f, .15f, 0f};
+        short[] silent = render(MusicSequence.strum(rests), bank);
+        short[] percussive = render(MusicSequence.strum(mutes), bank);
+        short[] chord = render(MusicSequence.strum(strokes), bank);
         assertEquals(rests.frames, silent.length);
         assertEquals(mutes.frames, percussive.length);
         assertEquals(strokes.frames, chord.length);
@@ -90,7 +107,8 @@ public class GuitarStrumAudioTest {
     }
     @Test public void chordAndRhythmUseTheSameProvidedSteelSamplesAndPreserveStrokeOrder() {
         java.util.List<Integer> requested = new java.util.ArrayList<>();
-        GuitarStrumAudio.SampleProvider provider = pitch -> {
+        MusicMixer.Bank provider = (instrument, pitch) -> {
+            assertEquals("g", instrument);
             requested.add(pitch);
             // Include a long enough silent tail that the rhythm release envelope
             // does not attenuate the first attack of this artificial sample.
@@ -100,22 +118,26 @@ public class GuitarStrumAudioTest {
             return note;
         };
         int[] pitches = GuitarStrumAudio.pitchesForStroke("D", D);
-        short[] chord = GuitarStrumAudio.renderChord(pitches, provider, () -> false);
+        MusicSequence preview = MusicSequence.chord("g", pitches, 20, 1200);
+        short[] chord = render(preview, provider);
         assertNotNull(chord);
         assertEquals(30870 + 441 * (pitches.length - 1), chord.length);
         assertEquals(java.util.Arrays.asList(50,57,62,66), requested);
         assertTrue(chord[0] != 0 && chord[441] != 0);
         requested.clear();
         GuitarStrumAudio.Plan plan = GuitarStrumAudio.plan("D U", "4/4", 125, D);
-        short[] rhythm = GuitarStrumAudio.render(plan, provider, () -> false);
+        MusicSequence loop = MusicSequence.strum(plan);
+        short[] rhythm = render(loop, provider);
         assertNotNull(rhythm);
-        assertEquals(java.util.Arrays.asList(50,57,62,66), requested);
+        assertEquals(java.util.Arrays.asList(50,57,62,66,66,62,57,50), requested);
         assertEquals(rhythm[0], chord[0]);
         // First attack of the upstroke is the highest physical string.
         assertTrue(Math.abs(rhythm[plan.slotStarts[1]]) > Math.abs(rhythm[0]));
-        assertNull(GuitarStrumAudio.render(plan, pitch -> null, () -> false));
-        assertNull(GuitarStrumAudio.renderChord(pitches, pitch -> null, () -> false));
-        assertNull(GuitarStrumAudio.render(plan, provider, () -> true));
-        assertNull(GuitarStrumAudio.renderChord(pitches, provider, () -> true));
+        for (MusicSequence seq : new MusicSequence[]{preview, loop}) {
+            assertThrows(IllegalArgumentException.class, () -> new MusicMixer(seq, (id, note) -> null));
+            assertThrows(CancellationException.class, () -> new MusicMixer(seq, (id, note) -> {
+                throw new CancellationException();
+            }));
+        }
     }
 }

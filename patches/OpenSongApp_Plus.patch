@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3028901f5..ee3fb1c54 100644
+index 3028901f5..a8c0367fe 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3028901f5..ee3fb1c54 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 512     // Also change in wear if we need to update that as well
 -        versionName = '7.0.6' // Also change in wear if we need to update that as well
-+        versionCode = 549     // Plus build
-+        versionName = '7.0.6-plus.39' // Plus build
++        versionCode = 550     // Plus build
++        versionName = '7.0.6-plus.40' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -62,442 +62,6 @@ index 45a396ac7..8431c1cae 100644
              android:enabled="false"
              android:exported="true">
              <intent-filter>
-diff --git a/app/src/main/assets/ABC/chord-piano.html b/app/src/main/assets/ABC/chord-piano.html
-new file mode 100644
-index 000000000..49b41299e
---- /dev/null
-+++ b/app/src/main/assets/ABC/chord-piano.html
-@@ -0,0 +1,430 @@
-+<!doctype html>
-+<html lang="en">
-+<head>
-+    <meta charset="utf-8">
-+    <meta name="viewport" content="width=device-width,initial-scale=1">
-+    <title>OpenSongApp Plus instrument chord audio</title>
-+    <!-- Use the actual score player's original abcjs build and already-bundled piano samples. -->
-+    <script src="abcjs-basic-min.patched.js"></script>
-+    <script src="acoustic_grand_piano-mp3.min.js"></script>
-+</head>
-+<body>
-+<script>
-+(function () {
-+    "use strict";
-+    // Same source, program and volume multiplier as the original score transport.
-+    var SCORE_BANK = "https://paulrosen.github.io/midi-js-soundfonts/FluidR3_GM/";
-+    var SCORE_VOLUME = 105; // abcjs normal score note velocity
-+    var SCORE_MULTIPLIER = 3; // abcjs default for FluidR3_GM
-+    var CHORD_MS = 1200;
-+    // One short downstroke, top string to bottom string in the supplied voicing order.
-+    var STRUM_MS = 20;
-+    var FADE_MS = 200;
-+    var ONLINE_DEADLINE_MS = 4000;
-+    var OFFLINE_DEADLINE_MS = 2500;
-+    var PITCH_NAMES = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
-+    var GM = {
-+        p: { program: 0, name: "acoustic_grand_piano" },
-+        g: { program: 25, name: "acoustic_guitar_steel", strumMs: STRUM_MS },
-+        // Approximate metal-string instruments with available steel guitar
-+        // recordings; never change the chord's nominal MIDI pitch.
-+        m: { program: 25, name: "acoustic_guitar_steel", duration: 0.75, volume: 55, strumMs: STRUM_MS, paired: true },
-+        c: { program: 25, name: "acoustic_guitar_steel", duration: 0.68, volume: 96, strumMs: STRUM_MS },
-+        b: { program: 105, name: "banjo", strumMs: STRUM_MS },
-+        B: { program: 105, name: "banjo", strumMs: STRUM_MS }
-+    };
-+    // CC0 FreePats ukulele recordings. Pin the repository revision; no remote
-+    // JavaScript is executed. The SFZ tuning corrections are expressed in cents.
-+    var RECORDED = {
-+        u: {
-+            base: "https://raw.githubusercontent.com/freepats/ukulele1/86d345f6f7b79a106ace98eca0da19b087786dba/samples/",
-+            extension: ".flac",
-+            roots: [60,62,64,66,67,69,71,73,75,77,79,81,84],
-+            names: ["C4","D4","E4","F#4","G4","A4","B4","C#5","D#5","F5","G5","A5","C6"],
-+            cents: [-5,-8,-2,-11,-1,0,0,0,3,4,6,8,4],
-+            strum: STRUM_MS / 1000
-+        }
-+    };
-+    var generation = 0;
-+    var requestId = null;
-+    var requestStatus = 0;
-+    var activeFetch = null;
-+    var audio = null;
-+    var activeSynth = null;
-+    var localVoices = [];
-+    var decodedLocal = Object.create(null);
-+    var decodedRemote = new Map();
-+    var MAX_REMOTE_CACHE = 24;
-+    var MAX_SAMPLE_BYTES = 8 * 1024 * 1024;
-+
-+    function normalizePitches(values) {
-+        if (!Array.isArray(values) || values.length > 24) return [];
-+        return values.filter(function (pitch) {
-+            return typeof pitch === "number" && Number.isInteger(pitch) && pitch >= 0 && pitch <= 127;
-+        });
-+    }
-+
-+    function noteName(pitch) {
-+        return PITCH_NAMES[pitch % 12] + (Math.floor(pitch / 12) - 1);
-+    }
-+
-+    function localSample(pitch) {
-+        // Bundled bank contains every semitone C2..B6. Preserve the requested
-+        // pitch outside that range by shifting an available sample an octave or more.
-+        var source = pitch;
-+        while (source < 36) source += 12;
-+        while (source > 95) source -= 12;
-+        return { name: noteName(source), rate: Math.pow(2, (pitch - source) / 12) };
-+    }
-+
-+    function stopSynth(synth) {
-+        if (synth) {
-+            try { synth.stop(); } catch (ignored) {}
-+        }
-+    }
-+
-+    function stopVoice(voice) {
-+        try { voice.source.stop(); } catch (ignored) {}
-+        try { voice.source.disconnect(); } catch (ignored) {}
-+        try { voice.gain.disconnect(); } catch (ignored) {}
-+    }
-+
-+    function removeVoice(voice) {
-+        var index = localVoices.indexOf(voice);
-+        if (index !== -1) localVoices.splice(index, 1);
-+        try { voice.source.disconnect(); } catch (ignored) {}
-+        try { voice.gain.disconnect(); } catch (ignored) {}
-+    }
-+
-+    function stopChord() {
-+        ++generation;
-+        requestStatus = 0;
-+        if (activeFetch) {
-+            try { activeFetch.abort(); } catch (ignored) {}
-+            activeFetch = null;
-+        }
-+        stopSynth(activeSynth);
-+        activeSynth = null;
-+        localVoices.forEach(stopVoice);
-+        localVoices = [];
-+    }
-+
-+    function deadline(promise, ms) {
-+        var timer;
-+        return Promise.race([
-+            promise,
-+            new Promise(function (_, reject) {
-+                timer = setTimeout(function () { reject(new Error("Chord audio timeout")); }, ms);
-+            })
-+        ]).then(function (value) {
-+            clearTimeout(timer);
-+            return value;
-+        }, function (error) {
-+            clearTimeout(timer);
-+            throw error;
-+        });
-+    }
-+
-+    function context() {
-+        if (!audio || audio.state === "closed") {
-+            var AudioContextClass = window.AudioContext || window.webkitAudioContext;
-+            if (!AudioContextClass) throw new Error("Web Audio unavailable");
-+            audio = new AudioContextClass();
-+            decodedLocal = Object.create(null);
-+            decodedRemote.clear();
-+        }
-+        return audio;
-+    }
-+
-+    function trackSequence(pitches, profile) {
-+        var sequence = new ABCJS.synth.SynthSequence();
-+        var duration = profile.duration || 1;
-+        var volume = profile.volume || SCORE_VOLUME;
-+        // Separate tracks keep each note overlapping the next; only the onset moves.
-+        // SynthSequence.starts[] is measured in whole-note units (CHORD_MS per unit).
-+        // Do not sort pitches: re-entrant tunings still follow physical string order.
-+        pitches.forEach(function (pitch, index) {
-+            var start = index * (profile.strumMs || 0);
-+            var track = sequence.addTrack();
-+            sequence.setInstrument(track, profile.program);
-+            sequence.starts[track] = start / CHORD_MS;
-+            sequence.appendNote(track, pitch, duration, volume);
-+            // The mandolin's paired strings are approximated by two unison
-+            // recordings, with the second struck about 8ms later. Keep the
-+            // original pitch exactly, and divide the volume between the pair.
-+            // The bundled SynthSequence uses starts[] in whole-note units.
-+            if (profile.paired) {
-+                var pair = sequence.addTrack();
-+                sequence.setInstrument(pair, profile.program);
-+                sequence.starts[pair] = (start + 8) / CHORD_MS;
-+                sequence.appendNote(pair, pitch, duration, volume);
-+            }
-+        });
-+        return sequence;
-+    }
-+
-+    async function prepareScoreSynth(ctx, pitches, id, profile) {
-+        // The FluidR3 source covers A0..C8. The local sample path handles other pitches.
-+        if (pitches.some(function (pitch) { return pitch < 21 || pitch > 108; })) {
-+            throw new Error("Pitch outside sampled range");
-+        }
-+        if (navigator.onLine === false) throw new Error("Offline");
-+        var synth = new ABCJS.synth.CreateSynth();
-+        activeSynth = synth;
-+        try {
-+            await deadline((async function () {
-+                var result = await synth.init({
-+                    audioContext: ctx,
-+                    sequence: trackSequence(pitches, profile),
-+                    millisecondsPerMeasure: CHORD_MS,
-+                    options: {
-+                        soundFontUrl: SCORE_BANK,
-+                        soundFontVolumeMultiplier: SCORE_MULTIPLIER,
-+                        fadeLength: FADE_MS
-+                    }
-+                });
-+                if (id !== generation) throw new Error("Cancelled");
-+                if (!result || !Array.isArray(result.loaded) || !Array.isArray(result.cached) ||
-+                    !Array.isArray(result.error) || result.error.length) {
-+                    throw new Error("Incomplete score soundfont");
-+                }
-+                // abcjs sometimes resolves init after an XHR failed. Check that
-+                // each requested pitch was loaded or came from its sample cache.
-+                var loaded = result.loaded.concat(result.cached);
-+                if (!pitches.every(function (pitch) {
-+                    return loaded.indexOf(profile.name + ":" + noteName(pitch)) !== -1;
-+                })) throw new Error("Missing score soundfont sample");
-+                await synth.prime();
-+                if (id !== generation || !synth.getAudioBuffer()) {
-+                    throw new Error("Unprepared score audio");
-+                }
-+            })(), ONLINE_DEADLINE_MS);
-+            if (id !== generation) {
-+                stopSynth(synth);
-+                return false;
-+            }
-+            synth.start();
-+            return true;
-+        } catch (error) {
-+            stopSynth(synth);
-+            if (activeSynth === synth) activeSynth = null;
-+            throw error;
-+        }
-+    }
-+
-+    function decodeLocal(ctx, name) {
-+        if (decodedLocal[name]) return decodedLocal[name];
-+        var promise = new Promise(function (resolve, reject) {
-+            try {
-+                var bank = window.MIDI && window.MIDI.Soundfont &&
-+                    window.MIDI.Soundfont.acoustic_grand_piano;
-+                if (!bank || typeof bank[name] !== "string") throw new Error("Missing local piano sample");
-+                var prefix = "data:audio/mp3;base64,";
-+                if (bank[name].indexOf(prefix) !== 0) throw new Error("Invalid local sample");
-+                var raw = atob(bank[name].slice(prefix.length));
-+                var bytes = new Uint8Array(raw.length);
-+                for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-+                // Callback form works on older WebViews; newer ones also return a Promise.
-+                var decoding = ctx.decodeAudioData(bytes.buffer, resolve, reject);
-+                if (decoding && typeof decoding.then === "function") decoding.then(resolve, reject);
-+            } catch (error) {
-+                reject(error);
-+            }
-+        });
-+        decodedLocal[name] = promise;
-+        promise.catch(function () {
-+            if (decodedLocal[name] === promise) delete decodedLocal[name];
-+        });
-+        return promise;
-+    }
-+
-+    // Decode only fixed, trusted sample URL paths; apply the sample's SFZ tune
-+    // (positive cents raise playback pitch, negative cents lower it).
-+    function recordedSample(profile, pitch) {
-+        var best = 0;
-+        for (var i = 1; i < profile.roots.length; i++) {
-+            if (Math.abs(pitch - profile.roots[i]) < Math.abs(pitch - profile.roots[best])) best = i;
-+        }
-+        return {
-+            url: profile.base + encodeURIComponent(profile.names[best]) + profile.extension,
-+            rate: Math.pow(2, (pitch - profile.roots[best]) / 12 + profile.cents[best] / 1200)
-+        };
-+    }
-+
-+    function decodeBuffer(ctx, bytes) {
-+        return new Promise(function (resolve, reject) {
-+            var decoding = ctx.decodeAudioData(bytes, resolve, reject);
-+            if (decoding && typeof decoding.then === "function") decoding.then(resolve, reject);
-+        });
-+    }
-+
-+    function fetchSample(ctx, url, controller) {
-+        if (decodedRemote.has(url)) {
-+            var cached = decodedRemote.get(url);
-+            // LRU: keep the most recently used decoded recordings.
-+            decodedRemote.delete(url);
-+            decodedRemote.set(url, cached);
-+            return Promise.resolve(cached);
-+        }
-+        if (navigator.onLine === false) return Promise.reject(new Error("Offline"));
-+        return fetch(url, {
-+            signal: controller ? controller.signal : undefined,
-+            credentials: "omit",
-+            cache: "force-cache"
-+        }).then(function (response) {
-+            if (!response.ok) throw new Error("Sample unavailable");
-+            var declared = response.headers && Number(response.headers.get("Content-Length"));
-+            if (declared > MAX_SAMPLE_BYTES) throw new Error("Sample too large");
-+            return response.arrayBuffer();
-+        }).then(function (bytes) {
-+            if (!bytes.byteLength || bytes.byteLength > MAX_SAMPLE_BYTES) throw new Error("Invalid sample size");
-+            return decodeBuffer(ctx, bytes);
-+        }).then(function (buffer) {
-+            if (audio === ctx && ctx.state !== "closed") {
-+                decodedRemote.set(url, buffer);
-+                if (decodedRemote.size > MAX_REMOTE_CACHE) decodedRemote.delete(decodedRemote.keys().next().value);
-+            }
-+            return buffer;
-+        });
-+    }
-+
-+    async function prepareRecorded(ctx, pitches, id, profile) {
-+        var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-+        activeFetch = controller;
-+        var inProgress = Object.create(null);
-+        try {
-+            var samples = await deadline(Promise.all(pitches.map(function (pitch) {
-+                var sample = recordedSample(profile, pitch);
-+                // Notes sharing their nearest root share one download/decode promise.
-+                if (!inProgress[sample.url]) inProgress[sample.url] = fetchSample(ctx, sample.url, controller);
-+                return inProgress[sample.url].then(function (buffer) {
-+                    return { buffer: buffer, rate: sample.rate };
-+                });
-+            })), ONLINE_DEADLINE_MS);
-+            if (id !== generation) return false;
-+            return playBuffers(ctx, samples, profile.strum || 0);
-+        } catch (error) {
-+            if (controller) controller.abort();
-+            throw error;
-+        } finally {
-+            if (activeFetch === controller) activeFetch = null;
-+        }
-+    }
-+
-+    async function playLocal(ctx, pitches, id) {
-+        var samples = await deadline(Promise.all(pitches.map(function (pitch) {
-+            var sample = localSample(pitch);
-+            return decodeLocal(ctx, sample.name).then(function (buffer) {
-+                return { buffer: buffer, rate: sample.rate };
-+            });
-+        })), OFFLINE_DEADLINE_MS);
-+        if (id !== generation) return false;
-+        return playBuffers(ctx, samples, 0);
-+    }
-+
-+    function playBuffers(ctx, samples, strum) {
-+        // Keep headroom for simultaneously sounding voices.
-+        var amplitude = Math.min(1, 1.4 / Math.sqrt(samples.length));
-+        var start = ctx.currentTime + 0.015;
-+        samples.forEach(function (sample, index) {
-+            var noteStart = start + index * strum;
-+            var noteEnd = noteStart + CHORD_MS / 1000;
-+            var tail = noteEnd + FADE_MS / 1000;
-+            var source = ctx.createBufferSource(), gain = ctx.createGain();
-+            var voice = { source: source, gain: gain };
-+            source.buffer = sample.buffer;
-+            source.playbackRate.value = sample.rate;
-+            source.connect(gain);
-+            gain.connect(ctx.destination);
-+            gain.gain.setValueAtTime(amplitude, noteStart);
-+            gain.gain.linearRampToValueAtTime(amplitude, noteEnd);
-+            gain.gain.linearRampToValueAtTime(0.0, tail);
-+            localVoices.push(voice);
-+            source.onended = function () { removeVoice(voice); };
-+            source.start(noteStart);
-+            source.stop(tail);
-+        });
-+        return true;
-+    }
-+
-+    async function executePreview(id, instrument, values) {
-+        var pitches = normalizePitches(values);
-+        // Invalid / unsupported instruments must fall back to native string audio.
-+        if (!pitches.length || (!Object.prototype.hasOwnProperty.call(GM, instrument) &&
-+                !Object.prototype.hasOwnProperty.call(RECORDED, instrument))) return false;
-+        try {
-+            var ctx = context();
-+            if (ctx.state !== "running") await deadline(ctx.resume(), 1000);
-+            if (id !== generation) return false;
-+            if (Object.prototype.hasOwnProperty.call(RECORDED, instrument)) {
-+                return await prepareRecorded(ctx, pitches, id, RECORDED[instrument]);
-+            }
-+            try {
-+                return await prepareScoreSynth(ctx, pitches, id, GM[instrument]);
-+            } catch (error) {
-+                if (id !== generation) return false;
-+                // Only piano may use the existing local grand-piano samples.
-+                // Strings report failure so the caller's native string model plays instead.
-+                if (instrument !== "p") return false;
-+                console.warn("Score piano unavailable; using existing local samples");
-+                return await playLocal(ctx, pitches, id);
-+            }
-+        } catch (error) {
-+            if (id === generation) {
-+                // Leave the request id observable; stop any partially started voices.
-+                stopSynth(activeSynth);
-+                activeSynth = null;
-+                localVoices.forEach(stopVoice);
-+                localVoices = [];
-+                if (activeFetch) {
-+                    try { activeFetch.abort(); } catch (ignored) {}
-+                    activeFetch = null;
-+                }
-+                console.warn("Chord sample playback unavailable");
-+            }
-+            return false;
-+        }
-+    }
-+
-+    // Backwards-compatible piano-only entry point used by the existing tests.
-+    async function playChord(values) {
-+        stopChord();
-+        return await executePreview(generation, "p", values);
-+    }
-+
-+    // Native preview polls this non-blocking status; only the newest request may
-+    // report scheduled playback. IDs are opaque scalar values supplied by Android.
-+    function playChordRequest(id, instrument, values) {
-+        stopChord();
-+        requestId = id;
-+        requestStatus = -1;
-+        var serial = generation;
-+        executePreview(serial, instrument, values).then(function (played) {
-+            if (serial === generation && id === requestId) requestStatus = played ? 1 : 0;
-+        }, function () {
-+            if (serial === generation && id === requestId) requestStatus = 0;
-+        });
-+        return -1;
-+    }
-+
-+    function previewResult(id) {
-+        return id === requestId ? requestStatus : 0;
-+    }
-+
-+    window.playChord = playChord;
-+    window.playChordRequest = playChordRequest;
-+    window.previewResult = previewResult;
-+    window.stopChord = stopChord;
-+    window.addEventListener("pagehide", function () {
-+        stopChord();
-+        if (audio && audio.state !== "closed") {
-+            try { audio.close(); } catch (ignored) {}
-+        }
-+        audio = null;
-+        decodedLocal = Object.create(null);
-+        decodedRemote.clear();
-+    });
-+})();
-+</script>
-+</body>
-+</html>
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java b/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
 index f84fccc0f..ee5949e68 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
@@ -1800,6 +1364,73 @@ index ff906cab1..e3a5ab6cb 100644
      }
  
      // The display for stringed instruments
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFingeringBottomSheet.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFingeringBottomSheet.java
+index 47e0042a9..3ca59c103 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFingeringBottomSheet.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFingeringBottomSheet.java
+@@ -17,6 +17,7 @@ import com.garethevans.church.opensongtablet.customviews.BottomSheetCommon;
+ import com.garethevans.church.opensongtablet.customviews.ExposedDropDownArrayAdapter;
+ import com.garethevans.church.opensongtablet.databinding.BottomSheetChordsFingeringBinding;
+ import com.garethevans.church.opensongtablet.interfaces.MainActivityInterface;
++import com.garethevans.church.opensongtablet.songprocessing.GuitarStrumPlayback;
+ 
+ import java.util.ArrayList;
+ 
+@@ -30,6 +31,12 @@ public class ChordFingeringBottomSheet extends BottomSheetCommon {
+     private String website_chords_fingering_string="", capo_chords_string="", capo_fret_string="",
+             transpose_string="", chord_fingering_string="";
+ 
++    @Override
++    public void onStop() {
++        GuitarStrumPlayback.stop(this);
++        super.onStop();
++    }
++
+     @Override
+     public void onAttach(@NonNull Context context) {
+         super.onAttach(context);
+@@ -149,6 +156,7 @@ public class ChordFingeringBottomSheet extends BottomSheetCommon {
+     }
+ 
+     private void drawChords() {
++        GuitarStrumPlayback.stop(this);
+         // Make sure the progress bar is still showing
+         showProgress(true);
+         // Clear any chords already there
+@@ -189,25 +197,25 @@ public class ChordFingeringBottomSheet extends BottomSheetCommon {
+                 if (!mainActivityInterface.getChordDisplayProcessing().getChordsInSong().isEmpty() &&
+                         !mainActivityInterface.getChordDisplayProcessing().getFingerings().isEmpty() &&
+                         !mainActivityInterface.getChordDisplayProcessing().getInstruments().isEmpty()) {
++                    String instrument = mainActivityInterface.getChordDisplayProcessing()
++                            .getPrefFromInstrument(myView.instrument.getText().toString());
+                     for (int i = 0; i < mainActivityInterface.getChordDisplayProcessing().getChordsInSong().size(); i++) {
+                         LinearLayout chordLayout;
+                         if (myView.instrument.getText().toString().equals(mainActivityInterface.getChordDisplayProcessing().getInstruments().get(6))) {
+                             chordLayout = mainActivityInterface.getChordDisplayProcessing().getChordDiagramPiano(getLayoutInflater(),
+                                     mainActivityInterface.getChordDisplayProcessing().getChordsInSong().get(i), mainActivityInterface.getChordDisplayProcessing().getFingerings().get(i));
+-                            String thisChordCode = mainActivityInterface.getChordDisplayProcessing().getFingerings().get(i);
+-                            if (chordLayout != null) {
+-                                chordLayout.setOnClickListener(v -> mainActivityInterface.getMidi().playMidiNotes(thisChordCode, "standard", 50, 0));
+-                            }
+                         } else {
+                             chordLayout = mainActivityInterface.getChordDisplayProcessing().getChordDiagram(getLayoutInflater(),
+                                     mainActivityInterface.getChordDisplayProcessing().getChordsInSong().get(i), mainActivityInterface.getChordDisplayProcessing().getFingerings().get(i));
+-                            String thisChordCode = mainActivityInterface.getChordDisplayProcessing().getFingerings().get(i);
+-                            if (chordLayout != null) {
+-                                chordLayout.setOnClickListener(v -> mainActivityInterface.getMidi().playMidiNotes(thisChordCode, "standard", 200, 0));
+-                            }
+                         }
+ 
+                         if (chordLayout != null) {
++                            String code = mainActivityInterface.getChordDisplayProcessing().getFingerings().get(i);
++                            // All-muted placeholders already link to the custom chord editor.
++                            if (!chordLayout.hasOnClickListeners()) {
++                                chordLayout.setOnClickListener(v -> ChordPreview.playCode(
++                                        this, v.getContext(), instrument, code));
++                            }
+                             myView.chordsGridLayout.addView(chordLayout);
+                         }
+                     }
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java
 index e7a59fff6..545079493 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordFormatFragment.java
@@ -1836,572 +1467,42 @@ index e7a59fff6..545079493 100644
          myView.onscreenCapoHide.setOnCheckedChangeListener((compoundButton, b) -> {
              mainActivityInterface.getPreferences().setMyPreferenceBoolean(
                      "onscreenCapoHide",b);
-diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPreview.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPreview.java
 new file mode 100644
-index 000000000..d980a8562
+index 000000000..4c9ce33a9
 --- /dev/null
-+++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordInstrumentAudio.java
-@@ -0,0 +1,254 @@
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPreview.java
+@@ -0,0 +1,24 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import android.content.Context;
-+import android.media.AudioFormat;
-+import android.media.AudioManager;
-+import android.media.AudioTrack;
-+import android.os.SystemClock;
-+import android.util.Log;
-+
-+import java.util.Arrays;
-+import java.util.Random;
-+
-+/**
-+ * Self-contained synthesized approximation of the chord's instrument timbre.
-+ *
-+ * A modal string model excites damped harmonics according to a virtual pluck
-+ * point, adds a short attack transient and applies instrument-specific damping.
-+ * The profiles are deliberately distinct; they are not recordings of real
-+ * instruments. No external samples, native instrument banks, or dependencies
-+ * are needed. Absolute MIDI pitches are supplied by the displayed voicing.
-+ */
-+public final class ChordInstrumentAudio {
-+    private static final String TAG = "ChordInstrumentAudio";
-+    private static final int RATE = 44100;
-+    private static final int STRUM_INTERVAL_FRAMES = RATE * 20 / 1000;
-+    private static final int MANDOLIN_PAIR_FRAMES = (RATE * 8 + 500) / 1000;
-+    private static final int MAX_NOTES = 12;
-+    private static final Object LOCK = new Object();
-+    private static volatile long serial;
-+    private static Request pending;
-+    private static Thread worker;
-+
-+    private ChordInstrumentAudio() {}
-+
-+    /**
-+     * Start the exact displayed voicing off the UI thread. The latest request
-+     * replaces earlier ones, including playback already in progress.
-+     * Context is not retained. Each AudioTrack is released by the worker.
-+     */
-+    public static void play(Context context, String instrument, int[] midiPitches) {
-+        if (midiPitches == null || midiPitches.length == 0) return;
-+        int[] valid = new int[Math.min(midiPitches.length, MAX_NOTES)];
-+        int count = 0;
-+        for (int pitch : midiPitches) {
-+            if (pitch >= 0 && pitch <= 127 && count < valid.length) {
-+                valid[count++] = pitch;
-+            }
-+        }
-+        if (count == 0) return;
-+        final Profile profile = profileFor(instrument);
-+        synchronized (LOCK) {
-+            pending = new Request(++serial, profile, Arrays.copyOf(valid, count));
-+            if (worker == null) {
-+                worker = new Thread(ChordInstrumentAudio::work, TAG);
-+                worker.setDaemon(true);
-+                worker.start();
-+            }
-+        }
-+    }
-+
-+    /** Cancel pending playback and allow the worker to release its track. */
-+    public static void stop() {
-+        synchronized (LOCK) {
-+            ++serial;
-+            pending = null;
-+        }
-+    }
-+
-+    private static final class Request {
-+        final long id;
-+        final Profile profile;
-+        final int[] notes;
-+
-+        Request(long id, Profile profile, int[] notes) {
-+            this.id = id;
-+            this.profile = profile;
-+            this.notes = notes;
-+        }
-+    }
-+
-+    private static boolean active(long id) {
-+        return id == serial;
-+    }
-+
-+    private static void work() {
-+        while (true) {
-+            final Request req;
-+            synchronized (LOCK) {
-+                req = pending;
-+                pending = null;
-+                if (req == null) {
-+                    worker = null;
-+                    return;
-+                }
-+            }
-+            try {
-+                short[] pcm = render(req);
-+                if (pcm != null && active(req.id)) output(req.id, pcm);
-+            } catch (RuntimeException e) {
-+                Log.w(TAG, "Chord audio could not be played", e);
-+            }
-+        }
-+    }
-+
-+    private static final class Profile {
-+        final double duration, decay, brightness, loss, pluck, attack, noise, detune;
-+        final boolean struck;
-+
-+        Profile(double duration, double decay, double brightness, double loss,
-+                double pluck, double attack, double noise,
-+                double detune, boolean struck) {
-+            this.duration = duration;
-+            this.decay = decay;
-+            this.brightness = brightness;
-+            this.loss = loss;
-+            this.pluck = pluck;
-+            this.attack = attack;
-+            this.noise = noise;
-+            this.detune = detune;
-+            this.struck = struck;
-+        }
-+    }
-+
-+    private static Profile profileFor(String instrument) {
-+        // decay: fundamental amplitude time constant (seconds)
-+        // loss: additional decay rate applied to upper modes
-+        // brightness: harmonic amplitude rolloff exponent
-+        if ("g".equals(instrument)) return new Profile(1.75, .72, 1.25, 1.10, .21, .003, .055, 0, false);
-+        if ("u".equals(instrument)) return new Profile(1.40, .39, 1.70, 1.80, .25, .004, .025, 0, false);
-+        if ("m".equals(instrument)) return new Profile(1.70, .53, .85, 1.50, .14, .002, .060, 3.5, false);
-+        if ("b".equals(instrument)) return new Profile(1.35, .30, .65, 2.90, .11, .001, .100, 0, false);
-+        if ("B".equals(instrument)) return new Profile(1.40, .33, .75, 2.50, .16, .001, .115, 0, false);
-+        if ("c".equals(instrument)) return new Profile(1.35, .42, .95, 1.95, .18, .002, .050, 0, false);
-+        return new Profile(1.90, .80, 1.35, 1.25, .12, .006, .018, 0, true);
-+    }
-+
-+    // Inputs arrive in physical string order; never sort by MIDI pitch because
-+    // ukulele and five-string banjo have reentrant tuning.
-+    static int noteStartFrame(int stringIndex, boolean struck) {
-+        return struck ? 0 : stringIndex * STRUM_INTERVAL_FRAMES;
-+    }
-+
-+    static int pairedCourseStartFrame(int firstStartFrame) {
-+        return firstStartFrame + MANDOLIN_PAIR_FRAMES;
-+    }
-+
-+    private static short[] render(Request req) {
-+        Profile p = req.profile;
-+        int frames = (int) (RATE * p.duration);
-+        double[] signal = new double[frames];
-+        for (int i = 0; i < req.notes.length; i++) {
-+            if (!active(req.id)) return null;
-+            double hz = 440.0 * Math.pow(2.0, (req.notes[i] - 69) / 12.0);
-+            int start = noteStartFrame(i, p.struck);
-+            if (p.detune > 0) {
-+                // The paired mandolin strings sound in the same course, then
-+                // the pick reaches the following course 20 ms after the first.
-+                double pair = Math.pow(2.0, p.detune / 1200.0);
-+                addString(signal, hz / pair, start, p, .50);
-+                addString(signal, hz * pair, pairedCourseStartFrame(start), p, .50);
-+            } else {
-+                addString(signal, hz, start, p, 1.0);
-+            }
-+            addAttack(signal, start, p, req.notes[i] + i * 1009L);
-+        }
-+
-+        // Fade the tail; bound the final PCM amplitude even for dense chords.
-+        double peak = 1.0;
-+        int fade = (int) (.09 * RATE);
-+        for (int i = 0; i < frames; i++) {
-+            if (i >= frames - fade) signal[i] *= (frames - 1 - i) / (double) fade;
-+            peak = Math.max(peak, Math.abs(signal[i]));
-+        }
-+        short[] pcm = new short[frames];
-+        double gain = 26500.0 / peak;
-+        for (int i = 0; i < frames; i++) pcm[i] = (short) Math.round(signal[i] * gain);
-+        return pcm;
-+    }
-+
-+    private static void addString(double[] out, double hz, int start, Profile p, double gain) {
-+        for (int harmonic = 1; harmonic <= 24; harmonic++) {
-+            // A slightly stretched partial spectrum models piano string stiffness.
-+            double partialHz = hz * harmonic * (p.struck ? Math.sqrt(1.0 + .00010 *
-+                    (harmonic * harmonic - 1)) : 1.0);
-+            if (partialHz >= RATE * .45) break;
-+            double mode = Math.sin(Math.PI * harmonic * p.pluck) /
-+                    Math.sin(Math.PI * p.pluck);
-+            double amplitude = gain * mode / Math.pow(harmonic, p.brightness);
-+            if (Math.abs(amplitude) < .0001) continue;
-+            double damping = 1.0 / p.decay + p.loss * (harmonic - 1);
-+            double phase = 2.0 * Math.PI * partialHz / RATE;
-+            double decayPerSample = Math.exp(-damping / RATE);
-+            double cs = Math.cos(phase) * decayPerSample;
-+            double sn = Math.sin(phase) * decayPerSample;
-+            // Damped quadrature recurrence; no trigonometric call per sample.
-+            double x = amplitude, y = 0.0;
-+            int attackFrames = Math.max(1, (int) (RATE * p.attack));
-+            for (int i = start; i < out.length; i++) {
-+                double a = Math.min(1.0, (i - start) / (double) attackFrames);
-+                out[i] += (p.struck ? y : x) * a;
-+                double nx = x * cs - y * sn;
-+                y = y * cs + x * sn;
-+                x = nx;
-+                if ((i & 1023) == 0 && Math.abs(x) + Math.abs(y) < .00001) break;
-+            }
-+        }
-+    }
-+
-+    private static void addAttack(double[] out, int start, Profile p, long seed) {
-+        Random random = new Random(seed);
-+        int count = Math.min(out.length - start, (int) (.025 * RATE));
-+        double previous = 0.0;
-+        for (int i = 0; i < count; i++) {
-+            double next = random.nextDouble() * 2.0 - 1.0;
-+            // A brief high-pass filtered pick/strike transient.
-+            double amplitude = p.noise * Math.exp(-i / (.005 * RATE)) *
-+                    Math.min(1.0, i / (.0005 * RATE));
-+            out[start + i] += (next - previous) * amplitude;
-+            previous = next;
-+        }
-+    }
-+
-+    @SuppressWarnings("deprecation") // AudioTrack constructor supports minSdk 19.
-+    private static void output(long id, short[] pcm) {
-+        AudioTrack track = null;
-+        try {
-+            int minBuffer = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO,
-+                    AudioFormat.ENCODING_PCM_16BIT);
-+            int bytes = Math.max(pcm.length * 2, minBuffer);
-+            track = new AudioTrack(AudioManager.STREAM_MUSIC, RATE, AudioFormat.CHANNEL_OUT_MONO,
-+                    AudioFormat.ENCODING_PCM_16BIT, bytes, AudioTrack.MODE_STATIC);
-+            if (track.getState() != AudioTrack.STATE_INITIALIZED &&
-+                    track.getState() != AudioTrack.STATE_NO_STATIC_DATA) return;
-+            int written = track.write(pcm, 0, pcm.length);
-+            if (written <= 0 || !active(id) || track.getState() != AudioTrack.STATE_INITIALIZED) return;
-+            track.play();
-+            long deadline = SystemClock.elapsedRealtime() + (1000L * written / RATE) + 250L;
-+            while (active(id) && track.getPlaybackHeadPosition() < written &&
-+                    SystemClock.elapsedRealtime() < deadline) {
-+                SystemClock.sleep(12);
-+            }
-+        } finally {
-+            if (track != null) {
-+                try {
-+                    track.stop();
-+                } catch (IllegalStateException ignored) {
-+                    // An invalid or not-yet-started track can still be released.
-+                } finally {
-+                    track.release();
-+                }
-+            }
-+        }
-+    }
-+}
-diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPianoAudio.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPianoAudio.java
-new file mode 100644
-index 000000000..d284840ac
---- /dev/null
-+++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordPianoAudio.java
-@@ -0,0 +1,294 @@
-+package com.garethevans.church.opensongtablet.chords;
-+
-+import android.annotation.SuppressLint;
-+import android.content.Context;
-+import android.os.Handler;
-+import android.os.Looper;
-+import android.util.Log;
-+import android.view.View;
-+import android.view.ViewGroup;
-+import android.webkit.RenderProcessGoneDetail;
-+import android.webkit.WebResourceError;
-+import android.webkit.WebResourceRequest;
-+import android.webkit.WebSettings;
-+import android.webkit.WebView;
-+import android.webkit.WebViewClient;
-+import android.widget.LinearLayout;
-+
-+import androidx.annotation.RequiresApi;
 +
 +import com.garethevans.church.opensongtablet.songprocessing.GuitarStrumPlayback;
 +
-+/** Popup-scoped trusted score/sample player, with offline string-synthesis fallback. */
-+final class ChordPianoAudio implements AutoCloseable {
-+    private static final String TAG = "ChordPianoAudio";
-+    static final String PAGE_URL = "file:///android_asset/ABC/chord-piano.html";
-+    private static final long SAMPLE_DEADLINE_MS = 7000;
-+    private static final long POLL_MS = 100;
-+    private final Handler handler = new Handler(Looper.getMainLooper());
-+    private final Context applicationContext;
-+    private WebView webView;
-+    private boolean ready;
-+    private boolean closed;
-+    private String pendingPlay;
-+    private int[] lastRequested;
-+    private long nextRequestId;
-+    private SampleRequest currentSample;
++/** Keep the exact selected fingering, even for custom chords absent from the dictionary. */
++final class ChordPreview {
++    private ChordPreview() {}
 +
-+    private static final class SampleRequest {
-+        final long id;
-+        final String instrument;
-+        final int[] notes;
-+
-+        SampleRequest(long id, String instrument, int[] notes) {
-+            this.id = id;
-+            this.instrument = instrument;
-+            this.notes = notes.clone();
-+        }
++    static void playCode(Object owner, Context context, String instrument, CharSequence code) {
++        if (code == null) return;
++        int[] notes = "p".equals(instrument)
++                ? PianoVoicings.decodeDirectory(code.toString())
++                : FrettedVoicings.directoryPitches(instrument, code.toString());
++        play(owner, context, instrument, notes);
 +    }
 +
-+    /** Construct, play, stop and close on the UI thread. */
-+    @SuppressLint("SetJavaScriptEnabled")
-+    @SuppressWarnings("deprecation")
-+    ChordPianoAudio(Context context, LinearLayout panel) {
-+        applicationContext = context.getApplicationContext();
-+        try {
-+            WebView player = new WebView(context);
-+            webView = player;
-+            player.setTag(this); // Allows popup-scoped instrumentation of selected pitches.
-+            player.setAlpha(0f);
-+            player.setClickable(false);
-+            player.setFocusable(false);
-+            player.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-+            WebSettings settings = player.getSettings();
-+            settings.setJavaScriptEnabled(true);
-+            // The trusted asset loads the score library and sound samples only.
-+            // No JavaScript-to-Java bridge or broad file permissions are needed.
-+            settings.setAllowFileAccess(false);
-+            settings.setAllowContentAccess(false);
-+            settings.setAllowFileAccessFromFileURLs(false);
-+            settings.setAllowUniversalAccessFromFileURLs(false);
-+            settings.setMediaPlaybackRequiresUserGesture(false);
-+            player.setWebViewClient(new WebViewClient() {
-+                @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
-+                    return !PAGE_URL.equals(url);
-+                }
-+                @RequiresApi(24)
-+                @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-+                    return !PAGE_URL.equals(request.getUrl().toString());
-+                }
-+                @Override public void onPageFinished(WebView view, String url) {
-+                    if (closed || ready || webView != view || !PAGE_URL.equals(url)) return;
-+                    try {
-+                        view.evaluateJavascript("typeof playChord==='function' && typeof stopChord==='function' && typeof playChordRequest==='function' && typeof previewResult==='function' && typeof ABCJS==='object' && typeof MIDI==='object' && !!MIDI.Soundfont.acoustic_grand_piano", result -> {
-+                            if (closed || ready || webView != view) return;
-+                            if (!"true".equals(result)) {
-+                                fail("Sample preview functions not loaded", true);
-+                                return;
-+                            }
-+                            ready = true;
-+                            String queued = pendingPlay;
-+                            pendingPlay = null;
-+                            if (queued != null) evaluate(queued);
-+                            else if (currentSample != null) dispatch(currentSample);
-+                        });
-+                    } catch (RuntimeException e) {
-+                        Log.w(TAG, "Could not validate sample preview page", e);
-+                        fail("Sample preview validation failed", true);
-+                    }
-+                }
-+                @Override public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
-+                    if (webView == view && PAGE_URL.equals(failingUrl)) fail("Sample preview page failed: " + errorCode, true);
-+                }
-+                @RequiresApi(23)
-+                @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-+                    if (webView == view && request.isForMainFrame()) fail("Sample preview page failed: " + error.getErrorCode(), true);
-+                }
-+                @RequiresApi(26)
-+                @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-+                    if (webView == view) fail("Sample preview WebView renderer exited", false);
-+                    return true;
-+                }
-+            });
-+            // An attached, transparent 1px view keeps media active without changing the diagram.
-+            panel.addView(player, new LinearLayout.LayoutParams(1, 1));
-+            player.loadUrl(PAGE_URL);
-+        } catch (RuntimeException e) {
-+            Log.w(TAG, "Could not initialize sample preview", e);
-+            fail("Sample preview unavailable", true);
-+        }
-+    }
-+
-+    /** Preserve the original piano API and its bundled sample fallback. */
-+    void play(int[] notes) {
-+        if (closed || webView == null) return;
-+        String command = playCommand(notes);
-+        if (command == null) return;
-+        stop();
-+        lastRequested = notes.clone();
-+        if (ready) evaluate(command);
-+        else pendingPlay = command;
-+    }
-+
-+    /** Prefer instrument samples, but retain native synthesis for network/sample failures. */
-+    void play(String instrument, int[] notes) {
-+        if ("p".equals(instrument)) {
-+            play(notes);
-+            return;
-+        }
-+        if (closed || !isStringInstrument(instrument) || notesJson(notes) == null) return;
-+        stop();
-+        lastRequested = notes.clone();
-+        // Acoustic guitar now shares the bundled steel sample engine used by song rhythm.
-+        // Other instrument and piano playback retain their existing paths.
-+        if ("g".equals(instrument)) {
-+            GuitarStrumPlayback.playChord(this, applicationContext, notes);
-+            return;
-+        }
-+        SampleRequest request = new SampleRequest(++nextRequestId, instrument, notes);
-+        currentSample = request;
-+        if (webView == null) {
-+            fallback(request);
-+            return;
-+        }
-+        // Covers both initial page readiness and a stalled renderer/remote request.
-+        handler.postDelayed(() -> {
-+            if (!isCurrent(request)) return;
-+            Log.w(TAG, "Sample preview timed out; using native string synthesis");
-+            // Destroy the stalled player before fallback to prevent overlapping playback.
-+            destroyWebView(true);
-+            fallback(request);
-+        }, SAMPLE_DEADLINE_MS);
-+        if (ready) dispatch(request);
-+    }
-+
-+    private static boolean isStringInstrument(String instrument) {
-+        return "g".equals(instrument) || "b".equals(instrument) || "B".equals(instrument)
-+                || "u".equals(instrument) || "m".equals(instrument) || "c".equals(instrument);
-+    }
-+
-+    private boolean isCurrent(SampleRequest request) {
-+        return !closed && currentSample == request;
-+    }
-+
-+    private void dispatch(SampleRequest request) {
-+        if (!isCurrent(request) || !ready || webView == null) return;
-+        // Instrument is from our fixed whitelist; only numeric pitches enter this JS call.
-+        evaluate("playChordRequest(" + request.id + ",'" + request.instrument + "',"
-+                + notesJson(request.notes) + ");");
-+        if (isCurrent(request)) handler.postDelayed(() -> poll(request), POLL_MS);
-+    }
-+
-+    private void poll(SampleRequest request) {
-+        if (!isCurrent(request) || !ready || webView == null) return;
-+        WebView player = webView;
-+        try {
-+            player.evaluateJavascript("previewResult(" + request.id + ");", result -> {
-+                if (!isCurrent(request) || webView != player) return;
-+                if ("1".equals(result)) {
-+                    // The sample voices were scheduled. No native fallback may start.
-+                    currentSample = null;
-+                    handler.removeCallbacksAndMessages(null);
-+                } else if ("0".equals(result)) {
-+                    evaluate("stopChord();");
-+                    fallback(request);
-+                } else {
-+                    // Promise still pending; the independent watchdog bounds this loop.
-+                    handler.postDelayed(() -> poll(request), POLL_MS);
-+                }
-+            });
-+        } catch (RuntimeException e) {
-+            Log.w(TAG, "Could not check sample playback", e);
-+            fail("Sample preview status failed", true);
-+        }
-+    }
-+
-+    private void fallback(SampleRequest request) {
-+        if (!isCurrent(request)) return;
-+        currentSample = null;
-+        handler.removeCallbacksAndMessages(null);
-+        ChordInstrumentAudio.play(applicationContext, request.instrument, request.notes);
-+    }
-+
-+    /** Keep the displayed MIDI pitches unchanged; only integral JSON data enters JS. */
-+    static String playCommand(int[] notes) {
-+        String json = notesJson(notes);
-+        return json == null ? null : "playChord(" + json + ");";
-+    }
-+
-+    private static String notesJson(int[] notes) {
-+        if (notes == null || notes.length == 0 || notes.length > 24) return null;
-+        StringBuilder json = new StringBuilder("[");
-+        for (int i = 0; i < notes.length; i++) {
-+            if (notes[i] < 0 || notes[i] > 127) return null;
-+            if (i != 0) json.append(',');
-+            json.append(notes[i]);
-+        }
-+        return json.append(']').toString();
-+    }
-+
-+    int[] lastRequestedPitches() {
-+        return lastRequested == null ? null : lastRequested.clone();
-+    }
-+
-+    boolean isReady() {
-+        return ready;
-+    }
-+
-+    void stop() {
-+        pendingPlay = null;
-+        lastRequested = null;
-+        currentSample = null;
-+        handler.removeCallbacksAndMessages(null);
-+        GuitarStrumPlayback.stop(this);
-+        ChordInstrumentAudio.stop();
-+        if (ready) evaluate("stopChord();");
-+    }
-+
-+    private void evaluate(String command) {
-+        if (closed || webView == null) return;
-+        try {
-+            webView.evaluateJavascript(command, null);
-+        } catch (RuntimeException e) {
-+            Log.w(TAG, "Could not play/stop sample preview", e);
-+            fail("Sample preview command failed", true);
-+        }
-+    }
-+
-+    private void fail(String reason, boolean rendererAlive) {
-+        Log.w(TAG, reason);
-+        SampleRequest request = currentSample;
-+        destroyWebView(rendererAlive);
-+        if (request != null) fallback(request);
-+    }
-+
-+    @Override public void close() {
-+        if (closed) return;
-+        stop();
-+        closed = true;
-+        destroyWebView(true);
-+    }
-+
-+    /** Release an unavailable renderer without disabling subsequent native string fallback. */
-+    private void destroyWebView(boolean rendererAlive) {
-+        ready = false;
-+        pendingPlay = null;
-+        WebView player = webView;
-+        webView = null;
-+        if (player == null) return;
-+        if (rendererAlive) {
-+            try { player.evaluateJavascript("if(typeof stopChord==='function')stopChord();", null); }
-+            catch (RuntimeException e) { Log.w(TAG, "Could not stop sample page during cleanup", e); }
-+            try { player.stopLoading(); }
-+            catch (RuntimeException e) { Log.w(TAG, "Could not stop sample page load", e); }
-+        }
-+        try {
-+            player.setTag(null);
-+            if (player.getParent() instanceof ViewGroup) ((ViewGroup) player.getParent()).removeView(player);
-+        } catch (RuntimeException e) {
-+            Log.w(TAG, "Could not detach sample preview", e);
-+        }
-+        try { player.destroy(); }
-+        catch (RuntimeException e) { Log.w(TAG, "Could not destroy sample preview", e); }
++    static void play(Object owner, Context context, String instrument, int[] notes) {
++        if (notes == null || notes.length == 0) return;
++        GuitarStrumPlayback.playChord(owner, context, instrument, notes,
++                "p".equals(instrument) ? 0 : 20, 1200);
 +    }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 new file mode 100644
-index 000000000..3a3c9db78
+index 000000000..ad54af9fa
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
-@@ -0,0 +1,473 @@
+@@ -0,0 +1,470 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import android.content.Context;
@@ -2433,6 +1534,7 @@ index 000000000..3a3c9db78
 +
 +public final class ChordTapPopup {
 +    private ChordTapPopup() {}
++    public static final String CHORD_PLAY_TAG = "chordPopupPlay";
 +    public static final String FRETBOARD_TAG = "chordPopupFretboard";
 +    public static final String STRUM_ROW_TAG = "guitarStrumPopupRow";
 +    public static final String STRUM_PLAY_TAG = "guitarStrumPopupPlay";
@@ -2600,7 +1702,18 @@ index 000000000..3a3c9db78
 +        if (strumRow != null) strumRow.setTag(STRUM_ROW_TAG);
 +        LinearLayout controls=new LinearLayout(c);controls.setGravity(Gravity.CENTER);
 +        TextView counter=new TextView(c);counter.setTextColor(textColor);counter.setGravity(Gravity.CENTER);
-+        final ChordPianoAudio pianoAudio = !variants.isEmpty() ? new ChordPianoAudio(c,panel) : null;
++        listen.setTag(CHORD_PLAY_TAG);
++        Runnable stopPreview = () -> {
++            if (strumRow != null) GuitarStrumPlayback.stop(strumRow);
++            GuitarStrumPlayback.stop(listen);
++        };
++        if (!variants.isEmpty()) {
++            listen.setOnClickListener(v -> {
++                int[] selected = variants.get(index[0]);
++                ChordPreview.play(listen, c, instrument,
++                        piano ? selected : FrettedVoicings.pitches(instrument, selected));
++            });
++        }
 +        if(!piano && !variants.isEmpty()){
 +            Fretboard board=new Fretboard(c,textColor,anchor.getCurrentTextColor(),instrument);
 +            board.setTag(FRETBOARD_TAG);
@@ -2608,14 +1721,8 @@ index 000000000..3a3c9db78
 +            Runnable refresh=()->{board.frets=variants.get(index[0]);board.invalidate();counter.setText(c.getString(R.string.custom_chord_variant_counter,index[0]+1,variants.size()));StringBuilder fingering=new StringBuilder();for(int f:board.frets)fingering.append(f<0?"x":f+" ").append(f<0?" ":"");summary.setText(fingering.toString().trim());};
 +            AppCompatImageButton prev=arrow(c,textColor,borderColor,R.drawable.custom_chord_prev,R.string.custom_chord_previous);
 +            AppCompatImageButton next=arrow(c,textColor,borderColor,R.drawable.custom_chord_next,R.string.custom_chord_next);
-+            prev.setOnClickListener(v->{if(strumRow!=null)GuitarStrumPlayback.stop(strumRow);if(pianoAudio!=null)pianoAudio.stop();else ChordInstrumentAudio.stop();index[0]=(index[0]+variants.size()-1)%variants.size();refresh.run();});
-+            next.setOnClickListener(v->{if(strumRow!=null)GuitarStrumPlayback.stop(strumRow);if(pianoAudio!=null)pianoAudio.stop();else ChordInstrumentAudio.stop();index[0]=(index[0]+1)%variants.size();refresh.run();});
-+            listen.setOnClickListener(v->{
-+                GuitarStrumPlayback.stop();
-+                int[] pitches=FrettedVoicings.pitches(instrument,variants.get(index[0]));
-+                if(pianoAudio!=null)pianoAudio.play(instrument,pitches);
-+                else ChordInstrumentAudio.play(c,instrument,pitches);
-+            });
++            prev.setOnClickListener(v->{stopPreview.run();index[0]=(index[0]+variants.size()-1)%variants.size();refresh.run();});
++            next.setOnClickListener(v->{stopPreview.run();index[0]=(index[0]+1)%variants.size();refresh.run();});
 +            controls.addView(listen,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
 +            controls.addView(prev,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
 +            controls.addView(counter,new LinearLayout.LayoutParams(0,-2,1));
@@ -2635,9 +1742,8 @@ index 000000000..3a3c9db78
 +            };
 +            AppCompatImageButton prev=arrow(c,textColor,borderColor,R.drawable.custom_chord_prev,R.string.custom_chord_previous);
 +            AppCompatImageButton next=arrow(c,textColor,borderColor,R.drawable.custom_chord_next,R.string.custom_chord_next);
-+            prev.setOnClickListener(v->{pianoAudio.stop();index[0]=(index[0]+variants.size()-1)%variants.size();refresh.run();});
-+            next.setOnClickListener(v->{pianoAudio.stop();index[0]=(index[0]+1)%variants.size();refresh.run();});
-+            listen.setOnClickListener(v->{GuitarStrumPlayback.stop();pianoAudio.play(variants.get(index[0]));});
++            prev.setOnClickListener(v->{stopPreview.run();index[0]=(index[0]+variants.size()-1)%variants.size();refresh.run();});
++            next.setOnClickListener(v->{stopPreview.run();index[0]=(index[0]+1)%variants.size();refresh.run();});
 +            controls.addView(listen,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
 +            controls.addView(prev,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
 +            controls.addView(counter,new LinearLayout.LayoutParams(0,-2,1));
@@ -2696,10 +1802,6 @@ index 000000000..3a3c9db78
 +                    setStrumPlaying(play,slot>=0);
 +                };
 +                play.setOnClickListener(v->{
-+                    if (!GuitarStrumPlayback.isPlaying(strumRow)) {
-+                        if (pianoAudio!=null) pianoAudio.stop();
-+                        else ChordInstrumentAudio.stop();
-+                    }
 +                    boolean started=GuitarStrumPlayback.toggle(strumRow,strumContext.pattern,
 +                            strumContext.timeSig,strumContext.bpm,variants.get(index[0]),listener);
 +                    setStrumPlaying(play,started);
@@ -2728,11 +1830,7 @@ index 000000000..3a3c9db78
 +        PopupWindow popup=new PopupWindow(popupContent,popupWidth,popupHeight,true);
 +        popup.setBackgroundDrawable(background);popup.setOutsideTouchable(true);
 +        if(android.os.Build.VERSION.SDK_INT>=21)popup.setElevation(dp(c,8));
-+        popup.setOnDismissListener(()->{
-+            if(strumRow!=null)GuitarStrumPlayback.stop(strumRow);
-+            if(pianoAudio!=null)pianoAudio.close();
-+            else if(!piano)ChordInstrumentAudio.stop();
-+        });
++        popup.setOnDismissListener(stopPreview::run);
 +        popup.showAsDropDown(anchor,0,0);
 +    }
 +    private static void setStrumPlaying(AppCompatImageButton button, boolean playing) {
@@ -2875,12 +1973,60 @@ index 000000000..3a3c9db78
 +        }
 +    }
 +}
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/CustomChordsFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/CustomChordsFragment.java
+index 164b0161c..40902df6f 100644
+--- a/app/src/main/java/com/garethevans/church/opensongtablet/chords/CustomChordsFragment.java
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/CustomChordsFragment.java
+@@ -23,6 +23,7 @@ import com.garethevans.church.opensongtablet.customviews.ExposedDropDownArrayAda
+ import com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView;
+ import com.garethevans.church.opensongtablet.databinding.SettingsChordsCustomBinding;
+ import com.garethevans.church.opensongtablet.interfaces.MainActivityInterface;
++import com.garethevans.church.opensongtablet.songprocessing.GuitarStrumPlayback;
+ import com.garethevans.church.opensongtablet.preferences.TextInputBottomSheet;
+ 
+ import java.util.ArrayList;
+@@ -56,6 +57,12 @@ public class CustomChordsFragment extends Fragment {
+         mainActivityInterface.updateToolbarHelp(webAddress);
+     }
+ 
++    @Override
++    public void onStop() {
++        GuitarStrumPlayback.stop(this);
++        super.onStop();
++    }
++
+     @Override
+     public void onAttach(@NonNull Context context) {
+         super.onAttach(context);
+@@ -279,6 +286,7 @@ public class CustomChordsFragment extends Fragment {
+ 
+             @Override
+             public void afterTextChanged(Editable editable) {
++                GuitarStrumPlayback.stop(CustomChordsFragment.this);
+                 // Save the chosen instrument as our preference
+                 instrumentCode = mainActivityInterface.getChordDisplayProcessing().getPrefFromInstrument(editable.toString());
+                 mainActivityInterface.getPreferences().setMyPreferenceString("chordInstrument", instrumentCode);
+@@ -354,7 +362,13 @@ public class CustomChordsFragment extends Fragment {
+                     null,null,true);
+             textInputBottomSheet.show(mainActivityInterface.getMyFragmentManager(),"textInputBottomSheet");
+         });
+-        myView.playChord.setOnClickListener(v -> mainActivityInterface.getMidi().playMidiNotes(myView.customCode.getHint().toString(),"standard",200,800));
++        myView.playChord.setOnClickListener(v -> {
++            if ("p".equals(instrumentCode)) {
++                ChordPreview.play(this, v.getContext(), instrumentCode, PianoVoicings.editorPitches(pianoKeysOn));
++            } else {
++                ChordPreview.playCode(this, v.getContext(), instrumentCode, myView.customCode.getHint());
++            }
++        });
+     }
+ 
+     // Simple getters based on the instrument chosen
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java
 new file mode 100644
-index 000000000..8dc28565a
+index 000000000..5b95c1abc
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/FrettedVoicings.java
-@@ -0,0 +1,265 @@
+@@ -0,0 +1,271 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import java.util.ArrayList;
@@ -2936,6 +2082,12 @@ index 000000000..8dc28565a
 +            if (frets[i] >= 0 && open[i] + frets[i] <= 127) pitches[count++] = open[i] + frets[i];
 +        }
 +        return Arrays.copyOf(pitches, count);
++    }
++
++    static int[] directoryPitches(String instrument, String code) {
++        // The editor can explicitly fret the fifth banjo string. Only generated
++        // alternate voicings restrict it to an open or muted drone.
++        return pitches(instrument, decode(code, tuning(instrument).length, false));
 +    }
 +
 +    public static List<int[]> variants(int format, String instrument, String name, String code) {
@@ -3524,10 +2676,10 @@ index 000000000..d23cf4fad
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoVoicings.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoVoicings.java
 new file mode 100644
-index 000000000..b7d41d3af
+index 000000000..6d47e378d
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/PianoVoicings.java
-@@ -0,0 +1,205 @@
+@@ -0,0 +1,225 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import java.util.ArrayList;
@@ -3640,18 +2792,38 @@ index 000000000..b7d41d3af
 +        return notes;
 +    }
 +
++    /** The live editor knows which octave was touched even when the saved code omits it. */
++    static int[] editorPitches(List<Boolean> keys) {
++        if (keys == null || keys.size() > 29) return new int[0];
++        int[] notes = new int[keys.size()];
++        int count = 0;
++        for (int i = 0; i < keys.size(); i++) {
++            if (Boolean.TRUE.equals(keys.get(i))) notes[count++] = BASE + i;
++        }
++        return Arrays.copyOf(notes, count);
++    }
++
 +    /** Upstream ChordDirectory and custom piano chord codes contain ordered canonical note names. */
-+    private static int[] decodeDirectory(String code) {
++    static int[] decodeDirectory(String code) {
 +        if (code == null || code.isEmpty() || code.startsWith("_")) return null;
 +        int underscore = code.indexOf('_');
 +        String[] names = (underscore < 0 ? code : code.substring(0, underscore)).split(",", -1);
-+        if (names.length == 0 || names.length > 24) return null;
++        if (names.length == 0 || names.length > 29) return null;
 +        int[] notes = new int[names.length];
 +        for (int i = 0; i < names.length; i++) {
-+            int pc = parsePitch(1, names[i]); // Directory output always uses standard B, not European B/H.
++            // Upstream also accepts explicit note numbers, with C0 at MIDI 0.
++            String token = names[i].trim();
++            int end = token.length();
++            while (end > 0 && Character.isDigit(token.charAt(end - 1))) end--;
++            int pc = parsePitch(1, token.substring(0, end));
 +            if (pc < 0) return null;
 +            int midi = BASE + pc;
-+            if (i > 0) while (midi <= notes[i - 1]) midi += 12;
++            if (end < token.length()) {
++                if (token.length() - end > 2) return null;
++                midi = 12 * Integer.parseInt(token.substring(end)) + pc;
++            } else if (i > 0) {
++                while (midi <= notes[i - 1]) midi += 12;
++            }
 +            if (midi > 127) return null;
 +            notes[i] = midi;
 +        }
@@ -4151,6 +3323,647 @@ index 75a35ff18..ec26829d1 100644
              string_midi_shorthand = c.getString(R.string.midi_code_new);
              string_midi_shorthand_website = c.getString(R.string.website_midi_shorthand);
              string_program_change = c.getString(R.string.midi_program);
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/music/InstrumentBank.java b/app/src/main/java/com/garethevans/church/opensongtablet/music/InstrumentBank.java
+new file mode 100644
+index 000000000..024b9c5d2
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/music/InstrumentBank.java
+@@ -0,0 +1,63 @@
++package com.garethevans.church.opensongtablet.music;
++
++import android.content.res.AssetManager;
++import android.util.LruCache;
++import java.io.IOException;
++import java.io.InputStream;
++
++/** Used exclusively on the audio worker. Active voices retain their own references. */
++final class InstrumentBank implements MusicMixer.Bank {
++    private final AssetManager assets;
++    private final byte[] bytes = new byte[2 * (int)(1.75 * MusicSequence.RATE)];
++    private final LruCache<String, float[]> cache = new LruCache<String, float[]>(4 * 1024 * 1024) {
++        @Override protected int sizeOf(String key, float[] value) { return value.length * 4; }
++    };
++
++    InstrumentBank(AssetManager assets) { this.assets = assets; }
++
++    @Override public float[] sample(String instrument, int pitch) {
++        if (pitch < 0 || pitch > 127) throw new IllegalArgumentException("Pitch outside MIDI range");
++        String dir;
++        int low, high;
++        switch (instrument) {
++            case "p": dir = "music/p/"; low = 21; high = 108; break;
++            case "b": case "B": dir = "music/b/"; low = 40; high = 100; break;
++            case "u": dir = "music/u/"; low = 60; high = 100; break;
++            case "g": case "m": case "c": dir = "plus/steel/"; low = 40; high = 100; break;
++            default: throw new IllegalArgumentException("Unknown instrument");
++        }
++        String key = dir + pitch;
++        float[] cached = cache.get(key);
++        if (cached != null) return cached;
++        int root = Math.max(low, Math.min(high, pitch));
++        try (InputStream input = assets.open(dir + root + ".pcm")) {
++            int size = 0;
++            while (size < bytes.length) {
++                int read = input.read(bytes, size, bytes.length - size);
++                if (read < 0) break;
++                size += read;
++            }
++            if (size < 2 || (size & 1) != 0 || input.read() != -1)
++                throw new IOException("Invalid sample size");
++            // Only pitches outside the bank use a shifted endpoint sample.
++            double step = Math.pow(2, (pitch - root) / 12.0);
++            int count = size / 2;
++            float[] data = new float[Math.min(bytes.length / 2, (int)(count / step))];
++            for (int i = 0; i < data.length; i++) {
++                double position = i * step;
++                int index = (int)position;
++                float first = readSample(index);
++                data[i] = pitch == root ? first : first + (readSample(Math.min(count - 1, index + 1)) - first)
++                        * (float)(position - index);
++            }
++            cache.put(key, data);
++            return data;
++        } catch (IOException e) {
++            throw new IllegalStateException("Unavailable recording " + key, e);
++        }
++    }
++
++    private float readSample(int i) {
++        return (short)((bytes[2*i] & 255) | (bytes[2*i+1] << 8)) / 32768f;
++    }
++}
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/music/MusicEngine.java b/app/src/main/java/com/garethevans/church/opensongtablet/music/MusicEngine.java
+new file mode 100644
+index 000000000..67ea97929
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/music/MusicEngine.java
+@@ -0,0 +1,221 @@
++package com.garethevans.church.opensongtablet.music;
++
++import android.content.Context;
++import android.media.AudioFormat;
++import android.media.AudioManager;
++import android.media.AudioTrack;
++import android.os.Handler;
++import android.os.Looper;
++import android.os.SystemClock;
++import android.util.Log;
++
++/** Single transport shared by all preview sources. Only the worker owns audio resources. */
++public final class MusicEngine {
++    private static final String TAG = "MusicEngine";
++    private static final Object LOCK = new Object();
++    private static final Handler MAIN = new Handler(Looper.getMainLooper());
++    private static volatile Session current;
++    private static Session pending;
++    private static Thread worker;
++
++    private MusicEngine() {}
++
++    public interface Listener {
++        /** Zero-based stroke index, or -1 on stop (always on the main thread). */
++        void onSlot(int slot);
++    }
++
++    private static final class Session {
++        final Object owner;
++        final MusicSequence sequence;
++        final int[] pitches;
++        final Listener listener;
++        final Context context;
++        volatile boolean started;
++
++        Session(Object owner, Context context, MusicSequence sequence, int[] pitches, Listener listener) {
++            this.owner = owner;
++            this.context = context.getApplicationContext();
++            this.sequence = sequence;
++            this.pitches = pitches == null ? null : pitches.clone();
++            this.listener = listener;
++        }
++    }
++
++    public static boolean play(Object owner, Context context, MusicSequence sequence,
++                               int[] pitches, Listener listener, boolean toggle) {
++        if (owner == null || context == null || sequence == null) return false;
++        Session stopped;
++        boolean start;
++        synchronized (LOCK) {
++            stopped = current;
++            start = !toggle || stopped == null || stopped.owner != owner;
++            current = pending = start ? new Session(owner, context, sequence, pitches, listener) : null;
++            if (start) ensureWorker();
++        }
++        if (stopped != null) notifyStopped(stopped);
++        return start;
++    }
++
++    public static boolean hasStarted(Object owner) {
++        Session s = current;
++        return s != null && s.owner == owner && s.started;
++    }
++
++    public static int[] lastRequested(Object owner) {
++        Session s = current;
++        return s != null && s.owner == owner && s.pitches != null ? s.pitches.clone() : null;
++    }
++
++    /** The caller holds LOCK. */
++    private static void ensureWorker() {
++        if (worker == null) {
++            worker = new Thread(MusicEngine::work, TAG);
++            worker.setDaemon(true);
++            worker.start();
++        }
++    }
++
++    public static boolean isPlaying(Object owner) {
++        Session session = current;
++        return session != null && session.owner == owner;
++    }
++
++    public static void stop(Object owner) {
++        if (owner == null) return;
++        cancel(owner, false);
++    }
++
++    /** May be called from a song-loading worker as well as from the UI thread. */
++    public static void stop() { cancel(null, true); }
++
++    private static void cancel(Object owner, boolean all) {
++        Session session;
++        synchronized (LOCK) {
++            session = current;
++            if (session == null || (!all && session.owner != owner)) return;
++            current = null;
++            pending = null;
++        }
++        notifyStopped(session);
++    }
++
++    private static void notifyStopped(Session session) {
++        if (session.listener == null) return;
++        Runnable notify = () -> {
++            Session latest = current;
++            // A delayed background stop must not clear the same owner's new preview.
++            if (latest == null || latest.owner != session.owner) session.listener.onSlot(-1);
++        };
++        if (Looper.myLooper() == Looper.getMainLooper()) notify.run();
++        else MAIN.post(notify);
++    }
++
++    private static void notifySlot(Session session, int slot) {
++        if (session.listener != null) MAIN.post(() -> {
++            if (current == session) session.listener.onSlot(slot);
++        });
++    }
++
++    private static void work() {
++        while (true) {
++            Session session;
++            synchronized (LOCK) {
++                session = pending;
++                pending = null;
++                if (session == null) {
++                    worker = null;
++                    return;
++                }
++            }
++            try {
++                long start = SystemClock.elapsedRealtime();
++                if (bank == null) bank = new InstrumentBank(session.context.getAssets());
++                MusicMixer.Bank source = (instrument, pitch) -> {
++                    if (current != session) throw new java.util.concurrent.CancellationException();
++                    return bank.sample(instrument, pitch);
++                };
++                MusicMixer mixer = new MusicMixer(session.sequence, source);
++                if (current == session) {
++                    Log.d(TAG, "Preview ready in " + (SystemClock.elapsedRealtime() - start) + " ms");
++                    output(session, mixer);
++                }
++            } catch (java.util.concurrent.CancellationException ignored) {
++                // Another preview replaced this one during sample loading.
++            } catch (RuntimeException e) {
++                Log.w(TAG, "Music preview could not be played", e);
++            } finally {
++                boolean ended;
++                synchronized (LOCK) {
++                    ended = current == session;
++                    if (ended) current = null;
++                }
++                if (ended) notifyStopped(session);
++            }
++        }
++    }
++
++    private static InstrumentBank bank;
++
++    @SuppressWarnings("deprecation") // STREAM_MUSIC supports API 19.
++    private static void output(Session session, MusicMixer mixer) {
++        AudioTrack track = null;
++        try {
++            MusicSequence sequence = session.sequence;
++            int rate = MusicSequence.RATE;
++            int min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO,
++                    AudioFormat.ENCODING_PCM_16BIT);
++            if (min <= 0) return;
++            int bufferBytes = Math.max(min, 2048);
++            track = new AudioTrack(AudioManager.STREAM_MUSIC, rate, AudioFormat.CHANNEL_OUT_MONO,
++                    AudioFormat.ENCODING_PCM_16BIT, bufferBytes, AudioTrack.MODE_STREAM);
++            if (track.getState() != AudioTrack.STATE_INITIALIZED || current != session) return;
++            short[] block = new short[256];
++            int lastMarker = -1;
++            long lastHead = 0, wraps = 0, submitted = 0;
++            long lastProgress = SystemClock.elapsedRealtime();
++            track.play();
++            while (current == session) {
++                long head = track.getPlaybackHeadPosition() & 0xffffffffL;
++                if (head < lastHead) wraps++;
++                if (head != lastHead) {
++                    session.started = true;
++                    lastProgress = SystemClock.elapsedRealtime();
++                } else if (SystemClock.elapsedRealtime() - lastProgress > 3000) {
++                    throw new IllegalStateException("Playback stalled");
++                }
++                lastHead = head;
++                long frame = head + (wraps << 32);
++                if (!sequence.loop && frame >= sequence.frames) break;
++                if (session.started && session.listener != null) {
++                    int marker = sequence.markerAt(frame);
++                    if (marker != lastMarker) {
++                        lastMarker = marker;
++                        notifySlot(session, marker);
++                    }
++                }
++                int count = sequence.loop ? block.length : (int)Math.min(block.length, sequence.frames - submitted);
++                if (count == 0) {
++                    SystemClock.sleep(5);
++                    continue;
++                }
++                mixer.render(block, count);
++                for (int offset = 0; offset < count && current == session;) {
++                    int n = track.write(block, offset, count - offset);
++                    if (n <= 0) return;
++                    offset += n;
++                    submitted += n;
++                }
++            }
++        } finally {
++            if (track != null) {
++                try {
++                    if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) track.pause();
++                    track.flush();
++                } catch (IllegalStateException ignored) {
++                    // Device output already unavailable.
++                } finally { track.release(); }
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/music/MusicMixer.java b/app/src/main/java/com/garethevans/church/opensongtablet/music/MusicMixer.java
+new file mode 100644
+index 000000000..a440404bf
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/music/MusicMixer.java
+@@ -0,0 +1,104 @@
++package com.garethevans.church.opensongtablet.music;
++
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.Collections;
++import java.util.List;
++
++/** Single-reader PCM stream. All sample access and scheduling happen before render().
++ * The fixed-size work buffer is independent of song length. */
++public final class MusicMixer {
++    /** Immutable normalized mono PCM, sampled at MusicSequence.RATE. */
++    public interface Bank { float[] sample(String instrument, int pitch); }
++
++    private static final class Voice {
++        final int start, end, offset, limit, fade;
++        final float[] pcm;
++        final float gain;
++
++        Voice(MusicSequence.Note note, float[] pcm, int start, int offset, int end, int limit) {
++            this.pcm = pcm;
++            this.start = start;
++            this.offset = offset;
++            this.end = end;
++            this.limit = limit;
++            this.fade = Math.min(note.fade, limit / 2);
++            // Match disparate recording levels before summing voices.
++            this.gain = note.gain * ("u".equals(note.instrument) ? .25f :
++                    "p".equals(note.instrument) ? 1.5f : 1f);
++        }
++
++        void mix(float[] buffer, int frame, int until) {
++            int from = Math.max(start, frame);
++            int stop = Math.min(end, until);
++            int index = from - start + offset;
++            for (int i = from; i < stop; i++, index++) {
++                float envelope = fade == 0 ? 1f : Math.min(1f, (limit - index - 1) / (float) fade);
++                buffer[i - frame] += pcm[index] * gain * envelope;
++            }
++        }
++    }
++
++    private final MusicSequence sequence;
++    private final float[] buffer = new float[256];
++    private final Voice[] schedule, active;
++    private int frame, next, playing;
++
++    public MusicMixer(MusicSequence sequence, Bank bank) {
++        this.sequence = sequence;
++        List<Voice> voices = new ArrayList<>();
++        for (MusicSequence.Note note : sequence.notes) {
++            float[] pcm = note.isPercussion() ? note.percussion : bank.sample(note.instrument, note.pitch);
++            if (pcm == null || pcm.length == 0) {
++                throw new IllegalArgumentException("Missing sample " + note.instrument + " " + note.pitch);
++            }
++            int limit = Math.min(pcm.length, note.durationFrames);
++            int first = Math.min(limit, sequence.frames - note.startFrame);
++            voices.add(new Voice(note, pcm, note.startFrame, 0, note.startFrame + first, limit));
++            // A carried tail must start at the corresponding offset, without a new attack.
++            if (limit > first && sequence.loop) {
++                voices.add(new Voice(note, pcm, 0, first, limit - first, limit));
++            }
++        }
++        Collections.sort(voices, (a, b) -> Integer.compare(a.start, b.start));
++        schedule = voices.toArray(new Voice[0]);
++        active = new Voice[schedule.length];
++    }
++
++    /** Write exactly length frames. After a one-shot sequence the stream is silent. */
++    public void render(short[] out, int length) {
++        if (length < 0 || length > out.length) throw new IllegalArgumentException("Invalid block length");
++        int written = 0;
++        while (written < length) {
++            if (frame == sequence.frames) {
++                if (!sequence.loop) {
++                    Arrays.fill(out, written, length, (short) 0);
++                    return;
++                }
++                frame = next = playing = 0;
++            }
++            int size = Math.min(buffer.length, Math.min(length - written, sequence.frames - frame));
++            int until = frame + size;
++            Arrays.fill(buffer, 0, size, 0f);
++            while (next < schedule.length && schedule[next].start < until) {
++                active[playing++] = schedule[next++];
++            }
++            int sustained = 0;
++            for (int i = 0; i < playing; i++) {
++                Voice voice = active[i];
++                voice.mix(buffer, frame, until);
++                if (voice.end > until) active[sustained++] = voice;
++            }
++            playing = sustained;
++            for (int i = 0; i < size; i++) {
++                // Preserve the old gain below unity. Soft-limit larger peaks per sample,
++                // so dynamics do not change with the caller's block size.
++                float x = buffer[i] * 26500f;
++                float excess = Math.abs(x) - 26500f;
++                if (excess > 0) x = Math.copySign(26500f + excess / (1f + excess / 6267f), x);
++                out[written++] = (short) Math.round(x);
++            }
++            frame = until;
++        }
++    }
++}
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/music/MusicSequence.java b/app/src/main/java/com/garethevans/church/opensongtablet/music/MusicSequence.java
+new file mode 100644
+index 000000000..29291d016
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/music/MusicSequence.java
+@@ -0,0 +1,229 @@
++package com.garethevans.church.opensongtablet.music;
++
++import com.garethevans.church.opensongtablet.songprocessing.GuitarStrumAudio;
++
++import java.util.ArrayList;
++import java.util.Collections;
++import java.util.List;
++import java.util.Map;
++import java.util.TreeMap;
++
++/** Immutable score and frame schedule. A tick is 1/960 of a quarter note.
++ * Instrument IDs are independent of the MIDI program, e.g. both banjos use program 105.
++ * The adapters can specify sub-tick attacks in frames without moving the beat grid. */
++public final class MusicSequence {
++    public static final int RATE = 22050, PPQ = 960;
++    static final int SHORT_FADE = Math.round(RATE * .008f);
++    public final int frames, bpm, numerator, denominator;
++    public final boolean loop;
++    public final List<Note> notes;
++    public final Map<Integer, Integer> tempos;
++    private final TreeMap<Integer, Integer> markers;
++
++    public static final class Note {
++        public final int track, pitch, velocity, startTick, durationTicks, startFrame, durationFrames;
++        public final String instrument;
++        final int fade;
++        final float gain;
++        final float[] percussion;
++
++        private Note(int track, String instrument, int pitch, int velocity, int startTick,
++                     int durationTicks, int startFrame, int durationFrames, int fade,
++                     float gain, float[] percussion) {
++            require(track >= 0 && instrument != null && !instrument.isEmpty());
++            require((percussion != null || pitch >= 0) && pitch <= 127 && velocity > 0 && velocity <= 127);
++            this.track = track;
++            this.instrument = instrument;
++            this.pitch = pitch;
++            this.velocity = velocity;
++            this.startTick = startTick;
++            this.durationTicks = durationTicks;
++            this.startFrame = startFrame;
++            this.durationFrames = durationFrames;
++            this.fade = fade;
++            this.gain = gain;
++            this.percussion = percussion;
++        }
++
++        public boolean isPercussion() { return percussion != null; }
++    }
++
++    private static void require(boolean valid) {
++        if (!valid) throw new IllegalArgumentException("Invalid music sequence");
++    }
++
++    private MusicSequence(Builder b, int length, boolean loop, List<Note> events,
++                          TreeMap<Integer, Integer> markers) {
++        require(length > 0);
++        this.frames = length;
++        this.loop = loop;
++        this.bpm = b.tempos.get(0);
++        this.numerator = b.numerator;
++        this.denominator = b.denominator;
++        this.tempos = Collections.unmodifiableMap(new TreeMap<>(b.tempos));
++        this.notes = Collections.unmodifiableList(events);
++        this.markers = markers;
++    }
++
++    /** ID of the current displayed symbol, including silent strokes. */
++    public int markerAt(long frame) {
++        if (frame < 0 || (!loop && frame >= frames)) return -1;
++        Map.Entry<Integer, Integer> marker = markers.floorEntry((int) (frame % frames));
++        return marker == null ? -1 : marker.getValue();
++    }
++
++    public MusicSequence transpose(int semitones) {
++        if (semitones == 0) return this;
++        List<Note> shifted = new ArrayList<>(notes.size());
++        for (Note n : notes) {
++            shifted.add(n.isPercussion() ? n : new Note(n.track, n.instrument, n.pitch + semitones,
++                    n.velocity, n.startTick, n.durationTicks, n.startFrame, n.durationFrames,
++                    n.fade, n.gain, null));
++        }
++        Builder b = new Builder(bpm, numerator, denominator);
++        b.tempos.putAll(tempos);
++        return new MusicSequence(b, frames, loop, shifted, markers);
++    }
++
++    public void preload(MusicMixer.Bank bank) {
++        for (Note n : notes) if (!n.isPercussion()) bank.sample(n.instrument, n.pitch);
++    }
++
++    /** The same position is always rounded once, even across tempo changes. */
++    public static final class Builder {
++        private final int numerator, denominator;
++        private final TreeMap<Integer, Integer> tempos = new TreeMap<>();
++        private final TreeMap<Integer, Integer> symbols = new TreeMap<>();
++        private final List<Note> written = new ArrayList<>();
++
++        public Builder(int bpm, int numerator, int denominator) {
++            require(numerator >= 1 && numerator <= 128 && denominator >= 1 && denominator <= 128
++                    && (denominator & (denominator - 1)) == 0);
++            this.numerator = numerator;
++            this.denominator = denominator;
++            tempo(0, bpm);
++        }
++
++        public Builder tempo(int tick, int bpm) {
++            require(tick >= 0 && bpm >= 1 && bpm <= 1000);
++            tempos.put(tick, bpm);
++            return this;
++        }
++
++        public Builder marker(int tick, int sourceId) {
++            require(tick >= 0 && sourceId >= 0);
++            symbols.put(tick, sourceId);
++            return this;
++        }
++
++        public Builder note(int track, String instrument, int pitch, int velocity,
++                            int startTick, int durationTicks) {
++            require(startTick >= 0 && durationTicks > 0 && startTick <= Integer.MAX_VALUE - durationTicks);
++            written.add(new Note(track, instrument, pitch, velocity, startTick, durationTicks,
++                    0, 0, SHORT_FADE, 3f * velocity / 127f, null));
++            return this;
++        }
++
++        private int frame(int tick) {
++            double value = 0;
++            int last = 0, bpm = tempos.get(0);
++            for (Map.Entry<Integer, Integer> change : tempos.entrySet()) {
++                if (change.getKey() >= tick) break;
++                value += (change.getKey() - last) * (60.0 * RATE / PPQ) / bpm;
++                last = change.getKey();
++                bpm = change.getValue();
++            }
++            value += (tick - last) * (60.0 * RATE / PPQ) / bpm;
++            require(value <= Integer.MAX_VALUE);
++            return (int) Math.round(value);
++        }
++
++        /** Empty intervals are rests. Simultaneous notes can share both tick and track. */
++        public MusicSequence build(int endTick, boolean loop) {
++            require(endTick > 0 && tempos.lastKey() < endTick);
++            List<Note> events = new ArrayList<>(written.size());
++            for (Note n : written) {
++                int end = n.startTick + n.durationTicks;
++                require(end <= endTick);
++                int start = frame(n.startTick);
++                events.add(new Note(n.track, n.instrument, n.pitch, n.velocity, n.startTick,
++                        n.durationTicks, start, frame(end) - start, n.fade, n.gain, null));
++            }
++            TreeMap<Integer, Integer> markers = new TreeMap<>();
++            for (Map.Entry<Integer, Integer> m : symbols.entrySet()) {
++                require(m.getKey() < endTick);
++                markers.put(frame(m.getKey()), m.getValue());
++            }
++            return new MusicSequence(this, frame(endTick), loop, events, markers);
++        }
++    }
++
++    // Convert the preview's absolute attack/release positions to the nearest MIDI tick.
++    private static Note preview(String instrument, int pitch, int velocity, int start,
++                                int length, int fade, int bpm, float gain, float[] percussion) {
++        double ticks = PPQ * (double) bpm / (60.0 * RATE);
++        int tick = (int) Math.round(start * ticks);
++        int end = (int) Math.round(((long) start + length) * ticks);
++        return new Note(0, instrument, pitch, velocity, tick, Math.max(1, end - tick),
++                start, length, fade, gain, percussion);
++    }
++
++    /** Input is the physical voicing, including duplicate pitches and reentrant tunings. */
++    public static MusicSequence chord(String instrument, int[] pitches, int gapMs, int durationMs) {
++        require(pitches != null && pitches.length > 0 && pitches.length <= 128
++                && gapMs >= 0 && gapMs <= 60000 && durationMs >= 0 && durationMs <= 60000);
++        int duration = durationMs == 0 ? 1200 : durationMs;
++        boolean paired = "m".equals(instrument);
++        boolean cavaquinho = "c".equals(instrument);
++        int velocity = paired ? 55 : cavaquinho ? 96 : 105;
++        int fade = RATE / 5;
++        int length = (int) Math.round(duration * (paired ? .75 : cavaquinho ? .68 : 1.0)
++                * RATE / 1000) + fade;
++        List<Note> events = new ArrayList<>();
++        int start = 0;
++        for (int i = 0; i < pitches.length; i++) {
++            start = "p".equals(instrument) ? 0 : (int) Math.round(i * gapMs * (RATE / 1000.0));
++            for (int copy = 0; copy < (paired ? 2 : 1); copy++) {
++                if (copy == 1) start += Math.round(RATE * .008f);
++                events.add(preview(instrument, pitches[i], velocity, start, length, fade, 120,
++                        .72f * 3f * velocity / 105f, null));
++            }
++        }
++        return new MusicSequence(new Builder(120, 4, 4), start + length, false,
++                events, new TreeMap<>());
++    }
++
++    /** Convert a guitar pattern once. The mixer never sees notation, views or fret numbers. */
++    public static MusicSequence strum(GuitarStrumAudio.Plan plan) {
++        require(plan != null);
++        List<Note> events = new ArrayList<>();
++        TreeMap<Integer, Integer> markers = new TreeMap<>();
++        int count = plan.tokens.length;
++        for (int slot = 0; slot < count; slot++) {
++            int start = plan.slotStarts[slot];
++            markers.put(start, slot);
++            String stroke = plan.tokens[slot];
++            if ("-".equals(stroke)) continue;
++            // Let sound ring across skipped strokes, even through the loop boundary.
++            int next = slot + 1;
++            while (next < slot + count && "-".equals(plan.tokens[next % count])) next++;
++            int duration = plan.slotStarts[next % count] + (next >= count ? plan.frames : 0) - start;
++            float gain = GuitarStrumAudio.gainForStroke(stroke);
++            if ("X".equals(stroke)) {
++                events.add(preview("g", -1, 86, start, duration, SHORT_FADE, plan.bpm,
++                        gain, plan.muteAt(slot)));
++                continue;
++            }
++            int[] pitches = plan.pitchesAt(slot);
++            int gap = Math.min(Math.round(RATE * .012f),
++                    (plan.slotStarts[slot + 1] - start) * 3 / 4 / Math.max(1, pitches.length - 1));
++            for (int i = 0; i < pitches.length; i++) {
++                int delay = i * gap;
++                events.add(preview("g", pitches[i], Math.min(127, Math.round(gain * 127)),
++                        start + delay, duration - delay, SHORT_FADE, plan.bpm, gain * 3f, null));
++            }
++        }
++        return new MusicSequence(new Builder(plan.bpm, plan.numerator, plan.denominator),
++                plan.frames, true, events, markers);
++    }
++}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/openchords/OpenChordsAPI.java b/app/src/main/java/com/garethevans/church/opensongtablet/openchords/OpenChordsAPI.java
 index 9a6386f9b..b72b98e7d 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/openchords/OpenChordsAPI.java
@@ -6173,38 +5986,24 @@ index 000000000..ff7fee16e
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumAudio.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumAudio.java
 new file mode 100644
-index 000000000..f39105acf
+index 000000000..f548e6e6e
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumAudio.java
-@@ -0,0 +1,330 @@
+@@ -0,0 +1,137 @@
 +package com.garethevans.church.opensongtablet.songprocessing;
 +
 +import java.util.Arrays;
-+import java.util.HashMap;
-+import java.util.Map;
 +import java.util.Random;
 +
 +/**
-+ * Deterministic, offline rhythm synthesis. BPM is a quarter-note pulse, as in
++ * Rhythm notation adapter. BPM is a quarter-note pulse, as in
 + * OpenSongApp's drummer/metronome (six eighths at 6/8 take three quarter pulses).
 + * The number of strokes per written beat follows the visible rhythm count.
-+ * Both chord and rhythm can use a shared recorded PCM sample bank. The
-+ * deterministic synthetic fallback requires no platform-specific API.
 + */
 +public final class GuitarStrumAudio {
 +    public static final int RATE = 22050;
 +    public static final int DEFAULT_BPM = 100;
 +    private static final int[] OPEN = {40, 45, 50, 55, 59, 64};
-+    private static final int MAX_STRUM_GAP = Math.round(RATE * .012f);
-+    private static final int FADE_FRAMES = Math.max(1, Math.round(RATE * .008f));
-+    private static final int CHORD_STRUM_FRAMES = RATE * 20 / 1000;
-+    private static final int CHORD_NOTE_FRAMES = RATE * 1200 / 1000;
-+    private static final int CHORD_FADE_FRAMES = RATE * 200 / 1000;
-+    private static final int CHORD_TAIL_FRAMES = CHORD_NOTE_FRAMES + CHORD_FADE_FRAMES;
-+    // Same source gain multiplier as the score player's FluidR3_GM sample profile.
-+    private static final float RECORDED_SAMPLE_GAIN = 3f;
-+    private static final int MAX_PLUCK_FRAMES = (int) (RATE * 1.75);
-+
 +    private GuitarStrumAudio() {}
 +
 +    public static final class Plan {
@@ -6216,7 +6015,13 @@ index 000000000..f39105acf
 +        public final int bpm;
 +        private final int[] frets;
 +
-+        private Plan(String[] tokens, int[] slotStarts, int bpm, int[] frets) {
++        public final int numerator, denominator;
++        public int[] pitchesAt(int slot) { return pitchesForStroke(tokens[slot], frets); }
++        public float[] muteAt(int slot) { return mutedStroke(slot); }
++
++        private Plan(String[] tokens, int[] slotStarts, int bpm, int[] frets, int[] meter) {
++            numerator = meter[0];
++            denominator = meter[1];
 +            this.tokens = tokens;
 +            this.slotStarts = slotStarts;
 +            frames = slotStarts[slotStarts.length - 1];
@@ -6237,7 +6042,8 @@ index 000000000..f39105acf
 +        String[] tokens = GuitarStrum.tokens(pattern);
 +        if (tokens.length == 0 || !validFrets(guitarFrets)) return null;
 +        int tempo = bpm <= 0 ? DEFAULT_BPM : Math.max(40, Math.min(300, bpm));
-+        int denominator = denominator(timeSig);
++        int[] meter = parseMeter(timeSig);
++        int denominator = meter[1];
 +        int groupSize = GuitarStrum.beatGroupSize(pattern, timeSig);
 +        double framesPerSlot = RATE * 60.0 / tempo * 4.0 / denominator / groupSize;
 +        int[] boundaries = new int[tokens.length + 1];
@@ -6245,24 +6051,24 @@ index 000000000..f39105acf
 +        for (int i = 1; i < boundaries.length; i++) {
 +            boundaries[i] = Math.max(boundaries[i - 1] + 1, (int) Math.round(i * framesPerSlot));
 +        }
-+        return new Plan(tokens, boundaries, tempo, guitarFrets);
++        return new Plan(tokens, boundaries, tempo, guitarFrets, meter);
 +    }
 +
-+    private static int denominator(String meter) {
++    private static int[] parseMeter(String meter) {
 +        if (meter != null) {
 +            String[] parts = meter.trim().split("/");
 +            if (parts.length == 2) {
 +                try {
 +                    int numerator = Integer.parseInt(parts[0].trim());
 +                    int denominator = Integer.parseInt(parts[1].trim());
-+                    if (numerator > 0 && numerator <= 32 && denominator > 0
-+                            && (denominator & (denominator - 1)) == 0) return denominator;
++                    if (numerator > 0 && numerator <= 32 && denominator > 0 && denominator <= 128
++                            && (denominator & (denominator - 1)) == 0) return new int[]{numerator, denominator};
 +                } catch (NumberFormatException ignored) {
 +                    // Match the rhythm display's 4/4 fallback for invalid meter.
 +                }
 +            }
 +        }
-+        return 4;
++        return new int[]{4, 4};
 +    }
 +
 +    private static boolean validFrets(int[] frets) {
@@ -6304,192 +6110,6 @@ index 000000000..f39105acf
 +        if (token == null || "-".equals(token)) return 0f;
 +        if ("X".equals(token)) return .68f;
 +        return GuitarStrum.isAccented(token) ? .72f * 1.4f : .72f;
-+    }
-+
-+    /** Immutable, normalized mono PCM at RATE; null means the recorded note is missing. */
-+    public interface SampleProvider { float[] sample(int midiPitch); }
-+    public interface CancelCheck { boolean cancelled(); }
-+
-+    public static short[] render(Plan plan) { return render(plan, null, () -> false); }
-+
-+    static short[] render(Plan plan, CancelCheck cancel) { return render(plan, null, cancel); }
-+
-+    /**
-+     * Render one gapless cycle with periodic cancellation checks. A supplied
-+     * sample bank is authoritative: missing recordings fail the render instead
-+     * of silently mixing recorded and synthesized strings.
-+     */
-+    public static short[] render(Plan plan, SampleProvider provider, CancelCheck cancel) {
-+        if (plan == null || cancel.cancelled()) return null;
-+        // A float buffer avoids early clipping when several strings ring together.
-+        float[] mix = new float[plan.frames];
-+        Map<Integer, float[]> notes = new HashMap<>();
-+        int count = plan.tokens.length;
-+        // The synthetic fallback need not generate a tail that cannot be heard.
-+        int maxDuration = 0;
-+        if (provider == null) {
-+            for (int slot = 0; slot < count; slot++) {
-+                if (!"-".equals(plan.tokens[slot]) && !"X".equals(plan.tokens[slot])) {
-+                    maxDuration = Math.max(maxDuration, durationUntilNextAttack(plan, slot));
-+                }
-+            }
-+        }
-+        for (int slot = 0; slot < count; slot++) {
-+            if (cancel.cancelled()) return null;
-+            String stroke = plan.tokens[slot];
-+            if ("-".equals(stroke)) continue;
-+            int start = plan.slotStarts[slot];
-+            // Let a sounding stroke ring through misses, but damp its tail before
-+            // the next sounded/muted attack (including the first of the next cycle).
-+            int duration = durationUntilNextAttack(plan, slot);
-+            float gain = gainForStroke(stroke);
-+            if ("X".equals(stroke)) {
-+                float[] sample = mutedStroke(slot);
-+                mix(mix, sample, start, duration, gain, cancel);
-+            } else {
-+                if (provider != null) gain *= RECORDED_SAMPLE_GAIN;
-+                int[] pitches = pitchesForStroke(stroke, plan.frets);
-+                int slotLength = plan.slotStarts[slot + 1] - start;
-+                // A short, natural sweep, bounded by fast subdivisions.
-+                int gap = Math.min(MAX_STRUM_GAP,
-+                        Math.max(0, slotLength * 3 / 4 / Math.max(1, pitches.length - 1)));
-+                for (int string = 0; string < pitches.length; string++) {
-+                    if (cancel.cancelled()) return null;
-+                    int pitch = pitches[string];
-+                    float[] sample = notes.get(pitch);
-+                    if (sample == null) {
-+                        sample = noteSample(pitch, provider, maxDuration, cancel);
-+                        if (sample == null) return null;
-+                        notes.put(pitch, sample);
-+                    }
-+                    int delay = string * gap;
-+                    mix(mix, sample, start + delay, duration - delay, gain, cancel);
-+                }
-+            }
-+        }
-+        return quantize(mix, cancel);
-+    }
-+
-+    private static int durationUntilNextAttack(Plan plan, int slot) {
-+        int count = plan.tokens.length;
-+        int next = slot + 1;
-+        // The next attack may start in the following repetition of the bar.
-+        for (; next < slot + count; next++) {
-+            if (!"-".equals(plan.tokens[next % count])) break;
-+        }
-+        return plan.slotStarts[next % count] + (next >= count ? plan.frames : 0)
-+                - plan.slotStarts[slot];
-+    }
-+
-+    private static float[] noteSample(int pitch, SampleProvider provider, int maxDuration,
-+                                      CancelCheck cancel) {
-+        if (cancel.cancelled()) return null;
-+        float[] sample = provider == null
-+                ? pluck(pitch, maxDuration, cancel) : provider.sample(pitch);
-+        return cancel.cancelled() || sample == null || sample.length == 0 ? null : sample;
-+    }
-+
-+    /**
-+     * Play one chord, not a loop, with the same recorded sample bank as rhythm.
-+     * Input pitches are in physical low-to-high string order; muted strings
-+     * have already been excluded by the displayed voicing. Retain the ordinary
-+     * chord preview's 20ms string sweep and 1.2s note / 0.2s release envelope.
-+     */
-+    public static short[] renderChord(int[] pitches, SampleProvider provider, CancelCheck cancel) {
-+        if (pitches == null || pitches.length == 0 || pitches.length > OPEN.length
-+                || cancel.cancelled()) return null;
-+        for (int pitch : pitches) {
-+            if (pitch < 0 || pitch > 127) return null;
-+        }
-+        float[] mix = new float[CHORD_TAIL_FRAMES + (pitches.length - 1) * CHORD_STRUM_FRAMES];
-+        Map<Integer, float[]> notes = new HashMap<>();
-+        float gain = gainForStroke("D") * (provider == null ? 1f : RECORDED_SAMPLE_GAIN);
-+        for (int string = 0; string < pitches.length; string++) {
-+            int pitch = pitches[string];
-+            float[] sample = notes.get(pitch);
-+            if (sample == null) {
-+                sample = noteSample(pitch, provider, CHORD_TAIL_FRAMES, cancel);
-+                if (sample == null) return null;
-+                notes.put(pitch, sample);
-+            }
-+            int start = string * CHORD_STRUM_FRAMES;
-+            // Respect shorter real recordings; do not make their natural tail
-+            // fade earlier just because the file ends before the release envelope.
-+            int limit = Math.min(CHORD_TAIL_FRAMES, sample.length);
-+            for (int i = 0; i < limit; i++) {
-+                if ((i & 1023) == 0 && cancel.cancelled()) return null;
-+                float fade = Math.min(1f, (CHORD_TAIL_FRAMES - i - 1) / (float) CHORD_FADE_FRAMES);
-+                mix[start + i] += sample[i] * gain * fade;
-+            }
-+        }
-+        return quantize(mix, cancel);
-+    }
-+
-+    private static short[] quantize(float[] mix, CancelCheck cancel) {
-+        if (cancel.cancelled()) return null;
-+        float peak = 1f;
-+        for (int i = 0; i < mix.length; i++) {
-+            if ((i & 4095) == 0 && cancel.cancelled()) return null;
-+            peak = Math.max(peak, Math.abs(mix[i]));
-+        }
-+        short[] pcm = new short[mix.length];
-+        float outputGain = 26500f / peak;
-+        for (int i = 0; i < mix.length; i++) {
-+            if ((i & 4095) == 0 && cancel.cancelled()) return null;
-+            pcm[i] = (short) Math.round(mix[i] * outputGain);
-+        }
-+        return pcm;
-+    }
-+
-+    private static void mix(float[] loop, float[] sample, int start, int duration,
-+                            float gain, CancelCheck cancel) {
-+        int limit = Math.min(duration, sample.length);
-+        if (limit <= 0) return;
-+        int pos = start % loop.length;
-+        for (int i = 0; i < limit; i++) {
-+            if ((i & 1023) == 0 && cancel.cancelled()) return;
-+            float fade = Math.min(1f, (limit - i - 1) / (float) FADE_FRAMES);
-+            loop[pos] += sample[i] * gain * fade;
-+            if (++pos == loop.length) pos = 0;
-+        }
-+    }
-+
-+    /** Cached damped-harmonic pluck approximation, no network dependencies. */
-+    private static float[] pluck(int midi, int maxDuration, CancelCheck cancel) {
-+        double hz = 440.0 * Math.pow(2.0, (midi - 69) / 12.0);
-+        float[] sample = new float[Math.min(MAX_PLUCK_FRAMES, maxDuration)];
-+        int attackFrames = Math.max(1, RATE * 3 / 1000);
-+        for (int harmonic = 1; harmonic <= 20; harmonic++) {
-+            if (cancel.cancelled()) return null;
-+            double partialHz = hz * harmonic;
-+            if (partialHz >= RATE * .45) break;
-+            // Guitar-like pluck point and faster loss for higher modes.
-+            double amplitude = Math.sin(Math.PI * harmonic * .21) /
-+                    Math.sin(Math.PI * .21) / Math.pow(harmonic, 1.25);
-+            double decay = Math.exp(-(1.0 / .72 + 1.10 * (harmonic - 1)) / RATE);
-+            double angle = 2.0 * Math.PI * partialHz / RATE;
-+            double cs = Math.cos(angle) * decay, sn = Math.sin(angle) * decay;
-+            double x = amplitude, y = 0;
-+            for (int i = 0; i < sample.length; i++) {
-+                if ((i & 1023) == 0) {
-+                    if (cancel.cancelled()) return null;
-+                    if (Math.abs(x) + Math.abs(y) < .00001) break;
-+                }
-+                sample[i] += (float) (x * Math.min(1.0, i / (double) attackFrames));
-+                double nx = x * cs - y * sn;
-+                y = y * cs + x * sn;
-+                x = nx;
-+            }
-+        }
-+        Random random = new Random(midi);
-+        double previous = 0;
-+        for (int i = 0; i < sample.length && i < RATE * .025; i++) {
-+            double noise = random.nextDouble() * 2 - 1;
-+            sample[i] += (float) ((noise - previous) * .055 * Math.exp(-i / (RATE * .005))
-+                    * Math.min(1, i / (RATE * .0005)));
-+            previous = noise;
-+        }
-+        return sample;
 +    }
 +
 +    /** A short, non-pitched muted string brush with a damped pick transient. */
@@ -6571,324 +6191,44 @@ index 000000000..eb06712f8
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumPlayback.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumPlayback.java
 new file mode 100644
-index 000000000..3367a58ff
+index 000000000..d26f46db4
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumPlayback.java
-@@ -0,0 +1,266 @@
+@@ -0,0 +1,35 @@
 +package com.garethevans.church.opensongtablet.songprocessing;
 +
 +import android.content.Context;
-+import android.media.AudioFormat;
-+import android.media.AudioManager;
-+import android.media.AudioTrack;
-+import android.os.Handler;
-+import android.os.Looper;
-+import android.os.SystemClock;
-+import android.util.Log;
 +import android.view.View;
++import com.garethevans.church.opensongtablet.music.MusicEngine;
++import com.garethevans.church.opensongtablet.music.MusicSequence;
 +
-+import com.garethevans.church.opensongtablet.chords.ChordInstrumentAudio;
-+
-+/**
-+ * One shared steel-guitar playback session for a chord or rhythm in the song sheet and popup.
-+ * Rendering and streaming are serialised on a worker; UI updates are posted
-+ * on the main thread and discarded when their session is no longer current.
-+ */
++/** UI adapter. MusicEngine owns streaming, cancellation and the playback clock. */
 +public final class GuitarStrumPlayback {
-+    private static final String TAG = "GuitarStrumPlayback";
-+    private static final Object LOCK = new Object();
-+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
-+    private static volatile Session current;
-+    private static Session pending;
-+    private static Thread worker;
-+
 +    private GuitarStrumPlayback() {}
 +
-+    public interface Listener {
-+        /** Zero-based stroke index, or -1 on stop (always on the main thread). */
-+        void onSlot(int slot);
-+    }
++    public interface Listener extends MusicEngine.Listener {}
 +
-+    private static final class Session {
-+        final Object owner;
-+        final GuitarStrumAudio.Plan plan;
-+        final int[] chord;
-+        final GuitarStrumAudio.SampleProvider samples;
-+        final Listener listener;
-+
-+        Session(Object owner, Context context, GuitarStrumAudio.Plan plan, int[] chord, Listener listener) {
-+            this.owner = owner;
-+            this.plan = plan;
-+            this.chord = chord;
-+            this.samples = new SteelGuitarSamples(context);
-+            this.listener = listener;
-+        }
-+    }
-+
-+    /**
-+     * Same owner toggles off; a different owner replaces the previous preview.
-+     * The frets array is the guitar diagram in low-E to high-e physical order.
-+     * Returns true only for a started/queued valid session. Rendering and
-+     * playback are asynchronous; a device audio failure reports -1.
-+     */
 +    public static boolean toggle(Object owner, String pattern, String timeSig, int bpm,
 +                                 int[] guitarFrets, Listener listener) {
 +        if (!(owner instanceof View)) return false;
-+        Session stopped;
-+        synchronized (LOCK) {
-+            stopped = current;
-+            if (stopped != null && stopped.owner == owner) {
-+                current = null;
-+                pending = null;
-+            } else {
-+                GuitarStrumAudio.Plan plan = GuitarStrumAudio.plan(pattern, timeSig, bpm, guitarFrets);
-+                if (plan == null) return false;
-+                ChordInstrumentAudio.stop();
-+                current = pending = new Session(owner, ((View) owner).getContext(), plan, null, listener);
-+                ensureWorker();
-+            }
-+        }
-+        boolean started = stopped == null || stopped.owner != owner;
-+        if (stopped != null) notifyStopped(stopped);
-+        return started;
++        GuitarStrumAudio.Plan plan = GuitarStrumAudio.plan(pattern, timeSig, bpm, guitarFrets);
++        return plan != null && MusicEngine.play(owner, ((View)owner).getContext(),
++                MusicSequence.strum(plan), null, listener, true);
 +    }
 +
-+    /** Play one acoustic steel-guitar chord, with the same samples as the rhythm loop. */
-+    public static void playChord(Object owner, Context context, int[] pitches) {
-+        if (owner == null || context == null || pitches == null || pitches.length == 0
-+                || pitches.length > 6) return;
-+        for (int pitch : pitches) if (pitch < 40 || pitch > 100) return;
-+        Session stopped;
-+        synchronized (LOCK) {
-+            stopped = current;
-+            ChordInstrumentAudio.stop();
-+            current = pending = new Session(owner, context, null, pitches.clone(), null);
-+            ensureWorker();
-+        }
-+        if (stopped != null) notifyStopped(stopped);
++    public static void playChord(Object owner, Context context, String instrument,
++                                 int[] pitches, int gapMs, int durationMs) {
++        if (instrument == null || pitches == null || pitches.length == 0 || pitches.length > 29) return;
++        for (int pitch : pitches) if (pitch < 0 || pitch > 127) return;
++        MusicEngine.play(owner, context, MusicSequence.chord(instrument, pitches, gapMs, durationMs),
++                pitches, null, false);
 +    }
 +
-+    /** The caller holds LOCK. */
-+    private static void ensureWorker() {
-+        if (worker == null) {
-+            worker = new Thread(GuitarStrumPlayback::work, TAG);
-+            worker.setDaemon(true);
-+            worker.start();
-+        }
-+    }
-+
-+    public static boolean isPlaying(Object owner) {
-+        Session session = current;
-+        return session != null && session.owner == owner;
-+    }
-+
-+    public static void stop(Object owner) {
-+        if (owner == null) return;
-+        cancel(owner, false);
-+    }
-+
-+    /** May be called from a song-loading worker as well as from the UI thread. */
-+    public static void stop() { cancel(null, true); }
-+
-+    private static void cancel(Object owner, boolean all) {
-+        Session session;
-+        synchronized (LOCK) {
-+            session = current;
-+            if (session == null || (!all && session.owner != owner)) return;
-+            current = null;
-+            pending = null;
-+        }
-+        notifyStopped(session);
-+    }
-+
-+    private static void notifyStopped(Session session) {
-+        if (session.listener == null) return;
-+        Runnable notify = () -> {
-+            Session latest = current;
-+            // A delayed background stop must not clear the same owner's new preview.
-+            if (latest == null || latest.owner != session.owner) session.listener.onSlot(-1);
-+        };
-+        if (Looper.myLooper() == Looper.getMainLooper()) notify.run();
-+        else MAIN.post(notify);
-+    }
-+
-+    private static void notifySlot(Session session, int slot) {
-+        if (session.listener != null) MAIN.post(() -> {
-+            if (current == session) session.listener.onSlot(slot);
-+        });
-+    }
-+
-+    private static void work() {
-+        while (true) {
-+            Session session;
-+            synchronized (LOCK) {
-+                session = pending;
-+                pending = null;
-+                if (session == null) {
-+                    worker = null;
-+                    return;
-+                }
-+            }
-+            try {
-+                long start = SystemClock.elapsedRealtime();
-+                short[] pcm = session.plan == null
-+                        ? GuitarStrumAudio.renderChord(session.chord, session.samples, () -> current != session)
-+                        : GuitarStrumAudio.render(session.plan, session.samples, () -> current != session);
-+                if (current == session) {
-+                    if (pcm == null) Log.w(TAG, "Could not render bundled steel guitar samples");
-+                    else {
-+                        Log.i(TAG, "Steel guitar PCM prepared in " + (SystemClock.elapsedRealtime() - start) + " ms");
-+                        if (session.plan == null) outputChord(session, pcm);
-+                        else output(session, pcm);
-+                    }
-+                }
-+            } catch (RuntimeException e) {
-+                Log.w(TAG, "Steel guitar preview could not be played", e);
-+            } finally {
-+                boolean ended;
-+                synchronized (LOCK) {
-+                    ended = current == session;
-+                    if (ended) current = null;
-+                }
-+                if (ended) notifyStopped(session);
-+            }
-+        }
-+    }
-+
-+    /** A finite one-shot using the same PCM format and cancellation owner as rhythm. */
-+    @SuppressWarnings("deprecation")
-+    private static void outputChord(Session session, short[] pcm) {
-+        AudioTrack track = null;
-+        try {
-+            int rate = GuitarStrumAudio.RATE;
-+            int minBytes = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO,
-+                    AudioFormat.ENCODING_PCM_16BIT);
-+            if (minBytes <= 0) return;
-+            track = new AudioTrack(AudioManager.STREAM_MUSIC, rate, AudioFormat.CHANNEL_OUT_MONO,
-+                    AudioFormat.ENCODING_PCM_16BIT, Math.max(minBytes, pcm.length * 2), AudioTrack.MODE_STATIC);
-+            int written = track.write(pcm, 0, pcm.length);
-+            if (written != pcm.length || track.getState() != AudioTrack.STATE_INITIALIZED || current != session) return;
-+            track.play();
-+            long deadline = SystemClock.elapsedRealtime() + 1000L * pcm.length / rate + 1000;
-+            while (current == session && track.getPlaybackHeadPosition() < pcm.length
-+                    && SystemClock.elapsedRealtime() < deadline) {
-+                SystemClock.sleep(10);
-+            }
-+        } finally {
-+            if (track != null) {
-+                try { if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) track.stop(); }
-+                catch (IllegalStateException ignored) {}
-+                finally { track.release(); }
-+            }
-+        }
-+    }
-+
-+    @SuppressWarnings("deprecation") // STREAM_MUSIC constructor supports the app's minSdk 19.
-+    private static void output(Session session, short[] pcm) {
-+        AudioTrack track = null;
-+        try {
-+            int rate = GuitarStrumAudio.RATE;
-+            int minBytes = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO,
-+                    AudioFormat.ENCODING_PCM_16BIT);
-+            if (minBytes <= 0) return;
-+            int bufferBytes = Math.max(minBytes, 2048);
-+            track = new AudioTrack(AudioManager.STREAM_MUSIC, rate, AudioFormat.CHANNEL_OUT_MONO,
-+                    AudioFormat.ENCODING_PCM_16BIT, bufferBytes, AudioTrack.MODE_STREAM);
-+            if (track.getState() != AudioTrack.STATE_INITIALIZED || current != session) return;
-+            int shortest = pcm.length;
-+            for (int i = 0; i < session.plan.tokens.length; i++) {
-+                shortest = Math.min(shortest, session.plan.slotStarts[i + 1] - session.plan.slotStarts[i]);
-+            }
-+            // Bounded writes provide prompt cancellation and fine-grained highlighting.
-+            int chunk = Math.max(16, Math.min(256, shortest / 2));
-+            int offset = 0;
-+            int initial = track.write(pcm, offset, Math.min(chunk, pcm.length));
-+            if (initial <= 0 || current != session) return;
-+            offset = initial % pcm.length;
-+            track.play();
-+            int lastSlot = -1;
-+            long lastHead = 0, wraps = 0;
-+            while (current == session) {
-+                long head = track.getPlaybackHeadPosition() & 0xffffffffL;
-+                if (head < lastHead) wraps++;
-+                lastHead = head;
-+                long frame = head + (wraps << 32);
-+                int slot = session.plan.slotAt(frame);
-+                if ((head != 0 || lastSlot >= 0) && slot != lastSlot) {
-+                    lastSlot = slot;
-+                    notifySlot(session, slot);
-+                }
-+                int written = track.write(pcm, offset, Math.min(chunk, pcm.length - offset));
-+                if (written < 0) return;
-+                if (written == 0) {
-+                    android.os.SystemClock.sleep(4);
-+                    continue;
-+                }
-+                offset = (offset + written) % pcm.length;
-+            }
-+        } finally {
-+            if (track != null) {
-+                try {
-+                    // Pause and flush, rather than draining the queued rhythm.
-+                    if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) track.pause();
-+                    track.flush();
-+                } catch (IllegalStateException ignored) {
-+                    // Invalid tracks must still be released.
-+                } finally {
-+                    track.release();
-+                }
-+            }
-+        }
-+    }
-+}
-diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SteelGuitarSamples.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SteelGuitarSamples.java
-new file mode 100644
-index 000000000..166738135
---- /dev/null
-+++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/SteelGuitarSamples.java
-@@ -0,0 +1,43 @@
-+package com.garethevans.church.opensongtablet.songprocessing;
-+
-+import android.content.Context;
-+import android.util.Log;
-+
-+import java.io.ByteArrayOutputStream;
-+import java.io.IOException;
-+import java.io.InputStream;
-+
-+/** Bundled FluidR3_GM acoustic guitar steel recordings, decoded during the build. */
-+final class SteelGuitarSamples implements GuitarStrumAudio.SampleProvider {
-+    private static final String TAG = "SteelGuitarSamples";
-+    private static final int MAX_BYTES = 2 * (int) (GuitarStrumAudio.RATE * 1.75);
-+    private final Context context;
-+
-+    SteelGuitarSamples(Context context) {
-+        this.context = context.getApplicationContext();
-+    }
-+
-+    @Override public float[] sample(int pitch) {
-+        if (pitch < 40 || pitch > 100) return null;
-+        try (InputStream input = context.getAssets().open("plus/steel/" + pitch + ".pcm");
-+             ByteArrayOutputStream output = new ByteArrayOutputStream(MAX_BYTES)) {
-+            byte[] buffer = new byte[4096];
-+            int n;
-+            while ((n = input.read(buffer)) != -1) {
-+                if (output.size() + n > MAX_BYTES) throw new IOException("Oversized guitar sample");
-+                output.write(buffer, 0, n);
-+            }
-+            byte[] bytes = output.toByteArray();
-+            if (bytes.length == 0 || (bytes.length & 1) != 0) throw new IOException("Invalid PCM length");
-+            float[] samples = new float[bytes.length / 2];
-+            for (int i = 0; i < samples.length; i++) {
-+                short value = (short) ((bytes[2 * i] & 0xff) | (bytes[2 * i + 1] << 8));
-+                samples[i] = value / 32768f;
-+            }
-+            return samples;
-+        } catch (IOException e) {
-+            Log.w(TAG, "Bundled steel guitar sample unavailable, MIDI " + pitch, e);
-+            return null;
-+        }
-+    }
++    public static boolean isPlaying(Object owner) { return MusicEngine.isPlaying(owner); }
++    public static boolean hasStarted(Object owner) { return MusicEngine.hasStarted(owner); }
++    public static int[] lastRequested(Object owner) { return MusicEngine.lastRequested(owner); }
++    public static void stop(Object owner) { MusicEngine.stop(owner); }
++    public static void stop() { MusicEngine.stop(); }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumView.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumView.java
 new file mode 100644

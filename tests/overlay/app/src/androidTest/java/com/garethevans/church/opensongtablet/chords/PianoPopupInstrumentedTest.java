@@ -11,7 +11,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inspector.WindowInspector;
 import android.widget.TextView;
-import android.webkit.WebView;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -19,13 +18,12 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.garethevans.church.opensongtablet.BoundedMainActivity;
 import com.garethevans.church.opensongtablet.R;
 import com.garethevans.church.opensongtablet.songprocessing.Song;
+import com.garethevans.church.opensongtablet.songprocessing.GuitarStrumPlayback;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 import static org.junit.Assert.*;
@@ -217,29 +215,6 @@ public class PianoPopupInstrumentedTest {
         });
     }
 
-    private static WebView pianoPlayer(View view) {
-        if (view instanceof WebView && view.getTag() instanceof ChordPianoAudio) return (WebView)view;
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup)view;
-            for (int i=0;i<group.getChildCount();i++) {
-                WebView player = pianoPlayer(group.getChildAt(i));
-                if (player != null) return player;
-            }
-        }
-        return null;
-    }
-
-    private static String evaluate(WebView player, String script) throws Exception {
-        CountDownLatch done = new CountDownLatch(1);
-        AtomicReference<String> value = new AtomicReference<>();
-        BoundedMainActivity.onMain(() -> {
-            player.evaluateJavascript(script, result -> { value.set(result); done.countDown(); });
-            return null;
-        });
-        assertTrue("WebView evaluation timed out", done.await(10, TimeUnit.SECONDS));
-        return value.get();
-    }
-
     private static int[] displayedPitches(FrettedState state, int[] tuning) {
         String[] frets=state.shape.trim().split("\\s+");
         int[] notes=new int[tuning.length];
@@ -250,62 +225,32 @@ public class PianoPopupInstrumentedTest {
         return java.util.Arrays.copyOf(notes,count);
     }
 
-    private static void assertSampledFrettedPlayback(int[] notes) throws Exception {
-        assertSampledFrettedPlayback(notes, false);
-    }
-
-    private static void assertSampledFrettedPlayback(int[] notes, boolean steel) throws Exception {
-        ChordPianoAudio audio = BoundedMainActivity.onMain(() -> {
-            View root = popupRoot();
-            WebView player = pianoPlayer(root);
-            assertNotNull("Sampled instrument must have a player", player);
-            ChordPianoAudio preview = (ChordPianoAudio)player.getTag();
-            player.getSettings().setBlockNetworkLoads(true);
-            String listen = player.getContext().getString(R.string.custom_chord_listen);
-            View button = find(root, view -> listen.contentEquals(
-                    view.getContentDescription() == null ? "" : view.getContentDescription()));
-            assertNotNull(button);
-            button.performClick();
-            assertArrayEquals(notes, preview.lastRequestedPitches());
-            if (steel) assertTrue("Guitar speaker uses the shared native sampled player",
-                    com.garethevans.church.opensongtablet.songprocessing.GuitarStrumPlayback.isPlaying(preview));
-            return preview;
+    private static View assertPlayback(int[] notes) throws Exception {
+        View owner = BoundedMainActivity.onMain(() -> {
+            View button = find(popupRoot(), view -> ChordTapPopup.CHORD_PLAY_TAG.equals(view.getTag()));
+            assertNotNull("Visible chord speaker", button);
+            assertTrue(button.performClick());
+            assertArrayEquals(notes, GuitarStrumPlayback.lastRequested(button));
+            return button;
         });
+        // Wait for real AudioTrack head movement, not just a queued request.
+        long deadline = SystemClock.uptimeMillis() + 10000;
+        while (SystemClock.uptimeMillis() < deadline && GuitarStrumPlayback.isPlaying(owner)) {
+            if (GuitarStrumPlayback.hasStarted(owner)) return owner;
+            SystemClock.sleep(10);
+        }
+        throw new AssertionError("Bundled chord samples did not reach AudioTrack playback");
+    }
+
+    private static void assertStopped(View owner) {
+        assertFalse(GuitarStrumPlayback.isPlaying(owner));
+        assertNull(GuitarStrumPlayback.lastRequested(owner));
+    }
+
+    private static void assertSampledFrettedPlayback(int[] notes) throws Exception {
+        View owner = assertPlayback(notes);
         BoundedMainActivity.clickDescription(R.string.custom_chord_next);
-        assertNull(BoundedMainActivity.onMain(audio::lastRequestedPitches));
-        if (steel) assertFalse(com.garethevans.church.opensongtablet.songprocessing.GuitarStrumPlayback.isPlaying(audio));
-    }
-
-    private static void awaitPianoReady(ChordPianoAudio audio) throws Exception {
-        long deadline = SystemClock.uptimeMillis()+15000;
-        while (SystemClock.uptimeMillis()<deadline) {
-            if (BoundedMainActivity.onMain(audio::isReady)) return;
-            SystemClock.sleep(100);
-        }
-        fail("Local piano player did not initialize");
-    }
-
-    private static ChordPianoAudio assertPianoPlayback() throws Exception {
-        WebView player = BoundedMainActivity.onMain(() -> pianoPlayer(popupRoot()));
-        assertNotNull("Piano must use the score sample player", player);
-        ChordPianoAudio audio = BoundedMainActivity.onMain(() -> (ChordPianoAudio)player.getTag());
-        awaitPianoReady(audio);
-        // Exercise actual MP3 decoding and Web Audio scheduling without requiring
-        // network access or judging acoustic timbre on an emulator.
-        BoundedMainActivity.onMain(() -> { player.getSettings().setBlockNetworkLoads(true); return null; });
-        assertEquals("true", evaluate(player, "window.__testChordResult=null;"+
-                "(function(){var original=window.playChord;window.playChord=function(notes){"+
-                "return original(notes).then(function(result){window.__testChordResult=result;return result;});};})();true;"));
-        BoundedMainActivity.clickDescription(R.string.custom_chord_listen);
-        assertArrayEquals(new int[]{57,60,64}, BoundedMainActivity.onMain(audio::lastRequestedPitches));
-        long deadline=SystemClock.uptimeMillis()+15000;
-        String result="null";
-        while (SystemClock.uptimeMillis()<deadline && "null".equals(result)) {
-            result=evaluate(player,"window.__testChordResult");
-            if ("null".equals(result)) SystemClock.sleep(100);
-        }
-        assertEquals("The bundled score piano samples must decode and schedule", "true",result);
-        return audio;
+        assertStopped(owner);
     }
 
     @Test public void preferredInstrumentControlsVoicingsAndDefaultSelection() throws Exception {
@@ -353,13 +298,12 @@ public class PianoPopupInstrumentedTest {
                 openPopup(scenario, chordRef.get(), "p");
                 assertInstrumentIcon(R.string.piano);
                 assertPianoRoot();
-                ChordPianoAudio audio=assertPianoPlayback();
+                View audio = assertPlayback(new int[]{57,60,64});
                 BoundedMainActivity.clickDescription(R.string.custom_chord_next);
-                assertNull(BoundedMainActivity.onMain(audio::lastRequestedPitches));
+                assertStopped(audio);
                 BoundedMainActivity.assertText("2 / 3", false);
                 BoundedMainActivity.assertDescription("C 3, E 3, A 3");
-                BoundedMainActivity.clickDescription(R.string.custom_chord_listen);
-                assertArrayEquals(new int[]{48,52,57},BoundedMainActivity.onMain(audio::lastRequestedPitches));
+                assertPlayback(new int[]{48,52,57});
                 BoundedMainActivity.clickDescription(R.string.custom_chord_next);
                 BoundedMainActivity.assertText("3 / 3", false);
                 BoundedMainActivity.assertDescription("E 3, A 3, C 4");
@@ -368,16 +312,16 @@ public class PianoPopupInstrumentedTest {
                 BoundedMainActivity.clickDescription(R.string.custom_chord_previous);
                 BoundedMainActivity.assertText("3 / 3", false);
                 BoundedMainActivity.assertDescription(R.string.custom_chord_listen);
+                assertPlayback(new int[]{52,57,60});
                 BoundedMainActivity.dismissPopup();
-                assertNull(BoundedMainActivity.onMain(audio::lastRequestedPitches));
-                assertFalse(BoundedMainActivity.onMain(audio::isReady));
+                assertStopped(audio);
 
                 int[] guitar = {40, 45, 50, 55, 59, 64};
                 int[] ukulele = {67, 60, 64, 69};
                 openPopup(scenario, chordRef.get(), "g");
                 assertInstrumentIcon(R.string.guitar);
                 assertFrettedAlternatives(guitar, "x 0 2 2 1 0");
-                assertSampledFrettedPlayback(new int[]{45,52,57,60,64}, true);
+                assertSampledFrettedPlayback(new int[]{45,52,57,60,64});
                 BoundedMainActivity.dismissPopup();
 
                 openPopup(scenario, chordRef.get(), "u");
@@ -398,10 +342,14 @@ public class PianoPopupInstrumentedTest {
 
                 openPopup(scenario, chordRef.get(), "b");
                 assertInstrumentIcon(R.string.banjo4);
+                int[] four = {50,55,59,62};
+                assertSampledFrettedPlayback(displayedPitches(assertFretted(1, four), four));
                 BoundedMainActivity.dismissPopup();
 
                 openPopup(scenario, chordRef.get(), "B");
                 assertInstrumentIcon(R.string.banjo5);
+                int[] five = {67,50,55,59,62};
+                assertSampledFrettedPlayback(displayedPitches(assertFretted(1, five), five));
                 BoundedMainActivity.dismissPopup();
 
                 // "Use default" is stored as an empty song preference in the app.

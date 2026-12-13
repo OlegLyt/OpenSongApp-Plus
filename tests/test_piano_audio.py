@@ -1,21 +1,26 @@
-"""Exercise the trusted piano player script without accessing the network."""
+"""Verify the offline bank as packaged by prepare.sh."""
 import os
 from pathlib import Path
-import subprocess
 import unittest
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent / 'upstream/app/src/main'
 
 
-class PianoAudioTests(unittest.TestCase):
-    def test_piano_player_routes_and_cancels(self):
-        asset = ROOT / "upstream/app/src/main/assets/ABC/chord-piano.html"
-        if not asset.is_file():
-            if os.environ.get("CI"):
-                self.fail("Prepared piano audio asset is missing")
-            self.skipTest("Prepare the pinned upstream tree before running this integration check")
-        result = subprocess.run(
-            ["node", str(ROOT / "tests/test-chord-piano.js"), str(asset)],
-            capture_output=True, text=True, timeout=30)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("Instrument chord routing:", result.stdout)
+class InstrumentAssets(unittest.TestCase):
+    def test_all_recordings_and_notices(self):
+        assets = ROOT / 'assets'
+        if not (assets / 'music').exists() and not os.getenv('CI'):
+            self.skipTest('Prepare the upstream tree first')
+        for directory, low, high in [('music/p', 21, 108), ('music/b', 40, 100),
+                                     ('music/u', 60, 100), ('plus/steel', 40, 100)]:
+            folder = assets / directory
+            self.assertEqual({p.name for p in folder.glob('*.pcm')},
+                             {f'{i}.pcm' for i in range(low, high + 1)})
+            for path in folder.glob('*.pcm'):
+                pcm = path.read_bytes()
+                self.assertTrue(0 < len(pcm) <= 77174 and len(pcm) % 2 == 0, path)
+                self.assertTrue(any(pcm), path)
+        for directory in ('music', 'plus/steel'):
+            self.assertIn('Attribution 3.0', (assets / directory / 'NOTICE').read_text())
+        self.assertFalse((assets / 'ABC/chord-piano.html').exists())
+        self.assertTrue((assets / 'ABC/abc.html').is_file())

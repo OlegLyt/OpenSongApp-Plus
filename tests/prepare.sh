@@ -18,3 +18,6 @@ python3 tests/prepare_steel_samples.py
 # Preserve the exact input bank and attribution in the corresponding source ZIP.
 mkdir -p upstream/PLUS-third-party
 cp -a third_party/steel-guitar upstream/PLUS-third-party/
+# Build offline instrument PCM and archive both unmodified banks and notices.
+python3 -B tests/prepare_music_samples.py
+cp -a third_party/music upstream/PLUS-third-party/
