@@ -15,6 +15,39 @@ public class GuitarStrumTest {
         assertEquals(";STRUM: OFF", GuitarStrum.canonicalLine(";STRUM: OFF"));
     }
 
+    @Test public void supportsDirectionalPartialStrokesAndLegacyBassAliases() {
+        String notation = "B B! BD BU TD TU BD! BU! TD! TU!";
+        assertEquals(";STRUM: " + notation,
+                GuitarStrum.canonicalLine(";strum: b b! bd bu td tu bd! bu! td! tu!"));
+        String[] tokens = GuitarStrum.tokens(notation);
+        assertArrayEquals(notation.split(" "), tokens);
+        assertArrayEquals(new String[]{"B", "B́", "B↓", "B↑", "T↓", "T↑",
+                        "B↓́", "B↑́", "T↓́", "T↑́"},
+                GuitarStrum.symbols(notation));
+        for (int i = 0; i < tokens.length; i++) {
+            boolean bass = i == 0 || i == 1 || i == 2 || i == 3 || i == 6 || i == 7;
+            boolean treble = !bass;
+            boolean up = i == 3 || i == 5 || i == 7 || i == 9;
+            boolean accent = i == 1 || i >= 6;
+            assertEquals(tokens[i] + " bass group", bass, GuitarStrum.isBass(tokens[i]));
+            assertEquals(tokens[i] + " treble group", treble, GuitarStrum.isTreble(tokens[i]));
+            assertEquals(tokens[i] + " direction", up, GuitarStrum.isUp(tokens[i]));
+            assertEquals(tokens[i] + " accent", accent, GuitarStrum.isAccented(tokens[i]));
+        }
+        assertNull(GuitarStrum.canonicalLine(";STRUM: D BD!! U"));
+        assertNull(GuitarStrum.canonicalLine(";STRUM: DB"));
+        assertNull(GuitarStrum.canonicalLine(";STRUM: OFF BU"));
+        assertTrue(GuitarStrum.isUp("U"));
+        assertTrue(GuitarStrum.isAccented("D!"));
+        assertFalse(GuitarStrum.isBass("D"));
+        assertFalse(GuitarStrum.isTreble("U"));
+
+        String raw = ";STRUM: B BU TD! TU\n[V1]\n.Am\n Words";
+        GuitarStrum.PreparedLyrics prepared = GuitarStrum.prepareLyrics(raw);
+        assertEquals("B BU TD! TU", prepared.getDefaultPattern());
+        assertEquals("[V1]\n.Am\n Words", prepared.getLyrics());
+    }
+
     @Test public void ordinaryCommentsAndMalformedPatternsAreNotConsumed() {
         assertNull(GuitarStrum.canonicalLine(";Ordinary musician comment"));
         assertNull(GuitarStrum.canonicalLine(";MIDI 0x90"));
@@ -57,6 +90,19 @@ public class GuitarStrumTest {
         assertArrayEquals(new String[]{"B", "↓́", "↑́", "×", "–"}, GuitarStrum.symbols("B D! U! X -"));
         assertEquals("↓ –  ↓ ↑  – ↑  ↓ ↑", GuitarStrum.compact(pattern, "4/4"));
         assertEquals("", GuitarStrum.compact("OFF", "4/4"));
+    }
+
+    @Test public void determinesMetricBeatGroupsFromSlotsAndMeter() {
+        assertEquals(2, GuitarStrum.beatGroupSize("B - BD TU - U D U", "4/4"));
+        assertEquals(4, GuitarStrum.beatGroupSize(
+                "B BU TD TU D U D U B BU TD TU D U D U", "4/4"));
+        assertEquals(3, GuitarStrum.beatGroupSize("B D U B D U B D U", "3/4"));
+        assertEquals(2, GuitarStrum.beatGroupSize("B U D X D U", "3/4"));
+        assertEquals(1, GuitarStrum.beatGroupSize("D U X", "4/4"));
+        assertEquals(2, GuitarStrum.beatGroupSize("B - BD TU - U D U", "invalid"));
+        assertArrayEquals(new String[]{"1", "e", "&", "a", "2", "e", "&", "a",
+                        "3", "e", "&", "a", "4", "e", "&", "a"},
+                GuitarStrum.countLabels("B BU TD TU D U D U B BU TD TU D U D U", "4/4"));
     }
 
 }

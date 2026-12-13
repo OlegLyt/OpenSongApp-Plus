@@ -84,3 +84,7 @@ The instrumentation overlay compares stroke glyphs, typeface, color, size and ho
 ### Lyric-scale independence (Plus 35)
 
 The instrumentation overlay compares the effective size of a lyric in the same song with no cue, hidden metadata, compact rhythm and counted rhythm, using the production 8 sp base font and a measured RelativeLayout test pane. It exercises a short chord table, 24/36 sp rhythm sizes, 8/16 strokes, repeated width changes and manual, width-only and full auto-scaling. The fixed rhythm size and its reserved scroll extent are checked independently.
+
+### Beat groups and partial strums (Plus 36)
+
+Parser tests cover bass and treble directions, legacy B and B!, accents, validation, and written beat grouping. Android bitmap tests compare full/compact rendering, verify alternating backgrounds and circular numbered counts (not subdivisions), and check direction, length and upper/lower placement of strokes. Existing fixed-size and lyric-scale parity checks remain mandatory.

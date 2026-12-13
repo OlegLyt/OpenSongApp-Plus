@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3028901f5..af2137760 100644
+index 3028901f5..d7b4f0956 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3028901f5..af2137760 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 512     // Also change in wear if we need to update that as well
 -        versionName = '7.0.6' // Also change in wear if we need to update that as well
-+        versionCode = 545     // Plus build
-+        versionName = '7.0.6-plus.35' // Plus build
++        versionCode = 546     // Plus build
++        versionName = '7.0.6-plus.36' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -5509,10 +5509,10 @@ index 000000000..5ca7686b5
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrum.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrum.java
 new file mode 100644
-index 000000000..4ef852e28
+index 000000000..ff7fee16e
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrum.java
-@@ -0,0 +1,276 @@
+@@ -0,0 +1,321 @@
 +package com.garethevans.church.opensongtablet.songprocessing;
 +
 +import java.util.ArrayList;
@@ -5552,7 +5552,9 @@ index 000000000..4ef852e28
 +                    .replace("–", "-").replace("—", "-").replace("\u0301", "!");
 +            switch (token) {
 +                case "D": case "U": case "X": case "-": case "B":
++                case "BD": case "BU": case "TD": case "TU":
 +                case "D!": case "U!": case "B!":
++                case "BD!": case "BU!": case "TD!": case "TU!":
 +                    break;
 +                default:
 +                    return null;
@@ -5703,11 +5705,40 @@ index 000000000..4ef852e28
 +        return result;
 +    }
 +
-+    private static String[] tokens(String pattern) {
++    /** Validated canonical stroke tokens, without changing legacy B notation. */
++    public static String[] tokens(String pattern) {
 +        String valid = pattern(PREFIX + pattern);
 +        return valid == null || OFF.equals(valid) ? new String[0] : valid.split(" ");
 +    }
 +
++    public static boolean isAccented(String token) {
++        return token != null && token.endsWith("!");
++    }
++
++    private static String unaccented(String token) {
++        return isAccented(token) ? token.substring(0, token.length() - 1) : token;
++    }
++
++    /** B is the original bass stroke and has the same visual direction as BD. */
++    public static boolean isBass(String token) {
++        String stroke = unaccented(token);
++        return "B".equals(stroke) || "BD".equals(stroke) || "BU".equals(stroke);
++    }
++
++    public static boolean isTreble(String token) {
++        String stroke = unaccented(token);
++        return "TD".equals(stroke) || "TU".equals(stroke);
++    }
++
++    public static boolean isUp(String token) {
++        String stroke = unaccented(token);
++        return "U".equals(stroke) || "BU".equals(stroke) || "TU".equals(stroke);
++    }
++
++    /**
++     * Text fallback for HTML and accessibility. The native renderer uses the
++     * original stroke metadata to draw full- or half-length direction arrows.
++     */
 +    public static String[] symbols(String pattern) {
 +        String[] tokens = tokens(pattern);
 +        for (int i = 0; i < tokens.length; i++) {
@@ -5719,6 +5750,14 @@ index 000000000..4ef852e28
 +                case "D!": tokens[i] = "↓\u0301"; break;
 +                case "U!": tokens[i] = "↑\u0301"; break;
 +                case "B!": tokens[i] = "B\u0301"; break;
++                case "BD": tokens[i] = "B↓"; break;
++                case "BU": tokens[i] = "B↑"; break;
++                case "TD": tokens[i] = "T↓"; break;
++                case "TU": tokens[i] = "T↑"; break;
++                case "BD!": tokens[i] = "B↓\u0301"; break;
++                case "BU!": tokens[i] = "B↑\u0301"; break;
++                case "TD!": tokens[i] = "T↓\u0301"; break;
++                case "TU!": tokens[i] = "T↑\u0301"; break;
 +                default: break;
 +            }
 +        }
@@ -5754,6 +5793,15 @@ index 000000000..4ef852e28
 +        return 0;
 +    }
 +
++    /**
++     * Number of slots in each written beat, for the count row and alternating
++     * beat backgrounds. Ambiguous patterns enumerate every slot as one beat.
++     */
++    public static int beatGroupSize(String pattern, String meter) {
++        int size = subdivisions(tokens(pattern).length, meter);
++        return size == 0 ? 1 : size;
++    }
++
 +    /** Count labels for one bar (1 &, triplets, sixteenths); otherwise enumerate slots. */
 +    public static String[] countLabels(String pattern, String meter) {
 +        int slots = tokens(pattern).length;
@@ -5775,10 +5823,7 @@ index 000000000..4ef852e28
 +    /** Concise, grouped pattern with no count row. Keep pauses as a timing cue. */
 +    public static String compact(String pattern, String meter) {
 +        String[] glyphs = symbols(pattern);
-+        int subdivisions = subdivisions(glyphs.length, meter);
-+        if (subdivisions == 0) {
-+            subdivisions = 1;
-+        }
++        int subdivisions = beatGroupSize(pattern, meter);
 +        StringBuilder output = new StringBuilder();
 +        for (int i = 0; i < glyphs.length; i++) {
 +            if (i > 0) {
@@ -5791,14 +5836,17 @@ index 000000000..4ef852e28
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumView.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumView.java
 new file mode 100644
-index 000000000..7fd26b1b3
+index 000000000..16f83865d
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumView.java
-@@ -0,0 +1,131 @@
+@@ -0,0 +1,275 @@
 +package com.garethevans.church.opensongtablet.songprocessing;
 +
 +import android.content.Context;
++import android.graphics.Canvas;
 +import android.graphics.Color;
++import android.graphics.Paint;
++import android.graphics.Path;
 +import android.graphics.Typeface;
 +import android.graphics.drawable.GradientDrawable;
 +import android.os.Build;
@@ -5808,6 +5856,9 @@ index 000000000..7fd26b1b3
 +import android.widget.LinearLayout;
 +import android.widget.TextView;
 +
++import androidx.appcompat.widget.AppCompatTextView;
++import androidx.core.graphics.ColorUtils;
++
 +import java.util.Locale;
 +
 +/** Shared strum renderer for song layout and the display-settings preview. */
@@ -5815,6 +5866,7 @@ index 000000000..7fd26b1b3
 +    public static final String TAG = "guitarStrum";
 +    public static final String LABEL_TAG = "guitarStrumCount";
 +    public static final String SYMBOL_TAG = "guitarStrumSymbol";
++    public static final String BEAT_TAG = "guitarStrumBeat";
 +
 +    private GuitarStrumView() {}
 +
@@ -5828,6 +5880,7 @@ index 000000000..7fd26b1b3
 +    public static View create(Context c, String pattern, String timeSig, String mode,
 +                              int sizeSp, int color, int backgroundColor, int availableWidthPx) {
 +        String[] symbols = GuitarStrum.symbols(pattern);
++        String[] tokens = GuitarStrum.tokens(pattern);
 +        if ("off".equals(mode) || symbols.length == 0) {
 +            return null;
 +        }
@@ -5842,16 +5895,22 @@ index 000000000..7fd26b1b3
 +        container.setClipChildren(false);
 +        container.setClipToPadding(false);
 +
-+        GradientDrawable background = new GradientDrawable();
-+        background.setColor(blend(backgroundColor, color, 0.10f));
-+        background.setCornerRadius(dp(c, 4));
-+        container.setBackground(background);
++        // Neutral highlights, derived from the song background, rather than
++        // from the user-selected stroke color (also works in light themes).
++        int neutral = ColorUtils.calculateLuminance(backgroundColor | 0xff000000) > 0.5
++                ? Color.BLACK : Color.WHITE;
++        int[] beatColors = {
++                blend(backgroundColor, neutral, 0.13f),
++                blend(backgroundColor, neutral, 0.05f)
++        };
++        container.setBackground(rounded(backgroundColor, dp(c, 4)));
 +        container.setPadding(dp(c, 4), dp(c, 2), dp(c, 4), dp(c, 2));
 +
-+        // Both display modes use the full-mode glyphs, colors and fixed slot widths.
-+        // Toggling the count changes only the label visibility, not the rhythm itself.
++        // A single rhythm grid is used in both modes. Counting only adds the
++        // label row, not a different stroke rendering or a different beat grid.
 +        boolean showCount = "full".equals(mode);
 +        String[] labels = GuitarStrum.countLabels(pattern, timeSig);
++        int groupSize = GuitarStrum.beatGroupSize(pattern, timeSig);
 +        Locale locale;
 +        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
 +            locale = c.getResources().getConfiguration().getLocales().get(0);
@@ -5861,35 +5920,83 @@ index 000000000..7fd26b1b3
 +        boolean ukrainian = locale != null && "uk".equals(locale.getLanguage());
 +        int labelColor = blend(backgroundColor, color, 0.72f);
 +        int pauseColor = blend(backgroundColor, color, 0.56f);
++        int numberColor = ColorUtils.calculateLuminance(color | 0xff000000) > 0.179
++                ? Color.BLACK : Color.WHITE;
 +        StringBuilder description = new StringBuilder();
-+        int slotWidth = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
-+                size * 1.25f, c.getResources().getDisplayMetrics()));
++        int slotWidth = Math.max(1, Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
++                size * 1.25f, c.getResources().getDisplayMetrics())));
++        int countSizeSp = Math.max(10, Math.round(size * 0.5f));
++        int countDiameter = Math.min(slotWidth, Math.max(1, Math.round(
++                TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, countSizeSp * 1.6f,
++                        c.getResources().getDisplayMetrics()))));
 +
 +        int contentWidth = Math.max(1, availableWidthPx - container.getPaddingLeft()
 +                - container.getPaddingRight());
-+        int slotsPerRow = Math.max(1, Math.min(8, contentWidth / Math.max(1, slotWidth)));
++        int slotsPerRow = Math.max(1, Math.min(8, contentWidth / slotWidth));
++        // Keep the whole rhythmic beat together whenever a row can hold it.
++        // In a very narrow lane, split it without changing the beat color or
++        // repeating its numbered count.
++        if (slotsPerRow >= groupSize) {
++            slotsPerRow = (slotsPerRow / groupSize) * groupSize;
++        }
 +        for (int start = 0; start < symbols.length; start += slotsPerRow) {
++            int rowEnd = Math.min(symbols.length, start + slotsPerRow);
 +            LinearLayout row = new LinearLayout(c);
 +            row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
 +            row.setOrientation(LinearLayout.HORIZONTAL);
-+            for (int i = start; i < symbols.length && i < start + slotsPerRow; i++) {
++            row.setClipChildren(false);
++            row.setClipToPadding(false);
++            LinearLayout beat = null;
++            for (int i = start; i < rowEnd; i++) {
++                boolean mainBeat = i % groupSize == 0;
++                if (beat == null || mainBeat) {
++                    // If wrapped in the middle of a beat, retain its parity
++                    // based on its index in the original bar, not in the row.
++                    beat = new LinearLayout(c);
++                    beat.setTag(BEAT_TAG);
++                    beat.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
++                    beat.setOrientation(LinearLayout.HORIZONTAL);
++                    beat.setBackground(rounded(beatColors[(i / groupSize) % 2], dp(c, 4)));
++                    row.addView(beat, new LinearLayout.LayoutParams(
++                            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
++                }
 +                LinearLayout column = new LinearLayout(c);
 +                column.setOrientation(LinearLayout.VERTICAL);
 +                column.setGravity(Gravity.CENTER);
 +                column.setLayoutParams(new LinearLayout.LayoutParams(slotWidth, LinearLayout.LayoutParams.WRAP_CONTENT));
-+                TextView label = text(c, Math.max(10, Math.round(size * 0.5f)), labelColor, Typeface.DEFAULT);
++
 +                String count = ukrainian && "&".equals(labels[i]) ? "і" : labels[i];
++                TextView label = new TextView(c);
++                styleText(label, countSizeSp, mainBeat ? numberColor : labelColor,
++                        mainBeat ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
++                label.setIncludeFontPadding(false);
 +                label.setTag(LABEL_TAG);
 +                label.setText(count);
 +                label.setVisibility(showCount ? View.VISIBLE : View.GONE);
-+                column.addView(label, new LinearLayout.LayoutParams(
-+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-+                TextView symbol = text(c, size, "–".equals(symbols[i]) ? pauseColor : color, Typeface.DEFAULT);
++                if (mainBeat) {
++                    GradientDrawable circle = new GradientDrawable();
++                    circle.setShape(GradientDrawable.OVAL);
++                    circle.setColor(color);
++                    label.setBackground(circle);
++                }
++                int labelWidth = mainBeat ? countDiameter : slotWidth;
++                // Long syllables, e.g. a triplet count, must fit in a narrow
++                // slot without wrapping or increasing the number-row height.
++                float measuredLabel = label.getPaint().measureText(count);
++                if (measuredLabel > labelWidth - 2 && measuredLabel > 0) {
++                    label.setTextSize(TypedValue.COMPLEX_UNIT_PX,
++                            label.getTextSize() * Math.max(1, labelWidth - 2) / measuredLabel);
++                }
++                column.addView(label, new LinearLayout.LayoutParams(labelWidth, countDiameter));
++
++                TextView symbol = new StrokeView(c, tokens[i]);
++                styleText(symbol, size, "–".equals(symbols[i]) ? pauseColor : color, Typeface.DEFAULT);
 +                symbol.setTag(SYMBOL_TAG);
 +                symbol.setText(symbols[i]);
 +                column.addView(symbol, new LinearLayout.LayoutParams(
-+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-+                row.addView(column);
++                        LinearLayout.LayoutParams.MATCH_PARENT, slotWidth));
++                beat.addView(column);
++
 +                if (description.length() > 0) {
 +                    description.append(' ');
 +                }
@@ -5904,15 +6011,97 @@ index 000000000..7fd26b1b3
 +        return container;
 +    }
 +
-+    private static TextView text(Context c, int size, int color, Typeface typeface) {
-+        TextView view = new TextView(c);
++    private static GradientDrawable rounded(int color, int radius) {
++        GradientDrawable drawable = new GradientDrawable();
++        drawable.setColor(color);
++        drawable.setCornerRadius(radius);
++        return drawable;
++    }
++
++    private static void styleText(TextView view, int size, int color, Typeface typeface) {
 +        view.setTextDirection(View.TEXT_DIRECTION_LTR);
 +        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
 +        view.setTextColor(color);
 +        view.setTypeface(typeface);
 +        view.setGravity(Gravity.CENTER);
++        view.setSingleLine(true);
++        view.setHorizontallyScrolling(false);
 +        view.setIncludeFontPadding(true);
-+        return view;
++    }
++
++    /**
++     * Paint the same directed stroke in every font and on every device.
++     * All full and partial arrows occupy the same TextView slot at the chosen
++     * sp size. Keeping its text also preserves the accessible text fallback.
++     */
++    private static final class StrokeView extends AppCompatTextView {
++        private final String token;
++        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Path path = new Path();
++
++        StrokeView(Context context, String token) {
++            super(context);
++            this.token = token;
++            paint.setStyle(Paint.Style.STROKE);
++            paint.setStrokeCap(Paint.Cap.ROUND);
++            paint.setStrokeJoin(Paint.Join.ROUND);
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            float stroke = Math.max(1f, getTextSize() * 0.085f);
++            float em = Math.max(0f, Math.min(getTextSize(),
++                    Math.min(getWidth() - stroke, getHeight() - stroke)));
++            if (em <= 0f) {
++                return;
++            }
++            float cx = getWidth() * 0.5f;
++            float cy = getHeight() * 0.5f;
++            paint.setColor(getCurrentTextColor());
++            paint.setStrokeWidth(stroke);
++            path.reset();
++
++            if ("-".equals(token)) {
++                canvas.drawLine(cx - em * 0.21f, cy, cx + em * 0.21f, cy, paint);
++                return;
++            }
++            if ("X".equals(token)) {
++                float dx = em * 0.23f;
++                canvas.drawLine(cx - dx, cy - dx, cx + dx, cy + dx, paint);
++                canvas.drawLine(cx - dx, cy + dx, cx + dx, cy - dx, paint);
++                return;
++            }
++
++            boolean bass = GuitarStrum.isBass(token);
++            boolean treble = GuitarStrum.isTreble(token);
++            boolean up = GuitarStrum.isUp(token);
++            boolean partial = bass || treble;
++            float top = cy - em * 0.46f;
++            float bottom = cy + em * 0.46f;
++            if (bass) {
++                bottom = cy - em * 0.04f;
++            } else if (treble) {
++                top = cy + em * 0.04f;
++            }
++            float tip = up ? top : bottom;
++            float tail = up ? bottom : top;
++            float head = (partial ? 0.16f : 0.20f) * em;
++            float back = up ? tip + head : tip - head;
++
++            path.moveTo(cx, tail);
++            path.lineTo(cx, tip);
++            path.moveTo(cx - head, back);
++            path.lineTo(cx, tip);
++            path.lineTo(cx + head, back);
++            canvas.drawPath(path, paint);
++
++            if (GuitarStrum.isAccented(token)) {
++                // An acute accent beside the arrow retains the previous
++                // notation for accentuated strokes without shifting the cue.
++                canvas.drawLine(cx + em * 0.29f, top + em * 0.11f,
++                        cx + em * 0.40f, top, paint);
++            }
++        }
 +    }
 +
 +    private static int dp(Context c, int value) {
@@ -9948,7 +10137,7 @@ index 000000000..b0db6529f
 +</resources>
 diff --git a/app/src/main/res/values-ru/plus_strum_editor.xml b/app/src/main/res/values-ru/plus_strum_editor.xml
 new file mode 100644
-index 000000000..2b2f4f74a
+index 000000000..4ad6925aa
 --- /dev/null
 +++ b/app/src/main/res/values-ru/plus_strum_editor.xml
 @@ -0,0 +1,8 @@
@@ -9956,7 +10145,7 @@ index 000000000..2b2f4f74a
 +<resources>
 +    <string name="plus_strum_insert">Добавить гитарный бой</string>
 +    <string name="plus_strum_insert_summary">Вставить ритмический рисунок в позицию курсора</string>
-+    <string name="plus_strum_insert_help">D — удар вниз, U — вверх, X — приглушённый удар, B — удар по басовой струне, - — пропуск удара. Добавьте ! для акцента (D!, U!, B!). OFF отменяет текущий бой. Вставьте перед первым разделом для всей песни или внутри раздела, чтобы изменить бой.</string>
++    <string name="plus_strum_insert_help">D — удар вниз, U — вверх, X — приглушённый удар, - — пропуск удара. BD или B — удар вниз по басовым струнам, BU — вверх по басовым, TD — вниз по высоким, TU — вверх по высоким струнам. Добавьте ! для акцента (D!, BD!, TU!). OFF отменяет текущий бой. Вставьте перед первым разделом для всей песни или внутри раздела, чтобы изменить бой.</string>
 +    <string name="plus_strum_insert_invalid">Введите обозначения ударов через пробел или OFF.</string>
 +    <string name="plus_strum_whole_song">Применить ко всей песне</string>
 +</resources>
@@ -10183,7 +10372,7 @@ index 000000000..926bb8c34
 +</resources>
 diff --git a/app/src/main/res/values-uk/plus_strum_editor.xml b/app/src/main/res/values-uk/plus_strum_editor.xml
 new file mode 100644
-index 000000000..b9530f169
+index 000000000..aae21448a
 --- /dev/null
 +++ b/app/src/main/res/values-uk/plus_strum_editor.xml
 @@ -0,0 +1,8 @@
@@ -10191,7 +10380,7 @@ index 000000000..b9530f169
 +<resources>
 +    <string name="plus_strum_insert">Додати гітарний бій</string>
 +    <string name="plus_strum_insert_summary">Вставити ритмічний малюнок у позиції курсора</string>
-+    <string name="plus_strum_insert_help">D — удар униз, U — угору, X — приглушений удар, B — удар по басовій струні, - — пропуск удару. Додайте ! для акценту (D!, U!, B!). OFF скасовує поточний бій. Вставте перед першим розділом для всієї пісні або в межах розділу, щоб змінити бій.</string>
++    <string name="plus_strum_insert_help">D — удар униз, U — угору, X — приглушений удар, - — пропуск удару. BD або B — удар униз по басових струнах, BU — угору по басових, TD — униз по високих, TU — угору по високих струнах. Додайте ! для акценту (D!, BD!, TU!). OFF скасовує поточний бій. Вставте перед першим розділом для всієї пісні або в межах розділу, щоб змінити бій.</string>
 +    <string name="plus_strum_insert_invalid">Введіть позначення ударів через пробіл або OFF.</string>
 +    <string name="plus_strum_whole_song">Застосувати до всієї пісні</string>
 +</resources>
@@ -12884,7 +13073,7 @@ index 000000000..79217688e
 +</resources>
 diff --git a/app/src/main/res/values/plus_strum_editor.xml b/app/src/main/res/values/plus_strum_editor.xml
 new file mode 100644
-index 000000000..961cd89bd
+index 000000000..2ef2b43e2
 --- /dev/null
 +++ b/app/src/main/res/values/plus_strum_editor.xml
 @@ -0,0 +1,9 @@
@@ -12893,7 +13082,7 @@ index 000000000..961cd89bd
 +    <!-- English fallback for locales not yet translated; Ukrainian is checked in CI. -->
 +    <string tools:ignore="MissingTranslation" name="plus_strum_insert">Insert guitar strum</string>
 +    <string tools:ignore="MissingTranslation" name="plus_strum_insert_summary">Add a strumming pattern at the cursor</string>
-+    <string tools:ignore="MissingTranslation" name="plus_strum_insert_help">D = down, U = up, X = muted, B = bass, - = no stroke. Add ! for an accent (D!, U!, B!). OFF clears the current pattern. Place before the first section to apply to the whole song, or inside a section to change it.</string>
++    <string tools:ignore="MissingTranslation" name="plus_strum_insert_help">D = down, U = up, X = muted, - = no stroke. BD or B = bass strings down, BU = bass strings up, TD = treble strings down, TU = treble strings up. Add ! for an accent (D!, BD!, TU!). OFF clears the current pattern. Place before the first section to apply to the whole song, or inside a section to change it.</string>
 +    <string tools:ignore="MissingTranslation" name="plus_strum_insert_invalid">Enter valid space-separated strokes or OFF.</string>
 +    <string tools:ignore="MissingTranslation" name="plus_strum_whole_song">Apply to entire song</string>
 +</resources>

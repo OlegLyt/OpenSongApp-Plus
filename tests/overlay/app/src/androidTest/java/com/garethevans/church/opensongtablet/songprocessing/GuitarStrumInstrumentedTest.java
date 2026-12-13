@@ -2,6 +2,11 @@ package com.garethevans.church.opensongtablet.songprocessing;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
@@ -108,7 +113,7 @@ public class GuitarStrumInstrumentedTest {
     @Test public void rhythmCountToggleKeepsEveryStrokeAndOnlyHidesCounts() throws Exception {
         BoundedMainActivity.onMain(() -> {
             Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-            String pattern = "D - U X B D! U! D U - B X D U - D";
+            String pattern = "D - U X B D! U! D BD BU B! TD TU TD! BU! U";
             for (int size : new int[]{14, 24, 36}) {
                 // A narrow physical column forces wrapping even on a large emulator.
                 int availableWidth = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
@@ -152,6 +157,224 @@ public class GuitarStrumInstrumentedTest {
                 assertEquals(compact.getMeasuredWidth(), full.getMeasuredWidth());
                 assertTrue("Only the count rows should increase the height",
                         full.getMeasuredHeight() > compact.getMeasuredHeight());
+            }
+            return null;
+        });
+    }
+
+    private static void collectTaggedViews(View root, String tag, List<View> result) {
+        if (tag.equals(root.getTag())) result.add(root);
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectTaggedViews(group.getChildAt(i), tag, result);
+            }
+        }
+    }
+
+    private static List<View> taggedViews(View root, String tag) {
+        List<View> result = new ArrayList<>();
+        collectTaggedViews(root, tag, result);
+        return result;
+    }
+
+    /** Rasterize a real, laid-out view without its parent's background or transform. */
+    private static Bitmap renderView(View view) {
+        assertTrue("Rendered view must have nonempty bounds", view.getWidth() > 0 && view.getHeight() > 0);
+        Bitmap bitmap = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+        view.draw(new Canvas(bitmap));
+        return bitmap;
+    }
+
+    private static Bitmap renderBackground(View view) {
+        Drawable background = view.getBackground();
+        assertNotNull("Expected a beat or count marker background", background);
+        Bitmap bitmap = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+        Rect previousBounds = new Rect(background.getBounds());
+        background.setBounds(0, 0, bitmap.getWidth(), bitmap.getHeight());
+        background.draw(new Canvas(bitmap));
+        background.setBounds(previousBounds);
+        return bitmap;
+    }
+
+    private static int backgroundCenterColor(View view) {
+        Bitmap bitmap = renderBackground(view);
+        try {
+            return bitmap.getPixel(bitmap.getWidth() / 2, bitmap.getHeight() / 2);
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
+    private static void assertCircularMarker(View label) {
+        Bitmap bitmap = renderBackground(label);
+        try {
+            int w = bitmap.getWidth(), h = bitmap.getHeight();
+            assertEquals("Numbered beats must have circular rather than stretched backgrounds", w, h, 1);
+            assertTrue("Circle fill must be visible", Color.alpha(bitmap.getPixel(w / 2, h / 2)) > 127);
+            assertTrue("Circle must not fill a rectangular corner", Color.alpha(bitmap.getPixel(0, 0)) < 127);
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
+    private static int widthOfStrokeRow(Bitmap image, int y) {
+        int left = image.getWidth(), right = -1;
+        for (int x = 0; x < image.getWidth(); x++) {
+            if (Color.alpha(image.getPixel(x, y)) > 127) {
+                left = Math.min(left, x);
+                right = Math.max(right, x);
+            }
+        }
+        return Math.max(0, right - left + 1);
+    }
+
+    private static Rect inkBounds(Bitmap image) {
+        int x0 = image.getWidth(), y0 = image.getHeight(), x1 = -1, y1 = -1;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if (Color.alpha(image.getPixel(x, y)) > 127) {
+                    x0 = Math.min(x0, x);
+                    y0 = Math.min(y0, y);
+                    x1 = Math.max(x1, x);
+                    y1 = Math.max(y1, y);
+                }
+            }
+        }
+        assertTrue("Stroke must actually be drawn", x1 >= x0 && y1 >= y0);
+        return new Rect(x0, y0, x1 + 1, y1 + 1);
+    }
+
+    private static void assertArrowDirection(Bitmap image, Rect ink, boolean up) {
+        int topSpan = 0, bottomSpan = 0;
+        int mid = ink.centerY();
+        for (int y = ink.top; y < mid; y++) topSpan = Math.max(topSpan, widthOfStrokeRow(image, y));
+        for (int y = mid; y < ink.bottom; y++) bottomSpan = Math.max(bottomSpan, widthOfStrokeRow(image, y));
+        if (up) {
+            assertTrue("Upstroke head must be in the upper end of its arrow", topSpan > bottomSpan);
+        } else {
+            assertTrue("Downstroke head must be in the lower end of its arrow", bottomSpan > topSpan);
+        }
+    }
+
+    @Test public void backgroundGroupsFollowBeatsAndOnlyNumberedLabelsHaveCircles() throws Exception {
+        BoundedMainActivity.onMain(() -> {
+            Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+            // The renderer must group two eighth slots or four sixteenth slots,
+            // not color each individual stroke independently of the meter.
+            String[] patterns = {
+                    "D - D U - U D U",
+                    "BD BU TD TU D U D U BD BU TD TU D U D U",
+                    "D U D U D U"
+            };
+            String[] meters = {"4/4", "4/4", "3/4"};
+            int[] groupSizes = {2, 4, 2};
+            int[] groupsExpected = {4, 4, 3};
+            for (int k = 0; k < patterns.length; k++) {
+                int size = 24;
+                int width = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
+                        size * 24f, context.getResources().getDisplayMetrics()));
+                View full = GuitarStrumView.create(context, patterns[k], meters[k], "full",
+                        size, 0xffe7ad36, 0xff202124, width);
+                View compact = GuitarStrumView.create(context, patterns[k], meters[k], "compact",
+                        size, 0xffe7ad36, 0xff202124, width);
+                assertNotNull(full);
+                assertNotNull(compact);
+                measureAndLayout(full, width);
+                measureAndLayout(compact, width);
+                List<View> fullGroups = taggedViews(full, GuitarStrumView.BEAT_TAG);
+                List<View> compactGroups = taggedViews(compact, GuitarStrumView.BEAT_TAG);
+                assertEquals(groupsExpected[k], fullGroups.size());
+                assertEquals(fullGroups.size(), compactGroups.size());
+                int firstColor = backgroundCenterColor(fullGroups.get(0));
+                int secondColor = backgroundCenterColor(fullGroups.get(1));
+                assertNotEquals("Adjacent beats must use visibly different fills", firstColor, secondColor);
+                for (int beat = 0; beat < fullGroups.size(); beat++) {
+                    View group = fullGroups.get(beat), compactGroup = compactGroups.get(beat);
+                    int expected = beat % 2 == 0 ? firstColor : secondColor;
+                    assertEquals(expected, backgroundCenterColor(group));
+                    assertEquals(expected, backgroundCenterColor(compactGroup));
+                    assertEquals("Hiding counts must not change beat group width",
+                            group.getMeasuredWidth(), compactGroup.getMeasuredWidth());
+                    List<TextView> counts = taggedTextViews(group, GuitarStrumView.LABEL_TAG);
+                    List<TextView> strokes = taggedTextViews(group, GuitarStrumView.SYMBOL_TAG);
+                    List<TextView> hidden = taggedTextViews(compactGroup, GuitarStrumView.LABEL_TAG);
+                    assertEquals(groupSizes[k], counts.size());
+                    assertEquals(groupSizes[k], strokes.size());
+                    assertEquals(groupSizes[k], hidden.size());
+                    for (int slot = 0; slot < counts.size(); slot++) {
+                        if (slot == 0) {
+                            assertEquals(Integer.toString(beat + 1), counts.get(slot).getText().toString());
+                            assertCircularMarker(counts.get(slot));
+                        } else {
+                            assertNull("Subdivision labels must not be circled", counts.get(slot).getBackground());
+                        }
+                        assertEquals(View.VISIBLE, counts.get(slot).getVisibility());
+                        assertEquals(View.GONE, hidden.get(slot).getVisibility());
+                    }
+                }
+            }
+            return null;
+        });
+    }
+
+    @Test public void lowAndHighStringArrowsAreDrawnInTheirOwnHalfWithoutChangingStrokeSlots() throws Exception {
+        BoundedMainActivity.onMain(() -> {
+            Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+            String pattern = "D U BD BU TD TU B B!";
+            int width = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
+                    36f * 16f, context.getResources().getDisplayMetrics()));
+            View full = GuitarStrumView.create(context, pattern, "4/4", "full",
+                    36, 0xffe7ad36, 0xff202124, width);
+            View compact = GuitarStrumView.create(context, pattern, "4/4", "compact",
+                    36, 0xffe7ad36, 0xff202124, width);
+            assertNotNull(full);
+            assertNotNull(compact);
+            measureAndLayout(full, width);
+            measureAndLayout(compact, width);
+            List<TextView> shown = taggedTextViews(full, GuitarStrumView.SYMBOL_TAG);
+            List<TextView> hidden = taggedTextViews(compact, GuitarStrumView.SYMBOL_TAG);
+            assertEquals(8, shown.size());
+            assertEquals(shown.size(), hidden.size());
+            Rect[] inks = new Rect[shown.size()];
+            for (int i = 0; i < shown.size(); i++) {
+                Bitmap image = renderView(shown.get(i));
+                Bitmap compactImage = renderView(hidden.get(i));
+                try {
+                    assertEquals(shown.get(0).getMeasuredWidth(), shown.get(i).getMeasuredWidth());
+                    assertEquals(shown.get(0).getMeasuredHeight(), shown.get(i).getMeasuredHeight());
+                    assertEquals("Toggling the count must not alter actual arrow drawing",
+                            image.getWidth(), compactImage.getWidth());
+                    assertTrue("Full and compact strokes must render identically", image.sameAs(compactImage));
+                    inks[i] = inkBounds(image);
+                    if (i < 7) assertArrowDirection(image, inks[i], i == 1 || i == 3 || i == 5);
+                } finally {
+                    image.recycle();
+                    compactImage.recycle();
+                }
+            }
+            for (int i : new int[]{2, 3, 4, 5, 6}) {
+                assertTrue("A partial stroke must be visibly shorter than a full stroke",
+                        inks[i].height() * 4 < inks[0].height() * 3);
+            }
+            int centerY = shown.get(0).getMeasuredHeight() / 2;
+            for (int i : new int[]{2, 3, 6}) {
+                assertTrue("Bass-only arrows must occupy the upper half", inks[i].centerY() < centerY);
+            }
+            for (int i : new int[]{4, 5}) {
+                assertTrue("Treble-only arrows must occupy the lower half", inks[i].centerY() > centerY);
+            }
+            assertEquals("Legacy B must remain the same bass downstroke as BD", inks[2], inks[6]);
+            Bitmap bass = renderView(shown.get(2));
+            Bitmap legacy = renderView(shown.get(6));
+            Bitmap accented = renderView(shown.get(7));
+            try {
+                assertTrue("Legacy B shares the bass-down arrow drawing", bass.sameAs(legacy));
+                assertFalse("Legacy B! retains a visible accent", bass.sameAs(accented));
+            } finally {
+                bass.recycle();
+                legacy.recycle();
+                accented.recycle();
             }
             return null;
         });
@@ -620,7 +843,7 @@ public class GuitarStrumInstrumentedTest {
 
                     // The editor may switch between OpenSong and ChordPro; markers
                     // must survive the same conversion as ordinary comments.
-                    String source = DEFAULT + "\n[V1]\n Ordinary words\n;STRUM: B D! U!\n More words\n;Extra comment";
+                    String source = DEFAULT + "\n[V1]\n Ordinary words\n;STRUM: B B! BD BU TD TU BD! BU! TD! TU!\n More words\n;Extra comment";
                     ConvertChoPro converter = activity.getConvertChoPro();
                     String chordPro = converter.fromOpenSongToChordPro(source);
                     String roundTrip = converter.convertChoProToOpenSong(new Song(), chordPro).getLyrics();
@@ -631,7 +854,7 @@ public class GuitarStrumInstrumentedTest {
                     }
                     assertEquals(2, roundTripMarkers.size());
                     assertEquals(DEFAULT, roundTripMarkers.get(0));
-                    assertEquals(";STRUM: B D! U!", roundTripMarkers.get(1));
+                    assertEquals(";STRUM: B B! BD BU TD TU BD! BU! TD! TU!", roundTripMarkers.get(1));
                     assertEquals("D - D U - U D U", GuitarStrum.prepareLyrics(roundTrip).getDefaultPattern());
                     assertTrue(roundTrip.contains("Extra comment"));
                 } finally {
