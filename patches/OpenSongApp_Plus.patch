@@ -2398,7 +2398,7 @@ index 000000000..d284840ac
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 new file mode 100644
-index 000000000..4e5be83ac
+index 000000000..0a812e9e7
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 @@ -0,0 +1,460 @@
@@ -2734,7 +2734,7 @@ index 000000000..4e5be83ac
 +        int fill=androidx.core.graphics.ColorUtils.compositeColors(androidx.core.graphics.ColorUtils.setAlphaComponent(color,24),surface);
 +        button.setColorFilter(color);
 +        button.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-+        button.setSupportBackgroundTintList(null);
++        androidx.core.view.ViewCompat.setBackgroundTintList(button,null);
 +        GradientDrawable circle=new GradientDrawable();
 +        circle.setShape(GradientDrawable.OVAL);
 +        circle.setColor(fill);
