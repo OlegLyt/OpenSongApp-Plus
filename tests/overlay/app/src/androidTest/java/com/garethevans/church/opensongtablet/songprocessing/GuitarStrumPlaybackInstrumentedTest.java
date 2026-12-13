@@ -432,6 +432,184 @@ public class GuitarStrumPlaybackInstrumentedTest {
         }
     }
 
+    private static List<TextView> taggedText(View root, String tag) {
+        List<TextView> found = new ArrayList<>();
+        collectTaggedText(root, tag, found);
+        return found;
+    }
+
+    private static void collectTaggedText(View root, String tag, List<TextView> result) {
+        if (root instanceof TextView && tag.equals(root.getTag())) result.add((TextView) root);
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectTaggedText(group.getChildAt(i), tag, result);
+            }
+        }
+    }
+
+    /** Compare laid-out stroke cells, not only the width of their wrapper. */
+    private static List<Integer> fittedPopupGeometry(View root, String pattern, String mode) {
+        View board = root.findViewWithTag(ChordTapPopup.FRETBOARD_TAG);
+        View rhythm = root.findViewWithTag(GuitarStrumView.TAG);
+        assertNotNull("Production fretboard", board);
+        assertNotNull("Production popup rhythm grid", rhythm);
+        int[] boardXY = new int[2];
+        board.getLocationOnScreen(boardXY);
+        // The horizontal fretboard strings are drawn from .22w to .95w.
+        int gridLeft = boardXY[0] + Math.round(board.getWidth() * .22f);
+        int gridRight = boardXY[0] + Math.round(board.getWidth() * .95f);
+        assertTrue(gridRight > gridLeft);
+        assertEquals(String.join(" ", GuitarStrum.symbols(pattern)), collectSymbols(rhythm));
+        List<TextView> symbols = taggedText(rhythm, GuitarStrumView.SYMBOL_TAG);
+        List<TextView> labels = taggedText(rhythm, GuitarStrumView.LABEL_TAG);
+        assertEquals(symbols.size(), labels.size());
+        assertEquals(GuitarStrum.tokens(pattern).length, symbols.size());
+        for (TextView label : labels) {
+            assertEquals("Only full mode shows the count row",
+                    "full".equals(mode) ? View.VISIBLE : View.GONE, label.getVisibility());
+        }
+
+        List<Integer> signature = new ArrayList<>();
+        signature.add(board.getWidth());
+        int previousY = Integer.MIN_VALUE, previousRight = gridLeft;
+        int firstY = 0, rows = 0, rowSlots = 0, minWidth = Integer.MAX_VALUE, maxWidth = 0;
+        for (TextView symbol : symbols) {
+            int[] xy = new int[2];
+            symbol.getLocationOnScreen(xy);
+            assertTrue("Each stroke has nonempty dimensions", symbol.getWidth() > 0 && symbol.getHeight() > 0);
+            assertTrue("Each stroke uses a positive glyph size", symbol.getTextSize() > 0);
+            if (xy[1] != previousY) {
+                if (rows > 0) {
+                    assertEquals("Each row reaches the last fret", gridRight, previousRight, 1);
+                    assertTrue("Stroke cells are evenly distributed", maxWidth - minWidth <= 1);
+                } else {
+                    firstY = xy[1];
+                }
+                assertEquals("Each row begins at the first fret", gridLeft, xy[0], 1);
+                assertTrue("New rows move down the grid", xy[1] > previousY);
+                previousY = xy[1];
+                previousRight = xy[0];
+                rowSlots = 0;
+                minWidth = Integer.MAX_VALUE;
+                maxWidth = 0;
+                rows++;
+            }
+            assertEquals("Adjacent cells must not overlap or leave a gap", previousRight, xy[0]);
+            previousRight = xy[0] + symbol.getWidth();
+            minWidth = Math.min(minWidth, symbol.getWidth());
+            maxWidth = Math.max(maxWidth, symbol.getWidth());
+            assertTrue("No row has more than eight slots", ++rowSlots <= 8);
+            signature.add(xy[0] - gridLeft);
+            signature.add(xy[1] - firstY);
+            signature.add(symbol.getWidth());
+            signature.add(symbol.getHeight());
+            signature.add(Float.floatToIntBits(symbol.getTextSize()));
+        }
+        assertEquals("Last row reaches the last fret", gridRight, previousRight, 1);
+        assertTrue("Last row cells are evenly distributed", maxWidth - minWidth <= 1);
+        assertEquals("Eight slots fit per row on the test popup", (symbols.size() + 7) / 8, rows);
+        return signature;
+    }
+
+    @Test public void popupRhythmFitsFretboardAndIgnoresSongStrokeSize() throws Exception {
+        SharedPreferences raw = prefs();
+        Map<String, ?> snapshot = new HashMap<>(raw.getAll());
+        AtomicReference<Dialog> dialog = new AtomicReference<>();
+        AtomicReference<TextView> chordRef = new AtomicReference<>();
+        AtomicReference<Song> old = new AtomicReference<>();
+        AtomicReference<String> oldMode = new AtomicReference<>();
+        AtomicReference<Boolean> oldOrder = new AtomicReference<>();
+        try (BoundedMainActivity scenario = BoundedMainActivity.launch()) {
+            try {
+                scenario.onActivity(activity -> {
+                    old.set(activity.getSong());
+                    oldMode.set(activity.getMode());
+                    oldOrder.set(activity.getPresenterSettings().getUsePresentationOrder());
+                    activity.setMode(activity.modePerformanceString());
+                    activity.getPresenterSettings().setUsePresentationOrder(false);
+                });
+                String[][] cases = {{CHORUS, "compact"}, {CHORUS, "full"},
+                        {"D - U X BD BU TD TU D! - U! X BD! BU! TD! TU!", "full"}};
+                for (String[] test : cases) {
+                    String pattern = test[0], mode = test[1];
+                    List<Integer> smallPopup = null;
+                    for (int size : new int[]{14, 36}) {
+                        scenario.onActivity(activity -> {
+                            enable(raw, mode);
+                            assertTrue(raw.edit().putInt("plusStrumSizeSp", size).commit());
+                            Song fixture = song(";STRUM: " + pattern + "\n[V1]\n.Am\n Verse", "");
+                            activity.setSong(fixture);
+                            ProcessSong processor = activity.getProcessSong();
+                            processor.updateProcessingPreferences();
+                            List<View> sections = processor.setSongInLayout(fixture, false, false);
+                            assertChordContexts(sections, new String[]{"Am"}, new String[]{pattern});
+                            List<FixedStrumLayout> blocks = cues(sections);
+                            assertEquals(1, blocks.size());
+                            List<TextView> songSymbols = taggedText(blocks.get(0), GuitarStrumView.SYMBOL_TAG);
+                            assertEquals(GuitarStrum.tokens(pattern).length, songSymbols.size());
+                            float songSizePx = android.util.TypedValue.applyDimension(
+                                    android.util.TypedValue.COMPLEX_UNIT_SP, size,
+                                    activity.getResources().getDisplayMetrics());
+                            for (TextView stroke : songSymbols) {
+                                assertEquals("Song rhythm must still obey its chosen size",
+                                        songSizePx, stroke.getTextSize(), 0.1f);
+                            }
+                            TextView chord = chords(sections).get(0);
+                            ((ViewGroup) chord.getParent()).removeView(chord);
+                            chord.setTextSize(30);
+                            Dialog d = new Dialog(activity);
+                            d.setContentView(chord, new ViewGroup.LayoutParams(240, 140));
+                            d.show();
+                            dialog.set(d);
+                            chordRef.set(chord);
+                        });
+                        TextView chord = chordRef.get();
+                        BoundedMainActivity.awaitLayout(chord);
+                        scenario.onActivity(activity -> {
+                            MotionEvent event = tap(chord,
+                                    chord.getTotalPaddingLeft() + chord.getPaint().measureText("Am") / 2,
+                                    chord.getTotalPaddingTop() + chord.getLayout().getLineBottom(0) / 2f);
+                            try { assertTrue(ChordTapPopup.tryOpen(chord, event, activity)); }
+                            finally { event.recycle(); }
+                        });
+                        await("laid-out fitted guitar rhythm", () -> {
+                            View root = popupWithRow();
+                            if (root == null) return false;
+                            View board = root.findViewWithTag(ChordTapPopup.FRETBOARD_TAG);
+                            if (board == null || board.getWidth() == 0) return false;
+                            List<TextView> symbols = taggedText(root, GuitarStrumView.SYMBOL_TAG);
+                            return symbols.size() == GuitarStrum.tokens(pattern).length
+                                    && symbols.get(symbols.size() - 1).getWidth() > 0;
+                        });
+                        List<Integer> geometry = BoundedMainActivity.onMain(() ->
+                                fittedPopupGeometry(popupWithRow(), pattern, mode));
+                        if (size == 14) {
+                            smallPopup = geometry;
+                        } else {
+                            assertEquals("Changing song size cannot change popup stroke geometry: " + mode,
+                                    smallPopup, geometry);
+                        }
+                        BoundedMainActivity.dismissPopup();
+                        scenario.onActivity(activity -> {
+                            dialog.get().dismiss();
+                            dialog.set(null);
+                        });
+                    }
+                }
+            } finally {
+                scenario.onActivity(activity -> {
+                    if (dialog.get() != null) dialog.get().dismiss();
+                    if (old.get() != null) activity.setSong(old.get());
+                    if (oldMode.get() != null) activity.setMode(oldMode.get());
+                    if (oldOrder.get() != null)
+                        activity.getPresenterSettings().setUsePresentationOrder(oldOrder.get());
+                });
+                restore(raw, snapshot);
+            }
+        }
+    }
+
     @Test public void chordPopupAddsContextualRhythmAndCancelsOnControlsAndDismissal() throws Exception {
         SharedPreferences raw = prefs();
         Map<String, ?> snapshot = new HashMap<>(raw.getAll());

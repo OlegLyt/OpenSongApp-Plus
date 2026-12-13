@@ -14,8 +14,8 @@ index 3028901f5..ee3fb1c54 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 512     // Also change in wear if we need to update that as well
 -        versionName = '7.0.6' // Also change in wear if we need to update that as well
-+        versionCode = 548     // Plus build
-+        versionName = '7.0.6-plus.38' // Plus build
++        versionCode = 549     // Plus build
++        versionName = '7.0.6-plus.39' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -2398,10 +2398,10 @@ index 000000000..d284840ac
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 new file mode 100644
-index 000000000..0a812e9e7
+index 000000000..3a3c9db78
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
-@@ -0,0 +1,460 @@
+@@ -0,0 +1,473 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import android.content.Context;
@@ -2433,6 +2433,7 @@ index 000000000..0a812e9e7
 +
 +public final class ChordTapPopup {
 +    private ChordTapPopup() {}
++    public static final String FRETBOARD_TAG = "chordPopupFretboard";
 +    public static final String STRUM_ROW_TAG = "guitarStrumPopupRow";
 +    public static final String STRUM_PLAY_TAG = "guitarStrumPopupPlay";
 +    private static final Pattern TOKEN=Pattern.compile("[^\\s|()]+");
@@ -2591,10 +2592,8 @@ index 000000000..0a812e9e7
 +        final LinearLayout strumRow = "g".equals(instrument) && !variants.isEmpty()
 +                && strumContext != null && GuitarStrum.tokens(strumContext.pattern).length > 0
 +                ? new LinearLayout(c) : null;
-+        // A standard eight-slot rhythm at the default 24sp size needs a
-+        // touch target plus 248dp for its grid. Allow the rhythm-enabled
-+        // panel an extra 12dp when the display permits, avoiding needless
-+        // wrapping without shrinking the requested stroke size.
++        // Keep the rhythm-enabled popup width; its symbols now fit the
++        // drawn fret grid rather than the song's configured symbol size.
 +        int popupWidth=Math.max(1, Math.min(dp(c,strumRow==null?310:322),bounds.width()-dp(c,16)));
 +        // This tagged row is also the playback owner. The same player is
 +        // shared with inline song cues, but dismissal only stops this owner.
@@ -2604,6 +2603,7 @@ index 000000000..0a812e9e7
 +        final ChordPianoAudio pianoAudio = !variants.isEmpty() ? new ChordPianoAudio(c,panel) : null;
 +        if(!piano && !variants.isEmpty()){
 +            Fretboard board=new Fretboard(c,textColor,anchor.getCurrentTextColor(),instrument);
++            board.setTag(FRETBOARD_TAG);
 +            board.frets=variants.get(0);panel.addView(board,new LinearLayout.LayoutParams(-1,dp(c,172)));
 +            Runnable refresh=()->{board.frets=variants.get(index[0]);board.invalidate();counter.setText(c.getString(R.string.custom_chord_variant_counter,index[0]+1,variants.size()));StringBuilder fingering=new StringBuilder();for(int f:board.frets)fingering.append(f<0?"x":f+" ").append(f<0?" ":"");summary.setText(fingering.toString().trim());};
 +            AppCompatImageButton prev=arrow(c,textColor,borderColor,R.drawable.custom_chord_prev,R.string.custom_chord_previous);
@@ -2659,7 +2659,7 @@ index 000000000..0a812e9e7
 +            separatorParams.setMargins(0,dp(c,2),0,dp(c,4));
 +            panel.addView(separator,separatorParams);
 +
-+            strumRow.setOrientation(LinearLayout.HORIZONTAL);
++            strumRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
 +            strumRow.setGravity(Gravity.CENTER_VERTICAL);
 +            // Guitar strumming remains available independently from whether
 +            // cues are shown in the song: hidden mode uses a compact preview.
@@ -2668,16 +2668,27 @@ index 000000000..0a812e9e7
 +                strumMode = StrumDisplayPreferences.MODE_COMPACT;
 +            }
 +            int buttonSize=dp(c,48);
-+            int gridWidth=Math.max(1,popupWidth-panel.getPaddingLeft()-panel.getPaddingRight()-buttonSize);
++            int boardWidth=Math.max(1,popupWidth-panel.getPaddingLeft()-panel.getPaddingRight());
++            int gridStart=Math.round(Fretboard.gridStart(boardWidth));
++            int gridEnd=Math.round(Fretboard.gridEnd(boardWidth));
++            int gridWidth=Math.max(1,gridEnd-gridStart);
++            // Normally the play control fits in the string-label gutter.
++            // On very narrow windows keep the full touch target above the
++            // rhythm rather than shrinking or overlapping the fret grid.
++            boolean beside=gridStart>=buttonSize;
++            strumRow.setOrientation(beside?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
++            if (!beside) strumRow.setGravity(Gravity.START);
 +            int strumColor=StrumDisplayPreferences.getColor(c, chordColor);
-+            View rhythm=GuitarStrumView.create(c,strumContext.pattern,strumContext.timeSig,strumMode,
-+                    StrumDisplayPreferences.getSizeSp(c),strumColor,bg,gridWidth);
++            View rhythm=GuitarStrumView.createFitted(c,strumContext.pattern,strumContext.timeSig,strumMode,
++                    strumColor,bg,gridWidth);
 +            if (rhythm!=null) {
 +                AppCompatImageButton play=playbackButton(c,textColor,bg);setStrumPlaying(play,false);
 +                play.setTag(STRUM_PLAY_TAG);
 +                strumRow.addView(play,new LinearLayout.LayoutParams(buttonSize,buttonSize));
-+                strumRow.addView(rhythm,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-+                        ViewGroup.LayoutParams.WRAP_CONTENT));
++                LinearLayout.LayoutParams rhythmParams=new LinearLayout.LayoutParams(gridWidth,
++                        ViewGroup.LayoutParams.WRAP_CONTENT);
++                rhythmParams.leftMargin=beside?gridStart-buttonSize:gridStart;
++                strumRow.addView(rhythm,rhythmParams);
 +                panel.addView(strumRow,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
 +                        ViewGroup.LayoutParams.WRAP_CONTENT));
 +                GuitarStrumPlayback.Listener listener=slot->{
@@ -2807,16 +2818,18 @@ index 000000000..0a812e9e7
 +            double luminance=androidx.core.graphics.ColorUtils.calculateLuminance(accent | 0xff000000);
 +            this.noteColor=luminance>0.179?android.graphics.Color.BLACK:android.graphics.Color.WHITE;
 +        }
++        static float gridStart(int width) { return width*.22f; }
++        static float gridEnd(int width) { return width*.95f; }
 +        @Override protected void onDraw(Canvas canvas){
 +            super.onDraw(canvas);
 +            if(frets==null || frets.length<2 || openLabels.length!=frets.length)return;
-+            float w=getWidth(),h=getHeight();
++            float h=getHeight();
 +            int count=frets.length;
 +            int start=Integer.MAX_VALUE,end=0;
 +            for(int f:frets)if(f>0){start=Math.min(start,f);end=Math.max(end,f);}
 +            if(start==Integer.MAX_VALUE)start=1;
 +            int cells=Math.max(4,end-start+1);
-+            float x0=w*.22f,dx=(w-x0-w*.05f)/cells,y0=h*.22f,dy=h*.67f/(count-1);
++            float x0=gridStart(getWidth()),dx=(gridEnd(getWidth())-x0)/cells,y0=h*.22f,dy=h*.67f/(count-1);
 +            p.reset();p.setAntiAlias(true);p.setStyle(Paint.Style.FILL);p.setStrokeCap(Paint.Cap.BUTT);
 +            p.setStrokeWidth(dp(getContext(),1));p.setColor(color);p.setTextSize(dp(getContext(),12));p.setTextAlign(Paint.Align.CENTER);
 +            for(int i=0;i<=cells;i++){
@@ -6879,10 +6892,10 @@ index 000000000..166738135
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumView.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumView.java
 new file mode 100644
-index 000000000..5c41880ce
+index 000000000..60de18d8b
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumView.java
-@@ -0,0 +1,351 @@
+@@ -0,0 +1,375 @@
 +package com.garethevans.church.opensongtablet.songprocessing;
 +
 +import android.content.Context;
@@ -6926,6 +6939,18 @@ index 000000000..5c41880ce
 +    /** Render at the requested size, wrapping the row to the actual available block width. */
 +    public static View create(Context c, String pattern, String timeSig, String mode,
 +                              int sizeSp, int color, int backgroundColor, int availableWidthPx) {
++        return render(c, pattern, timeSig, mode, sizeSp, color, backgroundColor, availableWidthPx, false);
++    }
++
++    /** Fit the popup grid to the fretboard; never use the song size preference. */
++    public static View createFitted(Context c, String pattern, String timeSig, String mode,
++                                    int color, int backgroundColor, int gridWidthPx) {
++        return render(c, pattern, timeSig, mode, 24, color, backgroundColor, gridWidthPx, true);
++    }
++
++    private static View render(Context c, String pattern, String timeSig, String mode,
++                               int sizeSp, int color, int backgroundColor, int availableWidthPx,
++                               boolean fitted) {
 +        String[] symbols = GuitarStrum.symbols(pattern);
 +        String[] tokens = GuitarStrum.tokens(pattern);
 +        if ("off".equals(mode) || symbols.length == 0) {
@@ -6952,7 +6977,7 @@ index 000000000..5c41880ce
 +                blend(backgroundColor, neutral, 0.05f)
 +        };
 +        container.setBackground(rounded(backgroundColor, dp(c, 4)));
-+        container.setPadding(dp(c, 4), dp(c, 2), dp(c, 4), dp(c, 2));
++        container.setPadding(fitted ? 0 : dp(c, 4), dp(c, 2), fitted ? 0 : dp(c, 4), dp(c, 2));
 +
 +        // A single rhythm grid is used in both modes. Counting only adds the
 +        // label row, not a different stroke rendering or a different beat grid.
@@ -6980,12 +7005,19 @@ index 000000000..5c41880ce
 +
 +        int contentWidth = Math.max(1, availableWidthPx - container.getPaddingLeft()
 +                - container.getPaddingRight());
-+        int slotsPerRow = Math.max(1, Math.min(8, contentWidth / slotWidth));
++        int slotsPerRow = fitted ? Math.max(1, Math.min(Math.min(8, symbols.length), contentWidth))
++                : Math.max(1, Math.min(8, contentWidth / slotWidth));
 +        // Keep the whole rhythmic beat together whenever a row can hold it.
 +        // In a very narrow lane, split it without changing the beat color or
 +        // repeating its numbered count.
 +        if (slotsPerRow >= groupSize) {
 +            slotsPerRow = (slotsPerRow / groupSize) * groupSize;
++        }
++        // Use one scale for every row. Distribute rounding pixels across
++        // complete rows so the final cell ends at the drawn fretboard edge.
++        float fittedSymbolPx = fitted ? contentWidth / (float) slotsPerRow / 1.25f : 0f;
++        if (fitted) {
++            countDiameter = Math.max(1, Math.round(fittedSymbolPx * .8f));
 +        }
 +        for (int start = 0; start < symbols.length; start += slotsPerRow) {
 +            int rowEnd = Math.min(symbols.length, start + slotsPerRow);
@@ -7008,15 +7040,19 @@ index 000000000..5c41880ce
 +                    row.addView(beat, new LinearLayout.LayoutParams(
 +                            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 +                }
++                int position = i - start;
++                int columnWidth = fitted ? (position + 1) * contentWidth / slotsPerRow
++                        - position * contentWidth / slotsPerRow : slotWidth;
 +                LinearLayout column = new LinearLayout(c);
 +                column.setOrientation(LinearLayout.VERTICAL);
 +                column.setGravity(Gravity.CENTER);
-+                column.setLayoutParams(new LinearLayout.LayoutParams(slotWidth, LinearLayout.LayoutParams.WRAP_CONTENT));
++                column.setLayoutParams(new LinearLayout.LayoutParams(columnWidth, LinearLayout.LayoutParams.WRAP_CONTENT));
 +
 +                String count = ukrainian && "&".equals(labels[i]) ? "і" : labels[i];
 +                TextView label = new TextView(c);
 +                styleText(label, countSizeSp, mainBeat ? numberColor : labelColor,
 +                        mainBeat ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
++                if (fitted) label.setTextSize(TypedValue.COMPLEX_UNIT_PX, fittedSymbolPx * .5f);
 +                label.setIncludeFontPadding(false);
 +                label.setTag(LABEL_TAG);
 +                label.setText(count);
@@ -7027,7 +7063,7 @@ index 000000000..5c41880ce
 +                    circle.setColor(color);
 +                    label.setBackground(circle);
 +                }
-+                int labelWidth = mainBeat ? countDiameter : slotWidth;
++                int labelWidth = mainBeat ? Math.min(countDiameter, columnWidth) : columnWidth;
 +                // Long syllables, e.g. a triplet count, must fit in a narrow
 +                // slot without wrapping or increasing the number-row height.
 +                float measuredLabel = label.getPaint().measureText(count);
@@ -7039,10 +7075,11 @@ index 000000000..5c41880ce
 +
 +                TextView symbol = new StrokeView(c, tokens[i]);
 +                styleText(symbol, size, "–".equals(symbols[i]) ? pauseColor : color, Typeface.DEFAULT);
++                if (fitted) symbol.setTextSize(TypedValue.COMPLEX_UNIT_PX, fittedSymbolPx);
 +                symbol.setTag(SYMBOL_TAG);
 +                symbol.setText(symbols[i]);
 +                column.addView(symbol, new LinearLayout.LayoutParams(
-+                        LinearLayout.LayoutParams.MATCH_PARENT, slotWidth));
++                        LinearLayout.LayoutParams.MATCH_PARENT, fitted ? Math.max(1, Math.round(fittedSymbolPx * 1.25f)) : slotWidth));
 +                column.setTag(R.id.plus_strum_slot_state, new Slot(i, label, symbol, mainBeat, color));
 +                beat.addView(column);
 +

@@ -6,7 +6,7 @@ Licensed under [GNU General Public License version 3](LICENSE). Original copyrig
 
 ## Features
 
-Current version: **7.0.6-plus.38 (build 548)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
+Current version: **7.0.6-plus.39 (build 549)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
 
 - Capo metadata in the song list and toolbar uses the configured capo-chord color, including its brackets.
 - GitHub Releases update checks on startup or manually in About: show the installed and available versions, release changes and APK size before downloading. Users can defer updates or cancel a download, follow its progress with high-contrast controls across themes, and continue after granting Android installation permission. The downloaded APK is verified before passing it to the system installer for user confirmation. The redundant post-installation version notice is omitted; important startup warnings remain.
@@ -54,6 +54,8 @@ The introduction uses its own bass/treble pattern, the chorus its own bass patte
 
 ### Playing the rhythm
 
+The rhythm symbols in the guitar chord popup scale automatically to the width of the drawn fretboard grid, independently of the song strum-size setting. That setting changes only the song cues and their settings preview; long popup patterns retain equal-size cells and wrap at beat boundaries where possible.
+
 Tap a visible rhythm cue in the song to start/stop its loop. The preview uses the first relevant guitar chord in that fragment, falling back to the song key or Am if no usable chord is available. In the guitar chord popup, the original speaker still plays a single chord; the separate play/stop row previews the effective rhythm at the tapped chord using the selected fingering. Even with song-cue display disabled, a valid contextual pattern can be previewed in the popup. The sound uses an offline guitar synthesis; it previews one chord, not the entire song's chord progression. The active stroke is highlighted. Starting another preview, changing the chord variant, closing the chord popup or leaving the song stops the applicable loop.
 
 ## Source and local build instructions
@@ -67,7 +69,7 @@ See the pinned upstream [app build configuration](https://github.com/thebigg73/O
 ```sh
 git clone https://github.com/OlegLyt/OpenSongApp-Plus.git
 cd OpenSongApp-Plus
-git checkout v7.0.6-plus.38
+git checkout v7.0.6-plus.39
 git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
 git -C upstream checkout 528eac10fd91afe2648e37ac623aa0652fb545a1
 git -C upstream apply --check "$PWD/patches/OpenSongApp_Plus.patch"
