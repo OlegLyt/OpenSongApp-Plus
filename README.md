@@ -22,6 +22,36 @@ Current version: **7.0.6-plus.36 (build 546)**. See [CHANGELOG](CHANGELOG.md) fo
 - Plus launcher icon and dedicated repository link in About, retaining original developer attribution and licence information.
 - YouTube sharing startup fix.
 
+## Guitar strumming: song default and section patterns
+
+A leading `;STRUM:` line before the first heading or song content sets the **song-wide default** for sections without their own pattern. It is not a separate cue that must appear before the introduction.
+
+- A directive after a section heading, such as `[Intro]` or `[C1]`, overrides the default for that section.
+- A directive between complete chord/lyric lines changes the pattern from that point to the end of the current section. A directive **before the next heading** still belongs to the preceding section.
+- A new section without its own directive returns to the song default. If no default is defined, it does not inherit the previous section's override.
+- In the continuous song view, a cue is shown when first used or when it changes. An identical pattern is not repeated even if written explicitly again; independently displayed stage sections may repeat the cue.
+- `;STRUM: OFF` clears the pattern from that point in the current section (or sets no song default when written at the start).
+
+For example:
+
+```text
+;STRUM: D - D U - U D U
+[Intro]
+;STRUM: BD - D TU - U D U
+.Gm | Gm
+
+[C1]
+;STRUM: BD - D U - U D U
+.Gm
+ Chorus lyrics
+
+[V1]
+.Gm
+ Verse lyrics
+```
+
+The introduction uses its own bass/treble pattern, the chorus its own bass pattern, and the verse the song-wide default. A repeated section with an unchanged rhythm does not require another cue in the continuous view.
+
 ## Source and local build instructions
 
 Use the exact Plus release tag and pinned upstream revision. The downloadable matching source ZIP is already patched; do not apply the patch again to that archive. The following procedure instead starts from the Plus repository.
