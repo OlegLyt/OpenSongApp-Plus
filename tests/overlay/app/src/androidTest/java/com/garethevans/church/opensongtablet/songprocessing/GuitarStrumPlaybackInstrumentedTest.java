@@ -657,16 +657,8 @@ public class GuitarStrumPlaybackInstrumentedTest {
                         BoundedMainActivity.onMain(() -> collectSymbols(row)));
                 BoundedMainActivity.assertDescription(R.string.custom_chord_listen);
                 // Validate the actual bank included in the APK, not a synthetic stand-in.
-                SteelGuitarSamples samples = new SteelGuitarSamples(InstrumentationRegistry
-                        .getInstrumentation().getTargetContext());
-                for (int pitch = 40; pitch <= 100; pitch++) {
-                    float[] pcm = samples.sample(pitch);
-                    assertNotNull("Bundled sample " + pitch, pcm);
-                    assertTrue("Sample has audible frames " + pitch, pcm.length > 0);
-                    float peak = 0f;
-                    for (float frame : pcm) peak = Math.max(peak, Math.abs(frame));
-                    assertTrue("Sample is not silent " + pitch, peak > 0f);
-                }
+                com.garethevans.church.opensongtablet.music.BankChecks.verify(
+                        InstrumentationRegistry.getInstrumentation().getTargetContext().getAssets());
                 BoundedMainActivity.onMain(() -> {
                     assertPlaybackButtons(row);
                     return null;

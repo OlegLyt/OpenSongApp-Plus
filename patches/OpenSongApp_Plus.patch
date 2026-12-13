@@ -3394,10 +3394,10 @@ index 000000000..024b9c5d2
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/music/MusicEngine.java b/app/src/main/java/com/garethevans/church/opensongtablet/music/MusicEngine.java
 new file mode 100644
-index 000000000..67ea97929
+index 000000000..181558575
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/music/MusicEngine.java
-@@ -0,0 +1,221 @@
+@@ -0,0 +1,224 @@
 +package com.garethevans.church.opensongtablet.music;
 +
 +import android.content.Context;
@@ -3431,6 +3431,7 @@ index 000000000..67ea97929
 +        final int[] pitches;
 +        final Listener listener;
 +        final Context context;
++        final long queuedAt = SystemClock.elapsedRealtime();
 +        volatile boolean started;
 +
 +        Session(Object owner, Context context, MusicSequence sequence, int[] pitches, Listener listener) {
@@ -3579,6 +3580,8 @@ index 000000000..67ea97929
 +                long head = track.getPlaybackHeadPosition() & 0xffffffffL;
 +                if (head < lastHead) wraps++;
 +                if (head != lastHead) {
++                    if (!session.started) Log.d(TAG, "First playback head movement after "
++                            + (SystemClock.elapsedRealtime() - session.queuedAt) + " ms");
 +                    session.started = true;
 +                    lastProgress = SystemClock.elapsedRealtime();
 +                } else if (SystemClock.elapsedRealtime() - lastProgress > 3000) {

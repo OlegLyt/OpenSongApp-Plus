@@ -89,7 +89,7 @@ def main():
             logger = subprocess.Popen(["adb", "logcat", "-v", "threadtime", "-s",
                                        "TestRunner:V", "AndroidJUnitRunner:V", "AndroidRuntime:E",
                                        "ActivityTaskManager:W", "GuitarStrumPlaybackTest:I",
-                                       "GuitarStrumPlayback:V", "SteelGuitarSamples:W",
+                                       "MusicEngine:V",
                                        "AudioTrack:W", "AudioFlinger:W", "Choreographer:I"], stdout=log, stderr=subprocess.STDOUT)
             try:
                 result = run_bounded(gradle + [":app:connectedDebugAndroidTest",
