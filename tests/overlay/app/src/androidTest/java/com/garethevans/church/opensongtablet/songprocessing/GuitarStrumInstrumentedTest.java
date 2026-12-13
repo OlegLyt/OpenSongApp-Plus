@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.RelativeLayout;
 import android.widget.TextView;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -69,6 +71,271 @@ public class GuitarStrumInstrumentedTest {
         List<View> strums = new ArrayList<>();
         for (View root : roots) collectStrums(root, strums);
         return strums;
+    }
+
+    private static void collectTaggedTextViews(View root, String tag, List<TextView> result) {
+        if (root instanceof TextView && tag.equals(root.getTag())) result.add((TextView) root);
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectTaggedTextViews(group.getChildAt(i), tag, result);
+            }
+        }
+    }
+
+    private static List<TextView> taggedTextViews(View root, String tag) {
+        List<TextView> result = new ArrayList<>();
+        collectTaggedTextViews(root, tag, result);
+        return result;
+    }
+
+    private static void measureAndLayout(View view, int width) {
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
+    }
+
+    private static int leftWithin(View view, View ancestor) {
+        int result = 0;
+        while (view != ancestor) {
+            result += view.getLeft();
+            assertTrue(view.getParent() instanceof View);
+            view = (View) view.getParent();
+        }
+        return result;
+    }
+
+    @Test public void rhythmCountToggleKeepsEveryStrokeAndOnlyHidesCounts() throws Exception {
+        BoundedMainActivity.onMain(() -> {
+            Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+            String pattern = "D - U X B D! U! D U - B X D U - D";
+            for (int size : new int[]{14, 24, 36}) {
+                // A narrow physical column forces wrapping even on a large emulator.
+                int availableWidth = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
+                        size * 3f, context.getResources().getDisplayMetrics()))
+                        + Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 8f,
+                        context.getResources().getDisplayMetrics()));
+                View compact = GuitarStrumView.create(context, pattern, "4/4", "compact",
+                        size, 0xffe7ad36, 0xff202124, availableWidth);
+                View full = GuitarStrumView.create(context, pattern, "4/4", "full",
+                        size, 0xffe7ad36, 0xff202124, availableWidth);
+                assertNotNull(compact);
+                assertNotNull(full);
+                measureAndLayout(compact, availableWidth);
+                measureAndLayout(full, availableWidth);
+                List<TextView> compactSymbols = taggedTextViews(compact, GuitarStrumView.SYMBOL_TAG);
+                List<TextView> fullSymbols = taggedTextViews(full, GuitarStrumView.SYMBOL_TAG);
+                List<TextView> compactCounts = taggedTextViews(compact, GuitarStrumView.LABEL_TAG);
+                List<TextView> fullCounts = taggedTextViews(full, GuitarStrumView.LABEL_TAG);
+                String[] expectedSymbols = GuitarStrum.symbols(pattern);
+                assertEquals(expectedSymbols.length, compactSymbols.size());
+                assertEquals(expectedSymbols.length, fullSymbols.size());
+                assertEquals(expectedSymbols.length, compactCounts.size());
+                assertEquals(expectedSymbols.length, fullCounts.size());
+                for (int i = 0; i < expectedSymbols.length; i++) {
+                    TextView a = compactSymbols.get(i);
+                    TextView b = fullSymbols.get(i);
+                    assertEquals(expectedSymbols[i], a.getText().toString());
+                    assertEquals(a.getText().toString(), b.getText().toString());
+                    assertEquals(a.getTypeface(), b.getTypeface());
+                    assertEquals(a.getCurrentTextColor(), b.getCurrentTextColor());
+                    assertEquals(a.getTextSize(), b.getTextSize(), 0.01f);
+                    assertEquals(a.getGravity(), b.getGravity());
+                    assertEquals(a.getMeasuredWidth(), b.getMeasuredWidth());
+                    assertEquals(a.getMeasuredHeight(), b.getMeasuredHeight());
+                    assertEquals(leftWithin(a, compact), leftWithin(b, full));
+                    assertEquals(View.VISIBLE, a.getVisibility());
+                    assertEquals(View.VISIBLE, b.getVisibility());
+                    assertEquals(View.GONE, compactCounts.get(i).getVisibility());
+                    assertEquals(View.VISIBLE, fullCounts.get(i).getVisibility());
+                }
+                assertEquals(compact.getMeasuredWidth(), full.getMeasuredWidth());
+                assertTrue("Only the count rows should increase the height",
+                        full.getMeasuredHeight() > compact.getMeasuredHeight());
+            }
+            return null;
+        });
+    }
+
+    private static float effectiveScale(View child, boolean horizontal) {
+        float scale = 1f;
+        View view = child;
+        while (view != null) {
+            scale *= horizontal ? view.getScaleX() : view.getScaleY();
+            view = view.getParent() instanceof View ? (View) view.getParent() : null;
+        }
+        return scale;
+    }
+
+    private static LinearLayout column(Context context, LinearLayout parent) {
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        parent.addView(column, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return column;
+    }
+
+    private static void restorePreferences(SharedPreferences raw, Map<String, ?> snapshot,
+                                           String[] keys) {
+        SharedPreferences.Editor restore = raw.edit();
+        for (String key : keys) {
+            Object old = snapshot.get(key);
+            if (old instanceof String) restore.putString(key, (String) old);
+            else if (old instanceof Boolean) restore.putBoolean(key, (Boolean) old);
+            else if (old instanceof Integer) restore.putInt(key, (Integer) old);
+            else if (old instanceof Float) restore.putFloat(key, (Float) old);
+            else restore.remove(key);
+        }
+        assertTrue(restore.commit());
+    }
+
+    private static void assertPhysicalStrumSize(View root, List<TextView> previewSymbols,
+                                                List<TextView> previewLabels) {
+        List<TextView> glyphs = taggedTextViews(root, GuitarStrumView.SYMBOL_TAG);
+        List<TextView> labels = taggedTextViews(root, GuitarStrumView.LABEL_TAG);
+        assertEquals(8, glyphs.size());
+        assertEquals(8, labels.size());
+        for (int i = 0; i < glyphs.size(); i++) {
+            TextView glyph = glyphs.get(i);
+            TextView preview = previewSymbols.get(i);
+            assertEquals(preview.getText(), glyph.getText());
+            assertEquals(preview.getTextSize(), glyph.getTextSize() * effectiveScale(glyph, true), 0.5f);
+            assertEquals(preview.getTextSize(), glyph.getTextSize() * effectiveScale(glyph, false), 0.5f);
+            assertEquals("Stroke slot width must also match the preview",
+                    preview.getMeasuredWidth(), glyph.getMeasuredWidth() * effectiveScale(glyph, true), 1f);
+            assertEquals("Stroke height must also match the preview",
+                    preview.getMeasuredHeight(), glyph.getMeasuredHeight() * effectiveScale(glyph, false), 1f);
+        }
+        for (int i = 0; i < labels.size(); i++) {
+            TextView label = labels.get(i);
+            assertEquals(previewLabels.get(i).getTextSize(),
+                    label.getTextSize() * effectiveScale(label, false), 0.5f);
+        }
+        List<View> blocks = new ArrayList<>();
+        collectStrums(root, blocks);
+        assertEquals("The default pattern must remain a single cue", 1, blocks.size());
+        View block = blocks.get(0);
+        assertTrue("Song cue must reserve independent space", block.getParent() instanceof FixedStrumLayout);
+        FixedStrumLayout reserved = (FixedStrumLayout) block.getParent();
+        assertTrue("Fixed-size cue must have a nonempty measured footprint",
+                block.getMeasuredWidth() > 0 && block.getMeasuredHeight() > 0
+                        && reserved.getMeasuredWidth() > 0 && reserved.getMeasuredHeight() > 0);
+        assertTrue("Reserved height must not clip or overlap the cue",
+                reserved.getMeasuredHeight() * effectiveScale(reserved, false) + 2f
+                        >= block.getMeasuredHeight() * effectiveScale(block, false));
+        assertTrue("Reserved width must fit the cue",
+                reserved.getMeasuredWidth() * effectiveScale(reserved, true) + 2f
+                        >= block.getMeasuredWidth() * effectiveScale(block, true));
+        if (reserved.getParent() instanceof LinearLayout) {
+            LinearLayout section = (LinearLayout) reserved.getParent();
+            int index = section.indexOfChild(reserved);
+            for (int i = index + 1; i < section.getChildCount(); i++) {
+                View next = section.getChildAt(i);
+                if (next.getVisibility() == View.VISIBLE) {
+                    assertTrue("The following line must not overlap the cue",
+                            next.getTop() >= reserved.getBottom());
+                    break;
+                }
+            }
+        }
+    }
+
+    @Test public void renderedSongKeepsStrumSizeWhenSongScaleChangesRepeatedly() throws Exception {
+        String[] keys = {"plusStrumMode", "plusStrumSizeSp", "plusStrumColor", "songAutoScale",
+                "fontSize", "fontSizeMax", "fontSizeMin", "songAutoScaleOverrideWidth",
+                "songAutoScaleOverrideFull", "displayChords", "displayLyrics", "filterSections"};
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        SharedPreferences raw = context.getSharedPreferences("CurrentPreferences", Context.MODE_PRIVATE);
+        Map<String, ?> snapshot = new HashMap<>(raw.getAll());
+        try (BoundedMainActivity scenario = BoundedMainActivity.launch()) {
+            scenario.onActivity(activity -> {
+                String originalMode = activity.getMode();
+                boolean useOrder = activity.getPresenterSettings().getUsePresentationOrder();
+                try {
+                    activity.setMode(activity.modePerformanceString());
+                    activity.getPresenterSettings().setUsePresentationOrder(false);
+                    assertTrue(raw.edit().putString("plusStrumMode", "full")
+                            .putInt("plusStrumSizeSp", 24).putInt("plusStrumColor", 0xffe7ad36)
+                            .putFloat("fontSizeMax", 50f).putFloat("fontSizeMin", 8f)
+                            .putBoolean("songAutoScaleOverrideWidth", false)
+                            .putBoolean("songAutoScaleOverrideFull", false)
+                            .putBoolean("displayChords", true).putBoolean("displayLyrics", true)
+                            .putBoolean("filterSections", false).commit());
+                    ProcessSong processor = activity.getProcessSong();
+                    float originalDefSize = processor.getDefFontSize();
+                    processor.setDefFontSize(16f);
+                    processor.setMakingScaledScreenShot(true); // Keep the real activity layout unchanged.
+                    try {
+                        processor.updateProcessingPreferences();
+                        Song song = song(DEFAULT + "\n[V1]\n.Am\n Short lyric\n"
+                                + "[V2]\n.C\n Another lyric", "");
+                        ArrayList<View> sections = processor.setSongInLayout(song, false, false);
+                        ArrayList<Integer> widths = new ArrayList<>();
+                        ArrayList<Integer> heights = new ArrayList<>();
+                        for (View section : sections) {
+                            section.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                            widths.add(section.getMeasuredWidth());
+                            heights.add(section.getMeasuredHeight());
+                        }
+                        RelativeLayout page = new RelativeLayout(activity);
+                        LinearLayout songLayout = new LinearLayout(activity);
+                        songLayout.setOrientation(LinearLayout.HORIZONTAL);
+                        page.addView(songLayout, new RelativeLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                        LinearLayout c1 = column(activity, songLayout);
+                        LinearLayout c2 = column(activity, songLayout);
+                        LinearLayout c3 = column(activity, songLayout);
+                        int width = activity.getResources().getDisplayMetrics().widthPixels;
+                        int height = activity.getResources().getDisplayMetrics().heightPixels;
+                        View preview = GuitarStrumView.create(activity, "D - D U - U D U", "4/4",
+                                "full", 24, 0xffe7ad36, 0xff202124);
+                        assertNotNull(preview);
+                        measureAndLayout(preview, width);
+                        List<TextView> previewSymbols = taggedTextViews(preview, GuitarStrumView.SYMBOL_TAG);
+                        List<TextView> previewLabels = taggedTextViews(preview, GuitarStrumView.LABEL_TAG);
+                        assertEquals(8, previewSymbols.size());
+                        assertEquals(8, previewLabels.size());
+                        // Reuse the same views. Repeated scale changes must not compound
+                        // the compensating transform or leave stale reserved heights.
+                        for (float font : new float[]{8f, 24f, 16f, 8f}) {
+                            assertTrue(raw.edit().putString("songAutoScale", "N")
+                                    .putFloat("fontSize", font).commit());
+                            float[] info = processor.addViewsToScreen(song, sections, widths, heights,
+                                    page, songLayout, null, width, height, c1, c2, c3, false,
+                                    activity.getResources().getDisplayMetrics());
+                            assertEquals(1f, info[0], 0.01f);
+                            assertEquals("Ordinary song text must retain its requested scale", font / 16f,
+                                    info[1], 0.01f);
+                            measureAndLayout(page, Math.max(page.getMeasuredWidth(), width));
+                            assertPhysicalStrumSize(page, previewSymbols, previewLabels);
+                        }
+                        // Exercise both automatic fitting modes as well, repeatedly
+                        // changing viewport constraints while the cue stays at 24sp.
+                        for (String mode : new String[]{"W", "Y", "W"}) {
+                            for (int availableWidth : new int[]{width, width / 2}) {
+                                int availableHeight = mode.equals("Y") ? height / 2 : height;
+                                assertTrue(raw.edit().putString("songAutoScale", mode).commit());
+                                float[] info = processor.addViewsToScreen(song, sections, widths, heights,
+                                        page, songLayout, null, availableWidth, availableHeight, c1, c2, c3,
+                                        false, activity.getResources().getDisplayMetrics());
+                                assertTrue(info[0] >= 1 && info[0] <= 3);
+                                assertTrue(info[1] > 0f && Float.isFinite(info[1]));
+                                measureAndLayout(page, Math.max(page.getMeasuredWidth(), availableWidth));
+                                assertPhysicalStrumSize(page, previewSymbols, previewLabels);
+                            }
+                        }
+                    } finally {
+                        processor.setMakingScaledScreenShot(false);
+                        processor.setDefFontSize(originalDefSize);
+                    }
+                } finally {
+                    activity.setMode(originalMode);
+                    activity.getPresenterSettings().setUsePresentationOrder(useOrder);
+                }
+            });
+        } finally {
+            restorePreferences(raw, snapshot, keys);
+        }
     }
 
     private static Song song(String lyrics, String presentationOrder) {

@@ -76,3 +76,7 @@ The Android instrumentation overlay checks the real text formatter and song-line
 ### Guitar strumming (Plus 33)
 
 The deterministic JVM tests cover marker recognition and normalization, preservation of ordinary comments and chord/lyric alignment, effective patterns on section continuations, rhythmic counts, accents and pauses. The device overlay checks the production renderer in compact, counted and hidden modes, preference defaults, filtering and presentation-order changes, unchanged song text, and ChordPro round-trip conversion. Physical-device review should additionally check the editor insertion dialog, settings preview, narrow-screen wrapping and the three display modes in a real song.
+
+### Strum rendering and scaling (Plus 34)
+
+The instrumentation overlay compares stroke glyphs, typeface, color, size and horizontal positions in both count modes at 14, 24 and 36 sp, including narrow layouts. It also exercises the production song layout under repeated manual, width and full auto-scaling changes, checking the effective screen size against an unscaled preview and the space reserved for the rhythm block. Physical-device review should confirm wrapping and readability in the performance and stage screens.

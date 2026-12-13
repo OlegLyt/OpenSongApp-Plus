@@ -4,6 +4,7 @@ All listed changes are modifications of OpenSongApp, originally developed by Gar
 
 | Version | Build | Date | Changes |
 |---|---:|---|---|
+| 7.0.6-plus.34 | 544 | 2026-12-13 | Unify strumming arrow appearance and spacing between counted and compact modes; keep strum symbol size consistent with the display settings independently of song auto-scaling. |
 | 7.0.6-plus.33 | 543 | 2026-12-12 | Add guitar strumming patterns with song-wide, section and fragment markers, compact/counted/hidden display modes, separate size/color preferences, and an insertion dialog in the lyrics editor. |
 | 7.0.6-plus.32 | 542 | 2026-12-11 | Add independent bold/italic chord formatting and bold/italic/underline/uppercase heading and chorus formatting controls; retain existing preferences, chord notation and original song text. |
 | 7.0.6-plus.31 | 541 | 2026-12-11 | Suppress the redundant post-installation version notice while preserving startup database and song indexing, backup reminders, Google Play Services warnings, moved-song alerts and first-use tutorials. |
