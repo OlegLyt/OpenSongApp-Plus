@@ -4,6 +4,7 @@ All listed changes are modifications of OpenSongApp, originally developed by Gar
 
 | Version | Build | Date | Changes |
 |---|---:|---|---|
+| 7.0.6-plus.41 | 551 | 2026-12-13 | When a rhythm appears in a song or chord popup, briefly stream silence with Bluetooth connected to reduce the risk of a clipped first stroke. Play interrupts preparation without a fixed delay. |
 | 7.0.6-plus.40 | 550 | 2026-12-13 | Unify seven instrument chord previews and guitar rhythm playback in a streaming offline engine. Bundle piano, banjo and ukulele recordings and synchronize highlights with playback. Existing songs and strum patterns need no migration. |
 | 7.0.6-plus.39 | 549 | 2026-12-13 | Fit guitar popup rhythm symbols to the drawn fretboard width independently of the song strum-size preference, preserving playback and beat grouping. |
 | 7.0.6-plus.38 | 548 | 2026-12-13 | Use the same bundled steel-string acoustic guitar recordings for single chords and looping rhythms offline; unify the two playback buttons and strengthen cold-start/highlight-progression instrumented checks. |
