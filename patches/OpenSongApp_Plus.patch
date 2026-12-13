@@ -6160,10 +6160,10 @@ index 000000000..ff7fee16e
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumAudio.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumAudio.java
 new file mode 100644
-index 000000000..5257296f7
+index 000000000..f39105acf
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumAudio.java
-@@ -0,0 +1,326 @@
+@@ -0,0 +1,330 @@
 +package com.garethevans.church.opensongtablet.songprocessing;
 +
 +import java.util.Arrays;
@@ -6188,6 +6188,8 @@ index 000000000..5257296f7
 +    private static final int CHORD_NOTE_FRAMES = RATE * 1200 / 1000;
 +    private static final int CHORD_FADE_FRAMES = RATE * 200 / 1000;
 +    private static final int CHORD_TAIL_FRAMES = CHORD_NOTE_FRAMES + CHORD_FADE_FRAMES;
++    // Same source gain multiplier as the score player's FluidR3_GM sample profile.
++    private static final float RECORDED_SAMPLE_GAIN = 3f;
 +    private static final int MAX_PLUCK_FRAMES = (int) (RATE * 1.75);
 +
 +    private GuitarStrumAudio() {}
@@ -6332,6 +6334,7 @@ index 000000000..5257296f7
 +                float[] sample = mutedStroke(slot);
 +                mix(mix, sample, start, duration, gain, cancel);
 +            } else {
++                if (provider != null) gain *= RECORDED_SAMPLE_GAIN;
 +                int[] pitches = pitchesForStroke(stroke, plan.frets);
 +                int slotLength = plan.slotStarts[slot + 1] - start;
 +                // A short, natural sweep, bounded by fast subdivisions.
@@ -6387,6 +6390,7 @@ index 000000000..5257296f7
 +        }
 +        float[] mix = new float[CHORD_TAIL_FRAMES + (pitches.length - 1) * CHORD_STRUM_FRAMES];
 +        Map<Integer, float[]> notes = new HashMap<>();
++        float gain = gainForStroke("D") * (provider == null ? 1f : RECORDED_SAMPLE_GAIN);
 +        for (int string = 0; string < pitches.length; string++) {
 +            int pitch = pitches[string];
 +            float[] sample = notes.get(pitch);
@@ -6402,7 +6406,7 @@ index 000000000..5257296f7
 +            for (int i = 0; i < limit; i++) {
 +                if ((i & 1023) == 0 && cancel.cancelled()) return null;
 +                float fade = Math.min(1f, (CHORD_TAIL_FRAMES - i - 1) / (float) CHORD_FADE_FRAMES);
-+                mix[start + i] += sample[i] * gainForStroke("D") * fade;
++                mix[start + i] += sample[i] * gain * fade;
 +            }
 +        }
 +        return quantize(mix, cancel);

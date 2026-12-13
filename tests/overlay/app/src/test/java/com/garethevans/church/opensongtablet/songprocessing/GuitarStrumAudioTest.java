@@ -92,7 +92,12 @@ public class GuitarStrumAudioTest {
         java.util.List<Integer> requested = new java.util.ArrayList<>();
         GuitarStrumAudio.SampleProvider provider = pitch -> {
             requested.add(pitch);
-            return new float[]{pitch / 100f, pitch / 200f, 0};
+            // Include a long enough silent tail that the rhythm release envelope
+            // does not attenuate the first attack of this artificial sample.
+            float[] note = new float[1024];
+            note[0] = pitch / 100f;
+            note[1] = pitch / 200f;
+            return note;
         };
         int[] pitches = GuitarStrumAudio.pitchesForStroke("D", D);
         short[] chord = GuitarStrumAudio.renderChord(pitches, provider, () -> false);
