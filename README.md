@@ -6,7 +6,7 @@ Licensed under [GNU General Public License version 3](LICENSE). Original copyrig
 
 ## Features
 
-Current version: **7.0.6-plus.37 (build 547)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
+Current version: **7.0.6-plus.38 (build 548)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
 
 - Capo metadata in the song list and toolbar uses the configured capo-chord color, including its brackets.
 - GitHub Releases update checks on startup or manually in About: show the installed and available versions, release changes and APK size before downloading. Users can defer updates or cancel a download, follow its progress with high-contrast controls across themes, and continue after granting Android installation permission. The downloaded APK is verified before passing it to the system installer for user confirmation. The redundant post-installation version notice is omitted; important startup warnings remain.
@@ -14,7 +14,7 @@ Current version: **7.0.6-plus.37 (build 547)**. See [CHANGELOG](CHANGELOG.md) fo
 - Toggle filtered song sections or enable/disable filtering using page buttons, gestures or pedals; preserve the legacy Plus toggle.
 - Guitar strumming patterns in song sheets with compact (default), counted and hidden modes, circled numbered beats and alternating beat-group backgrounds, short upper/lower arrows for bass/treble strokes, consistent arrows when toggling the count, independent size and color without reducing the song's text scale, song-wide or section/fragment-specific changes, an insertion dialog in the lyrics editor, and interactive rhythm playback from the song cue or guitar chord diagram. Stored as OpenSong comment lines (e.g. `;STRUM: D - D U - U D U`; `OFF` clears the current pattern). Use `BD/BU` for bass-string down/up strokes and `TD/TU` for treble-string down/up strokes; the existing `B` shorthand remains valid. Append `!` for an accent.
 - Independent bold/italic chords and bold/italic/underlined/uppercase section headings and chorus lyrics; active format buttons use the theme accent and an outline, inactive buttons have no fill or outline.
-- Tap chords to open instrument diagrams with a theme-tinted icon matching the listen speaker and identifying the selected instrument: horizontal diagrams for guitar, ukulele, mandolin, four- and five-string banjo and cavaquinho, with multiple playable fret positions, note labels, open/muted strings and distinct synthesized instrument timbres; piano keyboard diagrams, labeled notes, chord inversions and arrow navigation. Piano chord audio uses the score player's ABCJS/FluidR3_GM acoustic grand piano samples when online, with the existing bundled piano samples as an offline fallback; guitar and both banjos use online FluidR3_GM samples and ukulele uses online FreePats tenor ukulele samples, with existing instrument-specific synthesis as fallback; mandolin and cavaquinho use approximated steel-string guitar sample profiles, not recordings of those instruments, with their existing synthesis as offline fallback. Fretted string chords use a downstroke in displayed string order with 20 ms between attacks (including offline synthesis); piano notes remain simultaneous.
+- Tap chords to open instrument diagrams with a theme-tinted icon matching the listen speaker and identifying the selected instrument: horizontal diagrams for guitar, ukulele, mandolin, four- and five-string banjo and cavaquinho, with multiple playable fret positions, note labels, open/muted strings and distinct synthesized instrument timbres; piano keyboard diagrams, labeled notes, chord inversions and arrow navigation. Piano chord audio uses the score player's ABCJS/FluidR3_GM acoustic grand piano samples when online, with the existing bundled piano samples as an offline fallback; guitar chord and rhythm playback use the same bundled FluidR3_GM acoustic steel guitar recordings, online and offline, with matching circular playback controls; both banjos use online FluidR3_GM samples and ukulele uses online FreePats tenor ukulele samples, with existing instrument-specific synthesis as fallback; mandolin and cavaquinho use approximated steel-string guitar sample profiles, not recordings of those instruments, with their existing synthesis as offline fallback. The bundled guitar bank is decoded from the checked-in, attributed source with FFmpeg (see [THIRD_PARTY.md](THIRD_PARTY.md)); local builds require FFmpeg. Fretted string chords use a downstroke in displayed string order with 20 ms between attacks (including offline synthesis); piano notes remain simultaneous.
 - Graphite & Amber (default), Midnight & Cyan and Charcoal & Sage themes; independently configurable UI theme.
 - Capo reminder independent of chord display, with optional five-second auto-hide.
 - Revised Ukrainian localization, including drummer controls and preservation of legacy Ukrainian set labels.
@@ -67,11 +67,12 @@ See the pinned upstream [app build configuration](https://github.com/thebigg73/O
 ```sh
 git clone https://github.com/OlegLyt/OpenSongApp-Plus.git
 cd OpenSongApp-Plus
-git checkout v7.0.6-plus.37
+git checkout v7.0.6-plus.38
 git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
 git -C upstream checkout 528eac10fd91afe2648e37ac623aa0652fb545a1
 git -C upstream apply --check "$PWD/patches/OpenSongApp_Plus.patch"
 git -C upstream apply "$PWD/patches/OpenSongApp_Plus.patch"
+python3 tests/prepare_steel_samples.py
 cd upstream
 sed -i '/^org.gradle.java.home=/d' gradle.properties
 ```

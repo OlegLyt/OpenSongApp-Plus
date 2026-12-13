@@ -88,7 +88,9 @@ def main():
         with log_path.open("w") as log:
             logger = subprocess.Popen(["adb", "logcat", "-v", "threadtime", "-s",
                                        "TestRunner:V", "AndroidJUnitRunner:V", "AndroidRuntime:E",
-                                       "ActivityTaskManager:W"], stdout=log, stderr=subprocess.STDOUT)
+                                       "ActivityTaskManager:W", "GuitarStrumPlaybackTest:I",
+                                       "GuitarStrumPlayback:V", "SteelGuitarSamples:W",
+                                       "AudioTrack:W", "AudioFlinger:W", "Choreographer:I"], stdout=log, stderr=subprocess.STDOUT)
             try:
                 result = run_bounded(gradle + [":app:connectedDebugAndroidTest",
                     f"-Pandroid.testInstrumentationRunnerArguments.class={test_id}",
@@ -106,6 +108,9 @@ def main():
             shutil.copytree(RESULTS, destination / "xml", dirs_exist_ok=True)
         passed = result == 0 and report_matches(destination, case)
         print(f"{'PASS' if passed else 'FAIL'} {test_id}: exit={result}", flush=True)
+        for line in log_path.read_text(errors="replace").splitlines():
+            if "GuitarStrumPlaybackTest" in line:
+                print(line, flush=True)
         if not passed:
             failed.append(test_id)
             print(f"::error::{test_id} failed, timed out, or produced no matching result", flush=True)

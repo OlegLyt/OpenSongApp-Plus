@@ -41,6 +41,8 @@ jobs:
             echo "::error::Permanent signing secrets are missing. See SIGNING.md."
             exit 1
           fi
+      - name: Ensure FFmpeg for steel guitar assets
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - name: Checkout pinned upstream
         run: bash tests/prepare.sh baseline
       - name: Archive exact modified source

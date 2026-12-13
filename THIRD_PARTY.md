@@ -74,3 +74,8 @@ Before establishing clearance:
 6. Decide whether to pause new public binary releases by changing the existing publication/build gate; this requires maintainer approval. Assess existing releases and corrective notice/source distribution with the maintainer, without deleting or replacing historical assets in this task.
 
 The source code, feature set, signing key, package ID, upstream pin, workflow behavior and published releases are unchanged by this review. This document does not assert that public APK redistribution is legally compliant.
+
+
+## Shared acoustic steel guitar recordings (Plus 38)
+
+The single guitar chord and guitar rhythm now share the same local FluidR3_GM acoustic steel guitar (GM program 25) sample bank. Source: [Paul Rosen's MIDI.js Soundfonts fork, pinned cbd6b6f6d1af89ebfb69402860741288f08ff8b7](https://github.com/paulrosen/midi-js-soundfonts/tree/cbd6b6f6d1af89ebfb69402860741288f08ff8b7/FluidR3_GM), whose [README](https://github.com/paulrosen/midi-js-soundfonts/blob/cbd6b6f6d1af89ebfb69402860741288f08ff8b7/README.md) specifies [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/) for FluidR3_GM. Original soundfont by Frank Wen and contributors; MP3 renderings by MIDI.js Soundfonts contributors. The exact source JS is included solely as data, with its SHA-256 pinned by the conversion script. At build time FFmpeg extracts MIDI pitches 40–100 to mono 22,050 Hz 16-bit PCM, truncated to 1.75 s, retaining the source bank and attribution in the corresponding source archive and an attribution notice in the APK. The recordings remain separately licensed CC BY 3.0; app code remains GPL-3.0. This inventory does not resolve the unrelated distribution-review items above.

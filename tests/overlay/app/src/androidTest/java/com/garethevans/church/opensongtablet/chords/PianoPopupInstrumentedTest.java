@@ -251,6 +251,10 @@ public class PianoPopupInstrumentedTest {
     }
 
     private static void assertSampledFrettedPlayback(int[] notes) throws Exception {
+        assertSampledFrettedPlayback(notes, false);
+    }
+
+    private static void assertSampledFrettedPlayback(int[] notes, boolean steel) throws Exception {
         ChordPianoAudio audio = BoundedMainActivity.onMain(() -> {
             View root = popupRoot();
             WebView player = pianoPlayer(root);
@@ -263,10 +267,13 @@ public class PianoPopupInstrumentedTest {
             assertNotNull(button);
             button.performClick();
             assertArrayEquals(notes, preview.lastRequestedPitches());
+            if (steel) assertTrue("Guitar speaker uses the shared native sampled player",
+                    com.garethevans.church.opensongtablet.songprocessing.GuitarStrumPlayback.isPlaying(preview));
             return preview;
         });
         BoundedMainActivity.clickDescription(R.string.custom_chord_next);
         assertNull(BoundedMainActivity.onMain(audio::lastRequestedPitches));
+        if (steel) assertFalse(com.garethevans.church.opensongtablet.songprocessing.GuitarStrumPlayback.isPlaying(audio));
     }
 
     private static void awaitPianoReady(ChordPianoAudio audio) throws Exception {
@@ -370,7 +377,7 @@ public class PianoPopupInstrumentedTest {
                 openPopup(scenario, chordRef.get(), "g");
                 assertInstrumentIcon(R.string.guitar);
                 assertFrettedAlternatives(guitar, "x 0 2 2 1 0");
-                assertSampledFrettedPlayback(new int[]{45,52,57,60,64});
+                assertSampledFrettedPlayback(new int[]{45,52,57,60,64}, true);
                 BoundedMainActivity.dismissPopup();
 
                 openPopup(scenario, chordRef.get(), "u");

@@ -6,12 +6,14 @@ on:
     paths:
       - 'patches/**'
       - 'tests/**'
+      - 'third_party/steel-guitar/**'
       - '.github/workflows/android.yml'
       - '.github/workflows/testing.yml'
   push:
     branches: [main]
     paths:
       - 'tests/**'
+      - 'third_party/steel-guitar/**'
       - '.github/workflows/android.yml'
       - '.github/workflows/testing.yml'
 permissions:
@@ -33,6 +35,8 @@ jobs:
           packages: 'platform-tools'
       - name: Install Android SDK
         run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - name: Ensure FFmpeg for steel guitar assets
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - uses: gradle/actions/setup-gradle@v4
       - name: Verify and apply patch
         run: bash tests/prepare.sh baseline
@@ -66,6 +70,8 @@ jobs:
           packages: 'platform-tools'
       - name: Install Android SDK
         run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - name: Ensure FFmpeg for steel guitar assets
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - uses: gradle/actions/setup-gradle@v4
       - name: Verify patch and install test source overlay
         run: |
@@ -103,6 +109,8 @@ jobs:
           packages: 'platform-tools'
       - name: Install Android SDK
         run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - name: Ensure FFmpeg for steel guitar assets
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - uses: gradle/actions/setup-gradle@v4
       - name: Verify patch and install test source overlay
         run: |

@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -33,6 +34,9 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class GuitarStrumPlaybackInstrumentedTest {
+    private static final String LOG_TAG = "GuitarStrumPlaybackTest";
+    private static final long COLD_START_TIMEOUT_MS = 30_000L;
+    private static final long NORMAL_WAIT_MS = 8_000L;
     private static final String DEFAULT = "D - D U - U D U";
     private static final String LOCAL = "BD - D U - U D U";
     private static final String CHORUS = "D U X U D U X U";
@@ -131,12 +135,52 @@ public class GuitarStrumPlaybackInstrumentedTest {
     }
 
     private static void await(String description, Callable<Boolean> condition) throws Exception {
-        long deadline = SystemClock.uptimeMillis() + 8000;
+        long deadline = SystemClock.uptimeMillis() + NORMAL_WAIT_MS;
         do {
             if (BoundedMainActivity.onMain(condition)) return;
             SystemClock.sleep(50);
         } while (SystemClock.uptimeMillis() < deadline);
         fail("Timed out waiting for " + description);
+    }
+
+    /**
+     * The first actual PCM preparation/AudioTrack setup is a cold start on CI.
+     * Keep cancellation and progression checks strict: an enqueued session
+     * or a static initial highlight is not sufficient.
+     */
+    private static void awaitColdPlaybackHighlight(String description, Object owner, View root)
+            throws Exception {
+        long started = SystemClock.uptimeMillis();
+        long deadline = started + COLD_START_TIMEOUT_MS;
+        boolean reportedSlow = false;
+        while (SystemClock.uptimeMillis() < deadline) {
+            int slot = BoundedMainActivity.onMain(() -> {
+                assertTrue(description + ": session stopped before the first active slot",
+                        GuitarStrumPlayback.isPlaying(owner));
+                return GuitarStrumView.activeSlot(root.findViewWithTag(GuitarStrumView.TAG));
+            });
+            long elapsed = SystemClock.uptimeMillis() - started;
+            if (!reportedSlow && elapsed >= NORMAL_WAIT_MS) {
+                Log.w(LOG_TAG, description + ": exceeded the original 8-second startup threshold ("
+                        + elapsed + " ms)");
+                reportedSlow = true;
+            }
+            if (elapsed >= COLD_START_TIMEOUT_MS) break;
+            if (slot >= 0) {
+                Log.i(LOG_TAG, description + ": first active slot " + slot + " after "
+                        + elapsed + " ms");
+                await(description + ": active slot advances", () -> {
+                    assertTrue(description + ": session stopped before the next active slot",
+                            GuitarStrumPlayback.isPlaying(owner));
+                    int next = GuitarStrumView.activeSlot(root.findViewWithTag(GuitarStrumView.TAG));
+                    return next >= 0 && next != slot;
+                });
+                return;
+            }
+            SystemClock.sleep(Math.min(50L, Math.max(0L, deadline - SystemClock.uptimeMillis())));
+        }
+        fail("Timed out waiting for " + description + " after "
+                + (SystemClock.uptimeMillis() - started) + " ms (cold-start limit 30 s)");
     }
 
     private static boolean visible(View view) {
@@ -243,8 +287,7 @@ public class GuitarStrumPlaybackInstrumentedTest {
                     return null;
                 });
                 await("song rhythm playback starts", () -> GuitarStrumPlayback.isPlaying(cue));
-                await("currently playing slot is highlighted", () -> GuitarStrumView.activeSlot(
-                        cue.findViewWithTag(GuitarStrumView.TAG)) >= 0);
+                awaitColdPlaybackHighlight("currently playing slot is highlighted", cue, cue);
                 BoundedMainActivity.onMain(() -> {
                     MotionEvent event = tap(next, next.getWidth() / 2f, next.getHeight() / 2f);
                     try { assertTrue(FixedStrumLayout.tryPlay(holder, event)); }
@@ -293,6 +336,83 @@ public class GuitarStrumPlaybackInstrumentedTest {
             if (visible(row)) return root;
         }
         return null;
+    }
+
+    private static View findButton(View root, int description) {
+        if (root instanceof android.widget.ImageButton && visible(root)
+                && root.getContext().getString(description).contentEquals(
+                root.getContentDescription() == null ? "" : root.getContentDescription())) return root;
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findButton(group.getChildAt(i), description);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static int iconTint(android.widget.ImageView image) {
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(1, 1,
+                android.graphics.Bitmap.Config.ARGB_8888);
+        try {
+            android.graphics.Paint paint = new android.graphics.Paint();
+            paint.setColor(android.graphics.Color.WHITE);
+            paint.setColorFilter(image.getColorFilter());
+            new android.graphics.Canvas(bitmap).drawRect(0, 0, 1, 1, paint);
+            return bitmap.getPixel(0, 0);
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
+    private static android.graphics.Bitmap normalButtonBackground(View button) {
+        android.graphics.drawable.Drawable.ConstantState state = button.getBackground().getConstantState();
+        assertNotNull("Button must have a drawable background", state);
+        android.graphics.drawable.Drawable copy = state.newDrawable().mutate();
+        copy.setState(new int[]{android.R.attr.state_enabled});
+        copy.setBounds(0, 0, button.getWidth(), button.getHeight());
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(button.getWidth(),
+                button.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        copy.draw(new android.graphics.Canvas(bitmap));
+        return bitmap;
+    }
+
+    private static void assertPlaybackButtons(View row) {
+        View listenView = findButton(popupWithRow(), R.string.custom_chord_listen);
+        View playView = row.findViewWithTag(ChordTapPopup.STRUM_PLAY_TAG);
+        assertTrue(listenView instanceof android.widget.ImageButton);
+        assertTrue(playView instanceof android.widget.ImageButton);
+        android.widget.ImageButton listen = (android.widget.ImageButton) listenView;
+        android.widget.ImageButton play = (android.widget.ImageButton) playView;
+        int touchTarget = Math.round(48 * row.getResources().getDisplayMetrics().density);
+        for (android.widget.ImageButton button : new android.widget.ImageButton[]{listen, play}) {
+            assertTrue("Playback control must be visible and clickable", visible(button) && button.isClickable());
+            assertTrue("Playback control must be enabled", button.isEnabled());
+            assertEquals("Minimum 48dp touch target", touchTarget, button.getWidth());
+            assertEquals(touchTarget, button.getHeight());
+            assertNotNull("Playback icon", button.getDrawable());
+            assertNotNull("Playback icon palette tint", button.getColorFilter());
+            assertTrue("Button has an inset outlined background",
+                    button.getBackground() instanceof android.graphics.drawable.InsetDrawable);
+        }
+        assertEquals("Playback icons share palette tint", iconTint(listen), iconTint(play));
+        android.graphics.Bitmap listenBg = normalButtonBackground(listen);
+        android.graphics.Bitmap playBg = normalButtonBackground(play);
+        try {
+            assertTrue("Playback buttons have identical actual backgrounds", listenBg.sameAs(playBg));
+            int center = listenBg.getPixel(touchTarget / 2, touchTarget / 2);
+            assertEquals("Visible opaque button fill", 255, android.graphics.Color.alpha(center));
+            assertEquals("Inset round button leaves transparent corners", 0,
+                    android.graphics.Color.alpha(listenBg.getPixel(0, 0)));
+            assertTrue("Icon readable against button fill",
+                    androidx.core.graphics.ColorUtils.calculateContrast(iconTint(listen) | 0xff000000,
+                            center) >= 3.0);
+        } finally {
+            listenBg.recycle();
+            playBg.recycle();
+        }
+        assertEquals(row.getContext().getString(R.string.custom_chord_strum_play), play.getContentDescription());
     }
 
     private static String collectSymbols(View root) {
@@ -358,6 +478,21 @@ public class GuitarStrumPlaybackInstrumentedTest {
                 assertEquals(String.join(" ", GuitarStrum.symbols(CHORUS)),
                         BoundedMainActivity.onMain(() -> collectSymbols(row)));
                 BoundedMainActivity.assertDescription(R.string.custom_chord_listen);
+                // Validate the actual bank included in the APK, not a synthetic stand-in.
+                SteelGuitarSamples samples = new SteelGuitarSamples(InstrumentationRegistry
+                        .getInstrumentation().getTargetContext());
+                for (int pitch = 40; pitch <= 100; pitch++) {
+                    float[] pcm = samples.sample(pitch);
+                    assertNotNull("Bundled sample " + pitch, pcm);
+                    assertTrue("Sample has audible frames " + pitch, pcm.length > 0);
+                    float peak = 0f;
+                    for (float frame : pcm) peak = Math.max(peak, Math.abs(frame));
+                    assertTrue("Sample is not silent " + pitch, peak > 0f);
+                }
+                BoundedMainActivity.onMain(() -> {
+                    assertPlaybackButtons(row);
+                    return null;
+                });
 
                 BoundedMainActivity.onMain(() -> {
                     View play = row.findViewWithTag(ChordTapPopup.STRUM_PLAY_TAG);
@@ -365,10 +500,11 @@ public class GuitarStrumPlaybackInstrumentedTest {
                     return null;
                 });
                 await("popup rhythm starts", () -> GuitarStrumPlayback.isPlaying(row));
-                await("popup highlights active slot", () -> GuitarStrumView.activeSlot(
-                        row.findViewWithTag(GuitarStrumView.TAG)) >= 0);
+                awaitColdPlaybackHighlight("popup highlights active slot", row, row);
+                BoundedMainActivity.assertDescription(R.string.custom_chord_strum_stop);
                 BoundedMainActivity.clickDescription(R.string.custom_chord_next);
                 await("changing fingering stops the previous rhythm", () -> !GuitarStrumPlayback.isPlaying(row));
+                BoundedMainActivity.assertDescription(R.string.custom_chord_strum_play);
 
                 // Variant changes must preserve the contextual rhythm and the
                 // ordinary speaker button, rather than remove the new player.
@@ -383,6 +519,7 @@ public class GuitarStrumPlaybackInstrumentedTest {
                 await("rhythm restarts after variant change", () -> GuitarStrumPlayback.isPlaying(newRow));
                 BoundedMainActivity.clickDescription(R.string.custom_chord_listen);
                 await("ordinary chord speaker stops rhythm", () -> !GuitarStrumPlayback.isPlaying(newRow));
+                BoundedMainActivity.assertDescription(R.string.custom_chord_strum_play);
                 BoundedMainActivity.onMain(() -> {
                     View play = newRow.findViewWithTag(ChordTapPopup.STRUM_PLAY_TAG);
                     assertTrue(play.performClick());

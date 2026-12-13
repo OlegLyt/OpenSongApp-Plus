@@ -13,3 +13,8 @@ if [[ "${1:-}" == baseline ]]; then
 fi
 git -C upstream apply "$root/patches/OpenSongApp_Plus.patch"
 sed -i '/^org.gradle.java.home=/d' upstream/gradle.properties
+# Generate the bundled guitar PCM from the pinned and checked-in source bank.
+python3 tests/prepare_steel_samples.py
+# Preserve the exact input bank and attribution in the corresponding source ZIP.
+mkdir -p upstream/PLUS-third-party
+cp -a third_party/steel-guitar upstream/PLUS-third-party/

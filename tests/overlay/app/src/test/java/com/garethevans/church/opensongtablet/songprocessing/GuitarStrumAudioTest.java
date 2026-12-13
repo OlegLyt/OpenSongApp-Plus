@@ -88,4 +88,29 @@ public class GuitarStrumAudioTest {
         assertFalse("Muted strokes must not sound the same as open chord strokes",
                 Arrays.equals(percussive, chord));
     }
+    @Test public void chordAndRhythmUseTheSameProvidedSteelSamplesAndPreserveStrokeOrder() {
+        java.util.List<Integer> requested = new java.util.ArrayList<>();
+        GuitarStrumAudio.SampleProvider provider = pitch -> {
+            requested.add(pitch);
+            return new float[]{pitch / 100f, pitch / 200f, 0};
+        };
+        int[] pitches = GuitarStrumAudio.pitchesForStroke("D", D);
+        short[] chord = GuitarStrumAudio.renderChord(pitches, provider, () -> false);
+        assertNotNull(chord);
+        assertEquals(30870 + 441 * (pitches.length - 1), chord.length);
+        assertEquals(java.util.Arrays.asList(50,57,62,66), requested);
+        assertTrue(chord[0] != 0 && chord[441] != 0);
+        requested.clear();
+        GuitarStrumAudio.Plan plan = GuitarStrumAudio.plan("D U", "4/4", 125, D);
+        short[] rhythm = GuitarStrumAudio.render(plan, provider, () -> false);
+        assertNotNull(rhythm);
+        assertEquals(java.util.Arrays.asList(50,57,62,66), requested);
+        assertEquals(rhythm[0], chord[0]);
+        // First attack of the upstroke is the highest physical string.
+        assertTrue(Math.abs(rhythm[plan.slotStarts[1]]) > Math.abs(rhythm[0]));
+        assertNull(GuitarStrumAudio.render(plan, pitch -> null, () -> false));
+        assertNull(GuitarStrumAudio.renderChord(pitches, pitch -> null, () -> false));
+        assertNull(GuitarStrumAudio.render(plan, provider, () -> true));
+        assertNull(GuitarStrumAudio.renderChord(pitches, provider, () -> true));
+    }
 }
