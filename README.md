@@ -6,13 +6,13 @@ Licensed under [GNU General Public License version 3](LICENSE). Original copyrig
 
 ## Features
 
-Current version: **7.0.6-plus.36 (build 546)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
+Current version: **7.0.6-plus.37 (build 547)**. See [CHANGELOG](CHANGELOG.md) for historical changes.
 
 - Capo metadata in the song list and toolbar uses the configured capo-chord color, including its brackets.
 - GitHub Releases update checks on startup or manually in About: show the installed and available versions, release changes and APK size before downloading. Users can defer updates or cancel a download, follow its progress with high-contrast controls across themes, and continue after granting Android installation permission. The downloaded APK is verified before passing it to the system installer for user confirmation. The redundant post-installation version notice is omitted; important startup warnings remain.
 - Song list title metadata follows the performance toolbar (key, capo and optional tempo).
 - Toggle filtered song sections or enable/disable filtering using page buttons, gestures or pedals; preserve the legacy Plus toggle.
-- Guitar strumming patterns in song sheets with compact (default), counted and hidden modes, circled numbered beats and alternating beat-group backgrounds, short upper/lower arrows for bass/treble strokes, consistent arrows when toggling the count, independent size and color without reducing the song's text scale, song-wide or section/fragment-specific changes, and an insertion dialog in the lyrics editor. Stored as OpenSong comment lines (e.g. `;STRUM: D - D U - U D U`; `OFF` clears the current pattern). Use `BD/BU` for bass-string down/up strokes and `TD/TU` for treble-string down/up strokes; the existing `B` shorthand remains valid. Append `!` for an accent.
+- Guitar strumming patterns in song sheets with compact (default), counted and hidden modes, circled numbered beats and alternating beat-group backgrounds, short upper/lower arrows for bass/treble strokes, consistent arrows when toggling the count, independent size and color without reducing the song's text scale, song-wide or section/fragment-specific changes, an insertion dialog in the lyrics editor, and interactive rhythm playback from the song cue or guitar chord diagram. Stored as OpenSong comment lines (e.g. `;STRUM: D - D U - U D U`; `OFF` clears the current pattern). Use `BD/BU` for bass-string down/up strokes and `TD/TU` for treble-string down/up strokes; the existing `B` shorthand remains valid. Append `!` for an accent.
 - Independent bold/italic chords and bold/italic/underlined/uppercase section headings and chorus lyrics; active format buttons use the theme accent and an outline, inactive buttons have no fill or outline.
 - Tap chords to open instrument diagrams with a theme-tinted icon matching the listen speaker and identifying the selected instrument: horizontal diagrams for guitar, ukulele, mandolin, four- and five-string banjo and cavaquinho, with multiple playable fret positions, note labels, open/muted strings and distinct synthesized instrument timbres; piano keyboard diagrams, labeled notes, chord inversions and arrow navigation. Piano chord audio uses the score player's ABCJS/FluidR3_GM acoustic grand piano samples when online, with the existing bundled piano samples as an offline fallback; guitar and both banjos use online FluidR3_GM samples and ukulele uses online FreePats tenor ukulele samples, with existing instrument-specific synthesis as fallback; mandolin and cavaquinho use approximated steel-string guitar sample profiles, not recordings of those instruments, with their existing synthesis as offline fallback. Fretted string chords use a downstroke in displayed string order with 20 ms between attacks (including offline synthesis); piano notes remain simultaneous.
 - Graphite & Amber (default), Midnight & Cyan and Charcoal & Sage themes; independently configurable UI theme.
@@ -52,6 +52,10 @@ For example:
 
 The introduction uses its own bass/treble pattern, the chorus its own bass pattern, and the verse the song-wide default. A repeated section with an unchanged rhythm does not require another cue in the continuous view.
 
+### Playing the rhythm
+
+Tap a visible rhythm cue in the song to start/stop its loop. The preview uses the first relevant guitar chord in that fragment, falling back to the song key or Am if no usable chord is available. In the guitar chord popup, the original speaker still plays a single chord; the separate play/stop row previews the effective rhythm at the tapped chord using the selected fingering. Even with song-cue display disabled, a valid contextual pattern can be previewed in the popup. The sound uses an offline guitar synthesis; it previews one chord, not the entire song's chord progression. The active stroke is highlighted. Starting another preview, changing the chord variant, closing the chord popup or leaving the song stops the applicable loop.
+
 ## Source and local build instructions
 
 Use the exact Plus release tag and pinned upstream revision. The downloadable matching source ZIP is already patched; do not apply the patch again to that archive. The following procedure instead starts from the Plus repository.
@@ -63,7 +67,7 @@ See the pinned upstream [app build configuration](https://github.com/thebigg73/O
 ```sh
 git clone https://github.com/OlegLyt/OpenSongApp-Plus.git
 cd OpenSongApp-Plus
-git checkout v7.0.6-plus.36
+git checkout v7.0.6-plus.37
 git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
 git -C upstream checkout 528eac10fd91afe2648e37ac623aa0652fb545a1
 git -C upstream apply --check "$PWD/patches/OpenSongApp_Plus.patch"

@@ -4,6 +4,7 @@ All listed changes are modifications of OpenSongApp, originally developed by Gar
 
 | Version | Build | Date | Changes |
 |---|---:|---|---|
+| 7.0.6-plus.37 | 547 | 2026-12-13 | Add interactive looping guitar-strum playback from the song rhythm block and a separate play/stop row in the guitar chord popup, using the effective local rhythm, song meter and tempo, with independent one-stroke chord preview and active-stroke highlighting. |
 | 7.0.6-plus.36 | 546 | 2026-12-13 | Redesign guitar strum notation with circled numbered beats above the arrows, alternating background by beat, and short upper/lower arrows for bass/treble strokes in either direction; preserve legacy patterns and independent lyric scaling. |
 | 7.0.6-plus.35 | 545 | 2026-12-13 | Fix lyric auto-scaling being constrained by the fixed-size guitar strum block; calculate song scale independently of the cue and reserve its display space afterward. |
 | 7.0.6-plus.34 | 544 | 2026-12-13 | Unify strumming arrow appearance and spacing between counted and compact modes; keep strum symbol size consistent with the display settings independently of song auto-scaling. |

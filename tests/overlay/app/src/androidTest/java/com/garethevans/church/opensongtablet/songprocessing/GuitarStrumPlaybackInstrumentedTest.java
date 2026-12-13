@@ -1,0 +1,406 @@
+package com.garethevans.church.opensongtablet.songprocessing;
+
+import android.app.Dialog;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Rect;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.inspector.WindowInspector;
+import android.widget.TextView;
+import android.widget.LinearLayout;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.garethevans.church.opensongtablet.BoundedMainActivity;
+import com.garethevans.church.opensongtablet.R;
+import com.garethevans.church.opensongtablet.chords.ChordTapPopup;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.Assert.*;
+
+@RunWith(AndroidJUnit4.class)
+public class GuitarStrumPlaybackInstrumentedTest {
+    private static final String DEFAULT = "D - D U - U D U";
+    private static final String LOCAL = "BD - D U - U D U";
+    private static final String CHORUS = "D U X U D U X U";
+    private static final String[] KEYS = {"plusStrumMode", "plusStrumSizeSp", "displayChords",
+            "displayLyrics", "filterSections", "filterShow", "filterText", "chordDisplay",
+            "customChordPopup", "chordFormatUsePreferred"};
+
+    private static Song song(String lyrics, String order) {
+        Song song = new Song();
+        song.setTitle("Rhythm context fixture");
+        song.setLyrics(lyrics);
+        song.setKey("Am");
+        song.setTimesig("4/4");
+        song.setTempo("125");
+        song.setPreferredInstrument("g");
+        song.setDetectedChordFormat(1);
+        song.setPresentationorder(order);
+        return song;
+    }
+
+    private static SharedPreferences prefs() {
+        Context c = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        return c.getSharedPreferences("CurrentPreferences", Context.MODE_PRIVATE);
+    }
+
+    private static void restore(SharedPreferences raw, Map<String, ?> snapshot) {
+        SharedPreferences.Editor editor = raw.edit();
+        for (String key : KEYS) {
+            Object value = snapshot.get(key);
+            if (value instanceof String) editor.putString(key, (String) value);
+            else if (value instanceof Boolean) editor.putBoolean(key, (Boolean) value);
+            else if (value instanceof Integer) editor.putInt(key, (Integer) value);
+            else editor.remove(key);
+        }
+        assertTrue(editor.commit());
+    }
+
+    private static void enable(SharedPreferences raw, String mode) {
+        assertTrue(raw.edit().putString("plusStrumMode", mode)
+                .putInt("plusStrumSizeSp", 14)
+                .putBoolean("displayChords", true).putBoolean("displayLyrics", true)
+                .putBoolean("filterSections", false).putString("chordDisplay", "standard")
+                .putBoolean("customChordPopup", true)
+                .putBoolean("chordFormatUsePreferred", false).commit());
+    }
+
+    private static void collectChords(View root, List<TextView> result) {
+        if (root instanceof TextView && Boolean.TRUE.equals(root.getTag(R.id.custom_chord_popup_target))) {
+            TextView text = (TextView) root;
+            // Ignore cells that contain only the spaces used to align chord and lyric rows.
+            if (text.getText().toString().trim().matches("[A-G][a-z]?")) result.add(text);
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) collectChords(group.getChildAt(i), result);
+        }
+    }
+
+    private static List<TextView> chords(List<View> roots) {
+        List<TextView> result = new ArrayList<>();
+        for (View root : roots) collectChords(root, result);
+        return result;
+    }
+
+    private static void collectCues(View root, List<FixedStrumLayout> result) {
+        if (root instanceof FixedStrumLayout) result.add((FixedStrumLayout) root);
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) collectCues(group.getChildAt(i), result);
+        }
+    }
+
+    private static List<FixedStrumLayout> cues(List<View> roots) {
+        List<FixedStrumLayout> result = new ArrayList<>();
+        for (View root : roots) collectCues(root, result);
+        return result;
+    }
+
+    private static void assertChordContexts(List<View> roots, String[] names, String[] patterns) {
+        List<TextView> found = chords(roots);
+        assertEquals("One chord context per actually rendered chord in the ordered song", names.length, found.size());
+        for (int i = 0; i < names.length; i++) {
+            TextView chord = found.get(i);
+            assertEquals("Correct chord in rendering order", names[i], chord.getText().toString().trim());
+            GuitarStrumContext context = GuitarStrumContext.from(chord);
+            if (patterns[i] == null) {
+                assertNull("OFF must not retain the previous chord's context", context);
+            } else {
+                assertNotNull("Displayed chord has a context even if cues are hidden", context);
+                assertEquals("The effective marker must follow this chord, not the global setting",
+                        patterns[i], context.pattern);
+                assertEquals("4/4", context.timeSig);
+                assertEquals(125, context.bpm);
+            }
+        }
+    }
+
+    private static void await(String description, Callable<Boolean> condition) throws Exception {
+        long deadline = SystemClock.uptimeMillis() + 8000;
+        do {
+            if (BoundedMainActivity.onMain(condition)) return;
+            SystemClock.sleep(50);
+        } while (SystemClock.uptimeMillis() < deadline);
+        fail("Timed out waiting for " + description);
+    }
+
+    private static boolean visible(View view) {
+        return view != null && view.isAttachedToWindow() && view.isShown()
+                && view.getWindowVisibility() == View.VISIBLE && view.getGlobalVisibleRect(new Rect());
+    }
+
+    private static MotionEvent tap(View view, float relativeX, float relativeY) {
+        int[] xy = new int[2];
+        view.getLocationOnScreen(xy);
+        long time = SystemClock.uptimeMillis();
+        return MotionEvent.obtain(time, time, MotionEvent.ACTION_UP,
+                xy[0] + relativeX, xy[1] + relativeY, 0);
+    }
+
+    @Test public void actualChordContextsAndSongBlockPlaybackFollowOrderFilteringAndHiddenMode() throws Exception {
+        SharedPreferences raw = prefs();
+        Map<String, ?> snapshot = new HashMap<>(raw.getAll());
+        AtomicReference<Dialog> dialog = new AtomicReference<>();
+        AtomicReference<FixedStrumLayout> owner = new AtomicReference<>();
+        AtomicReference<FixedStrumLayout> otherOwner = new AtomicReference<>();
+        AtomicReference<LinearLayout> cueContainer = new AtomicReference<>();
+        AtomicReference<Song> previousSong = new AtomicReference<>();
+        AtomicReference<String> previousMode = new AtomicReference<>();
+        AtomicReference<Boolean> previousOrder = new AtomicReference<>();
+        try (BoundedMainActivity scenario = BoundedMainActivity.launch()) {
+            try {
+                scenario.onActivity(activity -> {
+                    previousMode.set(activity.getMode());
+                    previousSong.set(activity.getSong());
+                    previousOrder.set(activity.getPresenterSettings().getUsePresentationOrder());
+                    activity.setMode(activity.modePerformanceString());
+                    enable(raw, "off");
+                    ProcessSong processor = activity.getProcessSong();
+                    processor.updateProcessingPreferences();
+                    activity.getPresenterSettings().setUsePresentationOrder(true);
+                    String lyrics = ";STRUM: " + DEFAULT + "\n[V1]\n.Am\n Verse\n"
+                            + ";STRUM: " + LOCAL + "\n.C\n Fragment\n"
+                            + "[C]\n;STRUM: " + CHORUS + "\n.G\n Chorus\n"
+                            + "[V2]\n.Dm\n Second verse\n;STRUM: OFF\n.E\n No rhythm";
+                    Song fixture = song(lyrics, "C V1 V2 C");
+                    activity.setSong(fixture);
+                    List<View> hidden = processor.setSongInLayout(fixture, false, false);
+                    String[] names = {"G", "Am", "C", "Dm", "E", "G"};
+                    String[] patterns = {CHORUS, DEFAULT, LOCAL, DEFAULT, null, CHORUS};
+                    assertChordContexts(hidden, names, patterns);
+                    assertTrue("Song cues are truly absent in hidden mode", cues(hidden).isEmpty());
+
+                    enable(raw, "compact");
+                    processor.updateProcessingPreferences();
+                    List<View> rendered = processor.setSongInLayout(fixture, false, false);
+                    assertChordContexts(rendered, names, patterns);
+                    List<FixedStrumLayout> blocks = cues(rendered);
+                    assertEquals("Separate cue for each effective change, including repeated chorus", 5, blocks.size());
+                    assertEquals("G", blocks.get(0).getPreviewChord());
+                    assertEquals(CHORUS, blocks.get(0).getStrumContext().pattern);
+                    assertEquals("Am", blocks.get(1).getPreviewChord());
+                    assertEquals(DEFAULT, blocks.get(1).getStrumContext().pattern);
+                    assertEquals("C", blocks.get(2).getPreviewChord());
+                    assertEquals(LOCAL, blocks.get(2).getStrumContext().pattern);
+
+                    activity.getPresenterSettings().setUsePresentationOrder(false);
+                    assertTrue(raw.edit().putBoolean("filterSections", true)
+                            .putBoolean("filterShow", false).putString("filterText", "hidden").commit());
+                    processor.updateProcessingPreferences();
+                    Song filtered = song(";STRUM: " + DEFAULT + "\n[*hidden: Test]\n"
+                            + ";STRUM: " + CHORUS + "\n.G\n Hidden\n[V1]\n.Am\n Visible", "");
+                    List<View> filteredViews = processor.setSongInLayout(filtered, false, false);
+                    assertChordContexts(filteredViews, new String[]{"Am"}, new String[]{DEFAULT});
+                    assertEquals(1, cues(filteredViews).size());
+
+                    // Reuse an actual production cue in a dialog. The dialog
+                    // avoids first-run storage/setup UI seen by main activity.
+                    FixedStrumLayout cue = blocks.get(0);
+                    FixedStrumLayout next = blocks.get(1);
+                    LinearLayout holder = new LinearLayout(activity);
+                    holder.setOrientation(LinearLayout.VERTICAL);
+                    for (FixedStrumLayout block : new FixedStrumLayout[]{cue, next}) {
+                        FixedStrumLayout.showUnscaled(block);
+                        ((ViewGroup) block.getParent()).removeView(block);
+                        holder.addView(block);
+                    }
+                    Dialog d = new Dialog(activity);
+                    d.setContentView(holder, new ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                    d.show();
+                    dialog.set(d);
+                    owner.set(cue);
+                    otherOwner.set(next);
+                    cueContainer.set(holder);
+                });
+                FixedStrumLayout cue = owner.get();
+                FixedStrumLayout next = otherOwner.get();
+                LinearLayout holder = cueContainer.get();
+                assertNotNull(cue);
+                assertNotNull(next);
+                await("visible song rhythm blocks", () -> visible(cue) && visible(next));
+                BoundedMainActivity.onMain(() -> {
+                    MotionEvent event = tap(cue, cue.getWidth() / 2f, cue.getHeight() / 2f);
+                    try {
+                        assertTrue("Tapping the actual rhythm block handles the gesture",
+                                FixedStrumLayout.tryPlay(holder, event));
+                    } finally { event.recycle(); }
+                    return null;
+                });
+                await("song rhythm playback starts", () -> GuitarStrumPlayback.isPlaying(cue));
+                await("currently playing slot is highlighted", () -> GuitarStrumView.activeSlot(
+                        cue.findViewWithTag(GuitarStrumView.TAG)) >= 0);
+                BoundedMainActivity.onMain(() -> {
+                    MotionEvent event = tap(next, next.getWidth() / 2f, next.getHeight() / 2f);
+                    try { assertTrue(FixedStrumLayout.tryPlay(holder, event)); }
+                    finally { event.recycle(); }
+                    return null;
+                });
+                await("different block takes over the single rhythm player", () ->
+                        !GuitarStrumPlayback.isPlaying(cue) && GuitarStrumPlayback.isPlaying(next));
+                await("replaced cue clears highlighted slot", () -> GuitarStrumView.activeSlot(
+                        cue.findViewWithTag(GuitarStrumView.TAG)) == -1);
+                BoundedMainActivity.onMain(() -> {
+                    MotionEvent event = tap(next, next.getWidth() / 2f, next.getHeight() / 2f);
+                    try { assertTrue(FixedStrumLayout.tryPlay(holder, event)); }
+                    finally { event.recycle(); }
+                    return null;
+                });
+                await("second tap on same block stops rhythm", () -> !GuitarStrumPlayback.isPlaying(next));
+                await("stopped cue clears highlighted slot", () -> GuitarStrumView.activeSlot(
+                        next.findViewWithTag(GuitarStrumView.TAG)) == -1);
+                BoundedMainActivity.onMain(() -> {
+                    MotionEvent event = tap(cue, cue.getWidth() / 2f, cue.getHeight() / 2f);
+                    try { assertTrue(FixedStrumLayout.tryPlay(holder, event)); }
+                    finally { event.recycle(); }
+                    return null;
+                });
+                await("rhythm restarts", () -> GuitarStrumPlayback.isPlaying(cue));
+                scenario.onActivity(activity -> activity.setSong(song("[V1]\n.Am\n Another song", "")));
+                await("song replacement cancels playback", () -> !GuitarStrumPlayback.isPlaying(cue));
+            } finally {
+                scenario.onActivity(activity -> {
+                    GuitarStrumPlayback.stop();
+                    if (dialog.get() != null) dialog.get().dismiss();
+                    if (previousSong.get() != null) activity.setSong(previousSong.get());
+                    if (previousMode.get() != null) activity.setMode(previousMode.get());
+                    if (previousOrder.get() != null)
+                        activity.getPresenterSettings().setUsePresentationOrder(previousOrder.get());
+                });
+                restore(raw, snapshot);
+            }
+        }
+    }
+
+    private static View popupWithRow() {
+        for (View root : WindowInspector.getGlobalWindowViews()) {
+            View row = root.findViewWithTag(ChordTapPopup.STRUM_ROW_TAG);
+            if (visible(row)) return root;
+        }
+        return null;
+    }
+
+    private static String collectSymbols(View root) {
+        StringBuilder text = new StringBuilder();
+        appendSymbols(root, text);
+        return text.toString();
+    }
+
+    private static void appendSymbols(View root, StringBuilder text) {
+        if (root instanceof TextView && GuitarStrumView.SYMBOL_TAG.equals(root.getTag())) {
+            if (text.length() > 0) text.append(' ');
+            text.append(((TextView) root).getText());
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) appendSymbols(group.getChildAt(i), text);
+        }
+    }
+
+    @Test public void chordPopupAddsContextualRhythmAndCancelsOnControlsAndDismissal() throws Exception {
+        SharedPreferences raw = prefs();
+        Map<String, ?> snapshot = new HashMap<>(raw.getAll());
+        AtomicReference<Dialog> dialog = new AtomicReference<>();
+        AtomicReference<TextView> chordRef = new AtomicReference<>();
+        AtomicReference<Song> old = new AtomicReference<>();
+        AtomicReference<String> oldMode = new AtomicReference<>();
+        AtomicReference<Boolean> oldOrder = new AtomicReference<>();
+        try (BoundedMainActivity scenario = BoundedMainActivity.launch()) {
+            try {
+                scenario.onActivity(activity -> {
+                    old.set(activity.getSong());
+                    oldMode.set(activity.getMode());
+                    oldOrder.set(activity.getPresenterSettings().getUsePresentationOrder());
+                    activity.setMode(activity.modePerformanceString());
+                    activity.getPresenterSettings().setUsePresentationOrder(false);
+                    enable(raw, "off"); // Popup rhythm works despite hidden song cues.
+                    Song fixture = song(";STRUM: " + DEFAULT + "\n[V1]\n.Am\n Verse\n"
+                            + "[C]\n;STRUM: " + CHORUS + "\n.Am\n Chorus", "");
+                    activity.setSong(fixture);
+                    ProcessSong processor = activity.getProcessSong();
+                    processor.updateProcessingPreferences();
+                    List<View> sections = processor.setSongInLayout(fixture, false, false);
+                    assertChordContexts(sections, new String[]{"Am", "Am"}, new String[]{DEFAULT, CHORUS});
+                    TextView chord = chords(sections).get(1); // Same chord, different effective rhythm.
+                    ((ViewGroup) chord.getParent()).removeView(chord);
+                    chord.setTextSize(30);
+                    Dialog d = new Dialog(activity);
+                    d.setContentView(chord, new ViewGroup.LayoutParams(240, 140));
+                    d.show();
+                    dialog.set(d);
+                    chordRef.set(chord);
+                });
+                TextView chord = chordRef.get();
+                BoundedMainActivity.awaitLayout(chord);
+                scenario.onActivity(activity -> {
+                    MotionEvent event = tap(chord, chord.getTotalPaddingLeft() + chord.getPaint().measureText("Am") / 2,
+                            chord.getTotalPaddingTop() + chord.getLayout().getLineBottom(0) / 2f);
+                    try { assertTrue(ChordTapPopup.tryOpen(chord, event, activity)); }
+                    finally { event.recycle(); }
+                });
+                await("contextual play button in guitar chord popup", () -> popupWithRow() != null);
+                View row = BoundedMainActivity.onMain(() -> popupWithRow().findViewWithTag(ChordTapPopup.STRUM_ROW_TAG));
+                assertEquals(String.join(" ", GuitarStrum.symbols(CHORUS)),
+                        BoundedMainActivity.onMain(() -> collectSymbols(row)));
+                BoundedMainActivity.assertDescription(R.string.custom_chord_listen);
+
+                BoundedMainActivity.onMain(() -> {
+                    View play = row.findViewWithTag(ChordTapPopup.STRUM_PLAY_TAG);
+                    assertTrue("Separate rhythm play control handles click", play.performClick());
+                    return null;
+                });
+                await("popup rhythm starts", () -> GuitarStrumPlayback.isPlaying(row));
+                await("popup highlights active slot", () -> GuitarStrumView.activeSlot(
+                        row.findViewWithTag(GuitarStrumView.TAG)) >= 0);
+                BoundedMainActivity.clickDescription(R.string.custom_chord_next);
+                await("changing fingering stops the previous rhythm", () -> !GuitarStrumPlayback.isPlaying(row));
+
+                // Variant changes must preserve the contextual rhythm and the
+                // ordinary speaker button, rather than remove the new player.
+                View newRow = BoundedMainActivity.onMain(() -> popupWithRow().findViewWithTag(ChordTapPopup.STRUM_ROW_TAG));
+                assertEquals(String.join(" ", GuitarStrum.symbols(CHORUS)),
+                        BoundedMainActivity.onMain(() -> collectSymbols(newRow)));
+                BoundedMainActivity.onMain(() -> {
+                    View play = newRow.findViewWithTag(ChordTapPopup.STRUM_PLAY_TAG);
+                    assertTrue(play.performClick());
+                    return null;
+                });
+                await("rhythm restarts after variant change", () -> GuitarStrumPlayback.isPlaying(newRow));
+                BoundedMainActivity.clickDescription(R.string.custom_chord_listen);
+                await("ordinary chord speaker stops rhythm", () -> !GuitarStrumPlayback.isPlaying(newRow));
+                BoundedMainActivity.onMain(() -> {
+                    View play = newRow.findViewWithTag(ChordTapPopup.STRUM_PLAY_TAG);
+                    assertTrue(play.performClick());
+                    return null;
+                });
+                await("rhythm restarts after ordinary speaker", () -> GuitarStrumPlayback.isPlaying(newRow));
+                BoundedMainActivity.dismissPopup();
+                await("dismissing popup stops all rhythm audio", () -> !GuitarStrumPlayback.isPlaying(newRow));
+            } finally {
+                scenario.onActivity(activity -> {
+                    GuitarStrumPlayback.stop();
+                    if (dialog.get() != null) dialog.get().dismiss();
+                    if (old.get() != null) activity.setSong(old.get());
+                    if (oldMode.get() != null) activity.setMode(oldMode.get());
+                    if (oldOrder.get() != null) activity.getPresenterSettings().setUsePresentationOrder(oldOrder.get());
+                });
+                restore(raw, snapshot);
+            }
+        }
+    }
+}

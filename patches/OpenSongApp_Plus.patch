@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle b/app/build.gradle
-index 3028901f5..d7b4f0956 100644
+index 3028901f5..ee3fb1c54 100644
 --- a/app/build.gradle
 +++ b/app/build.gradle
 @@ -29,13 +29,13 @@ android {
@@ -14,8 +14,8 @@ index 3028901f5..d7b4f0956 100644
          vectorDrawables.useSupportLibrary = true
 -        versionCode = 512     // Also change in wear if we need to update that as well
 -        versionName = '7.0.6' // Also change in wear if we need to update that as well
-+        versionCode = 546     // Plus build
-+        versionName = '7.0.6-plus.36' // Plus build
++        versionCode = 547     // Plus build
++        versionName = '7.0.6-plus.37' // Plus build
          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
  
          // 1. Fetch the value.
@@ -499,7 +499,7 @@ index 000000000..49b41299e
 +</body>
 +</html>
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java b/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
-index f84fccc0f..c771e4d79 100644
+index f84fccc0f..ee5949e68 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/MainActivity.java
 @@ -521,15 +521,21 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
@@ -597,7 +597,27 @@ index f84fccc0f..c771e4d79 100644
      @Override
      public void stopDeviceAudioCapture() {
          // 1. Stop the ScreenRecorderService foreground service
-@@ -5425,6 +5447,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+@@ -4600,6 +4622,9 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+ 
+     @Override
+     public void setSong(Song song) {
++        if (this.song != song) {
++            com.garethevans.church.opensongtablet.songprocessing.GuitarStrumPlayback.stop();
++        }
+         this.song = song;
+     }
+ 
+@@ -4722,6 +4747,9 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+     @Override
+     public void setMode(String whichMode) {
+         if (whichMode!=null) {
++            if (!whichMode.equals(this.whichMode)) {
++                com.garethevans.church.opensongtablet.songprocessing.GuitarStrumPlayback.stop();
++            }
+             this.whichMode = whichMode;
+         }
+     }
+@@ -5425,6 +5453,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
      @Override
      protected void onResume() {
          super.onResume();
@@ -605,10 +625,11 @@ index f84fccc0f..c771e4d79 100644
          if (myView == null) {
              // Something is wrong - restart the app
              Intent intent = new Intent(getApplicationContext(), MainActivity.class);
-@@ -5458,6 +5481,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
+@@ -5458,6 +5487,8 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
  
      @Override
      protected void onPause() {
++        com.garethevans.church.opensongtablet.songprocessing.GuitarStrumPlayback.stop();
 +        com.garethevans.church.opensongtablet.appdata.PlusUpdater.onPause(this);
          super.onPause();
          // Copy the persistent database from app storage to user storage
@@ -2368,10 +2389,10 @@ index 000000000..3570c3711
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
 new file mode 100644
-index 000000000..df2f77287
+index 000000000..5d2371355
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/chords/ChordTapPopup.java
-@@ -0,0 +1,329 @@
+@@ -0,0 +1,460 @@
 +package com.garethevans.church.opensongtablet.chords;
 +
 +import android.content.Context;
@@ -2386,17 +2407,25 @@ index 000000000..df2f77287
 +import android.widget.ImageView;
 +import android.widget.LinearLayout;
 +import android.widget.PopupWindow;
++import android.widget.ScrollView;
 +import android.widget.TextView;
 +import androidx.appcompat.widget.AppCompatImageButton;
 +import androidx.appcompat.widget.AppCompatImageView;
 +import com.garethevans.church.opensongtablet.R;
 +import com.garethevans.church.opensongtablet.interfaces.MainActivityInterface;
++import com.garethevans.church.opensongtablet.screensetup.StrumDisplayPreferences;
++import com.garethevans.church.opensongtablet.songprocessing.GuitarStrum;
++import com.garethevans.church.opensongtablet.songprocessing.GuitarStrumContext;
++import com.garethevans.church.opensongtablet.songprocessing.GuitarStrumPlayback;
++import com.garethevans.church.opensongtablet.songprocessing.GuitarStrumView;
 +import java.util.List;
 +import java.util.regex.Matcher;
 +import java.util.regex.Pattern;
 +
 +public final class ChordTapPopup {
 +    private ChordTapPopup() {}
++    public static final String STRUM_ROW_TAG = "guitarStrumPopupRow";
++    public static final String STRUM_PLAY_TAG = "guitarStrumPopupPlay";
 +    private static final Pattern TOKEN=Pattern.compile("[^\\s|()]+");
 +    public static boolean tryOpen(View root, MotionEvent e, MainActivityInterface main) {
 +        if(root==null || !root.isShown() || !main.getPreferences().getMyPreferenceBoolean("customChordPopup",true))return false;
@@ -2502,6 +2531,9 @@ index 000000000..df2f77287
 +        }
 +    }
 +    private static void show(TextView anchor,String chord,MainActivityInterface main){
++        // A popup is a new playback context: never let a previous rhythm keep
++        // sounding behind its chord preview.
++        GuitarStrumPlayback.stop();
 +        Context c=anchor.getContext();
 +        final String instrument=resolveInstrument(main.getSong().getPreferredInstrument(),
 +                main.getPreferences().getMyPreferenceString("chordInstrument","g"));
@@ -2545,6 +2577,19 @@ index 000000000..df2f77287
 +        final List<int[]> variants=piano?PianoVoicings.variants(format,chord,code):
 +                FrettedVoicings.variants(format,instrument,chord,code);
 +        int[] index={0};
++        Rect bounds=new Rect();anchor.getWindowVisibleDisplayFrame(bounds);
++        GuitarStrumContext strumContext = GuitarStrumContext.from(anchor);
++        final LinearLayout strumRow = "g".equals(instrument) && !variants.isEmpty()
++                && strumContext != null && GuitarStrum.tokens(strumContext.pattern).length > 0
++                ? new LinearLayout(c) : null;
++        // A standard eight-slot rhythm at the default 24sp size needs a
++        // touch target plus 248dp for its grid. Allow the rhythm-enabled
++        // panel an extra 12dp when the display permits, avoiding needless
++        // wrapping without shrinking the requested stroke size.
++        int popupWidth=Math.max(1, Math.min(dp(c,strumRow==null?310:322),bounds.width()-dp(c,16)));
++        // This tagged row is also the playback owner. The same player is
++        // shared with inline song cues, but dismissal only stops this owner.
++        if (strumRow != null) strumRow.setTag(STRUM_ROW_TAG);
 +        LinearLayout controls=new LinearLayout(c);controls.setGravity(Gravity.CENTER);
 +        TextView counter=new TextView(c);counter.setTextColor(textColor);counter.setGravity(Gravity.CENTER);
 +        final ChordPianoAudio pianoAudio = !variants.isEmpty() ? new ChordPianoAudio(c,panel) : null;
@@ -2554,9 +2599,10 @@ index 000000000..df2f77287
 +            Runnable refresh=()->{board.frets=variants.get(index[0]);board.invalidate();counter.setText(c.getString(R.string.custom_chord_variant_counter,index[0]+1,variants.size()));StringBuilder fingering=new StringBuilder();for(int f:board.frets)fingering.append(f<0?"x":f+" ").append(f<0?" ":"");summary.setText(fingering.toString().trim());};
 +            AppCompatImageButton prev=arrow(c,textColor,borderColor,R.drawable.custom_chord_prev,R.string.custom_chord_previous);
 +            AppCompatImageButton next=arrow(c,textColor,borderColor,R.drawable.custom_chord_next,R.string.custom_chord_next);
-+            prev.setOnClickListener(v->{if(pianoAudio!=null)pianoAudio.stop();else ChordInstrumentAudio.stop();index[0]=(index[0]+variants.size()-1)%variants.size();refresh.run();});
-+            next.setOnClickListener(v->{if(pianoAudio!=null)pianoAudio.stop();else ChordInstrumentAudio.stop();index[0]=(index[0]+1)%variants.size();refresh.run();});
++            prev.setOnClickListener(v->{if(strumRow!=null)GuitarStrumPlayback.stop(strumRow);if(pianoAudio!=null)pianoAudio.stop();else ChordInstrumentAudio.stop();index[0]=(index[0]+variants.size()-1)%variants.size();refresh.run();});
++            next.setOnClickListener(v->{if(strumRow!=null)GuitarStrumPlayback.stop(strumRow);if(pianoAudio!=null)pianoAudio.stop();else ChordInstrumentAudio.stop();index[0]=(index[0]+1)%variants.size();refresh.run();});
 +            listen.setOnClickListener(v->{
++                GuitarStrumPlayback.stop();
 +                int[] pitches=FrettedVoicings.pitches(instrument,variants.get(index[0]));
 +                if(pianoAudio!=null)pianoAudio.play(instrument,pitches);
 +                else ChordInstrumentAudio.play(c,instrument,pitches);
@@ -2582,7 +2628,7 @@ index 000000000..df2f77287
 +            AppCompatImageButton next=arrow(c,textColor,borderColor,R.drawable.custom_chord_next,R.string.custom_chord_next);
 +            prev.setOnClickListener(v->{pianoAudio.stop();index[0]=(index[0]+variants.size()-1)%variants.size();refresh.run();});
 +            next.setOnClickListener(v->{pianoAudio.stop();index[0]=(index[0]+1)%variants.size();refresh.run();});
-+            listen.setOnClickListener(v->pianoAudio.play(variants.get(index[0])));
++            listen.setOnClickListener(v->{GuitarStrumPlayback.stop();pianoAudio.play(variants.get(index[0]));});
 +            controls.addView(listen,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
 +            controls.addView(prev,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
 +            controls.addView(counter,new LinearLayout.LayoutParams(0,-2,1));
@@ -2594,13 +2640,119 @@ index 000000000..df2f77287
 +            TextView unavailable=new TextView(c);unavailable.setText(R.string.custom_chord_unavailable);unavailable.setTextColor(textColor);panel.addView(unavailable);
 +        }
 +        panel.addView(controls);
-+        Rect bounds=new Rect();anchor.getWindowVisibleDisplayFrame(bounds);
-+        PopupWindow popup=new PopupWindow(panel,Math.min(dp(c,310),bounds.width()-dp(c,16)),ViewGroup.LayoutParams.WRAP_CONTENT,true);
++        if (strumRow != null) {
++            // Keep the original title, diagram, speaker and variant controls
++            // in place. The rhythm gets its own row below those controls.
++            View separator = new View(c);
++            separator.setBackgroundColor(borderColor);
++            LinearLayout.LayoutParams separatorParams = new LinearLayout.LayoutParams(
++                    ViewGroup.LayoutParams.MATCH_PARENT, dp(c,1));
++            separatorParams.setMargins(0,dp(c,2),0,dp(c,4));
++            panel.addView(separator,separatorParams);
++
++            strumRow.setOrientation(LinearLayout.HORIZONTAL);
++            strumRow.setGravity(Gravity.CENTER_VERTICAL);
++            // Guitar strumming remains available independently from whether
++            // cues are shown in the song: hidden mode uses a compact preview.
++            String strumMode = StrumDisplayPreferences.getMode(c);
++            if (StrumDisplayPreferences.MODE_OFF.equals(strumMode)) {
++                strumMode = StrumDisplayPreferences.MODE_COMPACT;
++            }
++            int buttonSize=dp(c,44);
++            int gridWidth=Math.max(1,popupWidth-panel.getPaddingLeft()-panel.getPaddingRight()-buttonSize);
++            int strumColor=StrumDisplayPreferences.getColor(c, chordColor);
++            View rhythm=GuitarStrumView.create(c,strumContext.pattern,strumContext.timeSig,strumMode,
++                    StrumDisplayPreferences.getSizeSp(c),strumColor,bg,gridWidth);
++            if (rhythm!=null) {
++                AppCompatImageButton play=strumButton(c,strumColor,borderColor);
++                play.setTag(STRUM_PLAY_TAG);
++                strumRow.addView(play,new LinearLayout.LayoutParams(buttonSize,buttonSize));
++                strumRow.addView(rhythm,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
++                        ViewGroup.LayoutParams.WRAP_CONTENT));
++                panel.addView(strumRow,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
++                        ViewGroup.LayoutParams.WRAP_CONTENT));
++                GuitarStrumPlayback.Listener listener=slot->{
++                    GuitarStrumView.setActiveSlot(rhythm,slot);
++                    setStrumPlaying(play,slot>=0);
++                };
++                play.setOnClickListener(v->{
++                    if (!GuitarStrumPlayback.isPlaying(strumRow)) {
++                        if (pianoAudio!=null) pianoAudio.stop();
++                        else ChordInstrumentAudio.stop();
++                    }
++                    boolean started=GuitarStrumPlayback.toggle(strumRow,strumContext.pattern,
++                            strumContext.timeSig,strumContext.bpm,variants.get(index[0]),listener);
++                    setStrumPlaying(play,started);
++                });
++            }
++        }
++
++        // Long rhythms or landscape displays may not fit a whole panel. Keep
++        // the existing popup dimensions for normal cases; enable scrolling
++        // only for the extra-rhythm panel so every control stays reachable.
++        View popupContent=panel;
++        int popupHeight=ViewGroup.LayoutParams.WRAP_CONTENT;
++        if (strumRow!=null && strumRow.getParent()!=null) {
++            panel.measure(View.MeasureSpec.makeMeasureSpec(popupWidth,View.MeasureSpec.EXACTLY),
++                    View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
++            int maxHeight=Math.max(1,bounds.height()-dp(c,16));
++            if (panel.getMeasuredHeight()>maxHeight) {
++                ScrollView scroll=new ScrollView(c);
++                scroll.setFillViewport(false);
++                scroll.addView(panel,new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
++                        ViewGroup.LayoutParams.WRAP_CONTENT));
++                popupContent=scroll;
++                popupHeight=maxHeight;
++            }
++        }
++        PopupWindow popup=new PopupWindow(popupContent,popupWidth,popupHeight,true);
 +        popup.setBackgroundDrawable(background);popup.setOutsideTouchable(true);
 +        if(android.os.Build.VERSION.SDK_INT>=21)popup.setElevation(dp(c,8));
-+        if(pianoAudio!=null)popup.setOnDismissListener(pianoAudio::close);
-+        else if(!piano)popup.setOnDismissListener(ChordInstrumentAudio::stop);
++        popup.setOnDismissListener(()->{
++            if(strumRow!=null)GuitarStrumPlayback.stop(strumRow);
++            if(pianoAudio!=null)pianoAudio.close();
++            else if(!piano)ChordInstrumentAudio.stop();
++        });
 +        popup.showAsDropDown(anchor,0,0);
++    }
++    private static void setStrumPlaying(AppCompatImageButton button, boolean playing) {
++        button.setImageResource(playing ? R.drawable.stop : R.drawable.play);
++        button.setContentDescription(button.getContext().getString(
++                playing ? R.string.custom_chord_strum_stop : R.string.custom_chord_strum_play));
++    }
++    private static AppCompatImageButton strumButton(Context c,int color,int borderColor) {
++        AppCompatImageButton button=new AppCompatImageButton(c);
++        setStrumPlaying(button,false);
++        button.setColorFilter(color);
++        button.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
++        button.setPadding(dp(c,6),dp(c,6),dp(c,6),dp(c,6));
++        GradientDrawable circle=new GradientDrawable();
++        circle.setShape(GradientDrawable.OVAL);
++        circle.setColor(android.graphics.Color.TRANSPARENT);
++        circle.setStroke(dp(c,1),borderColor);
++        android.graphics.drawable.Drawable feedback=circle;
++        int highlightAttr=android.os.Build.VERSION.SDK_INT>=21?android.R.attr.colorControlHighlight:androidx.appcompat.R.attr.colorControlHighlight;
++        android.content.res.TypedArray styled=c.obtainStyledAttributes(new int[]{highlightAttr});
++        android.content.res.ColorStateList highlight=styled.getColorStateList(0);
++        styled.recycle();
++        if(highlight==null)highlight=android.content.res.ColorStateList.valueOf((color&0x00ffffff)|0x33000000);
++        if(android.os.Build.VERSION.SDK_INT>=21){
++            GradientDrawable mask=new GradientDrawable();
++            mask.setShape(GradientDrawable.OVAL);
++            mask.setColor(android.graphics.Color.WHITE);
++            feedback=new android.graphics.drawable.RippleDrawable(highlight,circle,mask);
++        } else {
++            GradientDrawable pressed=new GradientDrawable();
++            pressed.setShape(GradientDrawable.OVAL);
++            pressed.setColor(highlight.getDefaultColor());
++            pressed.setStroke(dp(c,1),borderColor);
++            android.graphics.drawable.StateListDrawable states=new android.graphics.drawable.StateListDrawable();
++            states.addState(new int[]{android.R.attr.state_pressed},pressed);
++            states.addState(new int[0],circle);
++            feedback=states;
++        }
++        button.setBackground(new android.graphics.drawable.InsetDrawable(feedback,dp(c,3)));
++        return button;
 +    }
 +    private static AppCompatImageButton arrow(Context c,int color,int borderColor,int drawable,int description){
 +        AppCompatImageButton b=new AppCompatImageButton(c);
@@ -3609,10 +3761,10 @@ index 817857013..4352e774f 100644
          addString("curlybracketsdevice",c.getString(R.string.curly_brackets_hide)+" - "+c.getString(R.string.device)+" "+showhide);
          addString("filtersection",c.getString(R.string.filter_section) + " - "+ c.getString(R.string.on) +" / " + c.getString(R.string.off));
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java b/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java
-index 0a546d69c..58ddb70bb 100644
+index 0a546d69c..a2e86cb56 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/controls/GestureListener.java
-@@ -28,6 +28,15 @@ public class GestureListener extends GestureDetector.SimpleOnGestureListener {
+@@ -28,6 +28,18 @@ public class GestureListener extends GestureDetector.SimpleOnGestureListener {
          longPressing = false;
      }
  
@@ -3622,6 +3774,9 @@ index 0a546d69c..58ddb70bb 100644
 +
 +    @Override
 +    public boolean onSingleTapConfirmed(@NonNull MotionEvent e) {
++        if (com.garethevans.church.opensongtablet.songprocessing.FixedStrumLayout.tryPlay(chordRoot, e)) {
++            return true;
++        }
 +        return com.garethevans.church.opensongtablet.chords.ChordTapPopup.tryOpen(chordRoot, e, mainActivityInterface);
 +    }
 +
@@ -3995,10 +4150,18 @@ index 9a6386f9b..b72b98e7d 100644
                      itemTitle = mainActivityInterface.getStorageAccess().removeWhiteSpaceFromFilename(itemTitle);
                      byte[] decodedString = Base64.decode(itemCustomData, Base64.DEFAULT);
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
-index 189aad736..d19a09fc3 100644
+index 189aad736..9f4c5c0d9 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/performance/PerformanceFragment.java
-@@ -267,13 +267,16 @@ public class PerformanceFragment extends Fragment {
+@@ -157,6 +157,7 @@ public class PerformanceFragment extends Fragment {
+     }
+     @Override
+     public void onDestroyView() {
++        com.garethevans.church.opensongtablet.songprocessing.GuitarStrumPlayback.stop();
+         if (mainActivityInterface!=null) {
+             mainActivityInterface.getStickyNoteUtils().destroyStickyPopUps();
+         }
+@@ -267,13 +268,16 @@ public class PerformanceFragment extends Fragment {
          }
  
          // Check if we need to show an alert
@@ -4019,7 +4182,16 @@ index 189aad736..d19a09fc3 100644
          }
  
          // Pass a reference of the zoom layout to the next/prev so we can stop fling scrolls
-@@ -1830,8 +1833,10 @@ public class PerformanceFragment extends Fragment {
+@@ -1049,6 +1053,8 @@ public class PerformanceFragment extends Fragment {
+ 
+     }
+     private void prepareXMLView() {
++        // Existing section views are about to be replaced, so stop their cue.
++        com.garethevans.church.opensongtablet.songprocessing.GuitarStrumPlayback.stop();
+         if (mainActivityInterface.getSong().getFiletype()==null) {
+             mainActivityInterface.getSong().setFiletype(mainActivityInterface.getStorageAccess().tryToFixFileTypeFromNull(mainActivityInterface.getSong().getFilename()));
+         }
+@@ -1830,8 +1836,10 @@ public class PerformanceFragment extends Fragment {
      private void setGestureListeners(){
          // get the gesture detector
          if (getContext()!=null) {
@@ -5296,19 +5468,28 @@ index 71d172bee..8dbaf0b70 100644
              // This comes from the bottom sheet
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/FixedStrumLayout.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/FixedStrumLayout.java
 new file mode 100644
-index 000000000..5ca7686b5
+index 000000000..f8f2a7d4f
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/FixedStrumLayout.java
-@@ -0,0 +1,207 @@
+@@ -0,0 +1,350 @@
 +package com.garethevans.church.opensongtablet.songprocessing;
 +
 +import android.content.Context;
 +import android.util.TypedValue;
 +import android.view.Gravity;
++import android.view.MotionEvent;
++import android.os.Bundle;
++import android.os.Build;
++import android.view.accessibility.AccessibilityNodeInfo;
 +import android.view.View;
 +import android.view.ViewGroup;
 +import android.widget.FrameLayout;
 +import android.widget.LinearLayout;
++
++import com.garethevans.church.opensongtablet.R;
++import com.garethevans.church.opensongtablet.chords.FrettedVoicings;
++import com.garethevans.church.opensongtablet.customviews.MyRecyclerView;
++import com.garethevans.church.opensongtablet.interfaces.MainActivityInterface;
 +
 +import java.util.ArrayList;
 +import java.util.List;
@@ -5323,6 +5504,12 @@ index 000000000..5ca7686b5
 +    private final int sizeSp, color, backgroundColor;
 +    private View block;
 +    private int physicalWidth, blockWidth, blockHeight;
++    private GuitarStrumContext context;
++    private MainActivityInterface main;
++    private Song song;
++    private String previewChord;
++    private String displayedChord;
++    private int activeSlot = -1;
 +
 +    private FixedStrumLayout(Context context, String pattern, String timeSig,
 +                             String mode, int sizeSp, int color, int backgroundColor, View block) {
@@ -5368,6 +5555,7 @@ index 000000000..5ca7686b5
 +        block.setPivotX(0f);
 +        block.setPivotY(0f);
 +        addView(block, params);
++        GuitarStrumView.setActiveSlot(block, activeSlot);
 +    }
 +
 +    private void reflow(int width) {
@@ -5377,6 +5565,133 @@ index 000000000..5ca7686b5
 +            setBlock(GuitarStrumView.create(getContext(), pattern, timeSig, mode,
 +                    sizeSp, color, backgroundColor, width));
 +        }
++    }
++
++    /** Bind the cue to the first following chord at this actual song position. */
++    void bindPlayback(GuitarStrumContext context, MainActivityInterface main, Song song, String followingChord) {
++        this.context = context;
++        this.main = main;
++        this.song = song;
++        this.previewChord = followingChord;
++        // The performance gesture detector handles touch taps, just as it does chord
++        // popups. Provide an accessibility click without consuming a second touch tap.
++        setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
++        setAccessibilityDelegate(new View.AccessibilityDelegate() {
++            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
++                super.onInitializeAccessibilityNodeInfo(host, info);
++                info.setClickable(true);
++                if (Build.VERSION.SDK_INT >= 21) {
++                    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
++                            AccessibilityNodeInfo.ACTION_CLICK, getContext().getString(
++                            GuitarStrumPlayback.isPlaying(FixedStrumLayout.this)
++                                    ? R.string.custom_chord_strum_stop : R.string.custom_chord_strum_play)));
++                } else {
++                    info.addAction(AccessibilityNodeInfo.ACTION_CLICK);
++                }
++                info.setContentDescription(block.getContentDescription());
++            }
++
++            @Override public boolean performAccessibilityAction(View host, int action, Bundle args) {
++                if (action == AccessibilityNodeInfo.ACTION_CLICK) return play();
++                return super.performAccessibilityAction(host, action, args);
++            }
++        });
++    }
++
++    void offerDisplayedChord(String chord) {
++        if (displayedChord == null && chord != null) displayedChord = chord;
++    }
++
++    public GuitarStrumContext getStrumContext() { return context; }
++
++    public String getPreviewChord() {
++        if (displayedChord != null) return displayedChord;
++        if (previewChord != null) return previewChord;
++        String key = song == null ? null : song.getKey();
++        return key == null || key.trim().isEmpty() ? "Am" : key.trim();
++    }
++
++    private int[] guitarFrets(String chord) {
++        if (chord == null || chord.trim().isEmpty()) return null;
++        try {
++            int format = main.getPreferences().getMyPreferenceBoolean("chordFormatUsePreferred", true)
++                    ? main.getPreferences().getMyPreferenceInt("chordFormat", 1) : song.getDetectedChordFormat();
++            String code = main.getChordDirectory().guitarChords(format, "$" + chord + "$");
++            String custom = song.getCustomchords();
++            if (custom != null) {
++                for (String entry : custom.split(" ")) {
++                    if (entry.endsWith("_g_" + chord)) {
++                        code = entry;
++                        break;
++                    }
++                }
++            }
++            List<int[]> variants = FrettedVoicings.variants(format, "g", chord, code);
++            return variants.isEmpty() ? null : variants.get(0);
++        } catch (RuntimeException ignored) {
++            return null;
++        }
++    }
++
++    /** Start/stop the loop; the same shared player is also used by chord popups. */
++    public boolean play() {
++        if (context == null || main == null || song == null) return false;
++        if (GuitarStrumPlayback.isPlaying(this)) {
++            GuitarStrumPlayback.stop(this);
++            return true;
++        }
++        int[] frets = guitarFrets(getPreviewChord());
++        if (frets == null) frets = guitarFrets(song.getKey());
++        if (frets == null) frets = guitarFrets("Am");
++        if (frets == null) return false;
++        return GuitarStrumPlayback.toggle(this, context.pattern, context.timeSig,
++                context.bpm, frets, slot -> {
++                    activeSlot = slot;
++                    GuitarStrumView.setActiveSlot(block, slot);
++                });
++    }
++
++    @Override protected void onDetachedFromWindow() {
++        GuitarStrumPlayback.stop(this);
++        super.onDetachedFromWindow();
++    }
++
++    /** Hit-test the visually transformed cue, accounting for recycler canvas zoom. */
++    public static boolean tryPlay(View root, MotionEvent event) {
++        if (root == null || event == null || !root.isShown()) return false;
++        int[] screen = new int[2];
++        root.getLocationOnScreen(screen);
++        FixedStrumLayout hit = findPlayable(root, event.getRawX() - screen[0], event.getRawY() - screen[1]);
++        return hit != null && hit.play();
++    }
++
++    private static FixedStrumLayout findPlayable(View view, float x, float y) {
++        if (view.getVisibility() != View.VISIBLE || view.getAlpha() == 0f
++                || x < 0 || y < 0 || x >= view.getWidth() || y >= view.getHeight()) return null;
++        if (view instanceof FixedStrumLayout && ((FixedStrumLayout) view).context != null) {
++            return (FixedStrumLayout) view;
++        }
++        if (view instanceof ViewGroup) {
++            ViewGroup group = (ViewGroup) view;
++            if (group instanceof MyRecyclerView) {
++                float[] mapped = ((MyRecyclerView) group).mapChordTapToContent(x, y);
++                x = mapped[0];
++                y = mapped[1];
++            }
++            for (int i = group.getChildCount() - 1; i >= 0; i--) {
++                View child = group.getChildAt(i);
++                float[] point = {x + group.getScrollX() - child.getLeft(),
++                        y + group.getScrollY() - child.getTop()};
++                if (!child.getMatrix().isIdentity()) {
++                    android.graphics.Matrix inverse = new android.graphics.Matrix();
++                    if (!child.getMatrix().invert(inverse)) continue;
++                    inverse.mapPoints(point);
++                }
++                FixedStrumLayout hit = findPlayable(child, point[0], point[1]);
++                if (hit != null) return hit;
++            }
++        }
++        return null;
 +    }
 +
 +    private static float validScale(float scale) {
@@ -5834,12 +6149,537 @@ index 000000000..ff7fee16e
 +        return output.toString();
 +    }
 +}
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumAudio.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumAudio.java
+new file mode 100644
+index 000000000..385ec11cb
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumAudio.java
+@@ -0,0 +1,250 @@
++package com.garethevans.church.opensongtablet.songprocessing;
++
++import java.util.Arrays;
++import java.util.HashMap;
++import java.util.Map;
++import java.util.Random;
++
++/**
++ * Deterministic, offline rhythm synthesis. BPM is a quarter-note pulse, as in
++ * OpenSongApp's drummer/metronome (six eighths at 6/8 take three quarter pulses).
++ * The number of strokes per written beat follows the visible rhythm count.
++ * No recording, sample download or platform-specific API is needed to render.
++ */
++public final class GuitarStrumAudio {
++    public static final int RATE = 22050;
++    public static final int DEFAULT_BPM = 100;
++    private static final int[] OPEN = {40, 45, 50, 55, 59, 64};
++    private static final int MAX_STRUM_GAP = Math.round(RATE * .012f);
++    private static final int FADE_FRAMES = Math.max(1, Math.round(RATE * .008f));
++
++    private GuitarStrumAudio() {}
++
++    public static final class Plan {
++        /** Canonical stroke labels in order, including missed strokes. */
++        public final String[] tokens;
++        /** Exact sample positions of every slot boundary, including cycle end. */
++        public final int[] slotStarts;
++        public final int frames;
++        public final int bpm;
++        private final int[] frets;
++
++        private Plan(String[] tokens, int[] slotStarts, int bpm, int[] frets) {
++            this.tokens = tokens;
++            this.slotStarts = slotStarts;
++            frames = slotStarts[slotStarts.length - 1];
++            this.bpm = bpm;
++            this.frets = frets.clone();
++        }
++
++        /** Find the slot containing a playback frame; negative input is clamped to zero. */
++        public int slotAt(long frame) {
++            int offset = (int) (Math.max(0L, frame) % frames);
++            int index = Arrays.binarySearch(slotStarts, offset);
++            return index >= 0 ? index : -index - 2;
++        }
++    }
++
++    /** Invalid or empty patterns and unusable guitar shapes return null. */
++    public static Plan plan(String pattern, String timeSig, int bpm, int[] guitarFrets) {
++        String[] tokens = GuitarStrum.tokens(pattern);
++        if (tokens.length == 0 || !validFrets(guitarFrets)) return null;
++        int tempo = bpm <= 0 ? DEFAULT_BPM : Math.max(40, Math.min(300, bpm));
++        int denominator = denominator(timeSig);
++        int groupSize = GuitarStrum.beatGroupSize(pattern, timeSig);
++        double framesPerSlot = RATE * 60.0 / tempo * 4.0 / denominator / groupSize;
++        int[] boundaries = new int[tokens.length + 1];
++        // Round each absolute boundary, avoiding accumulating a rounding error.
++        for (int i = 1; i < boundaries.length; i++) {
++            boundaries[i] = Math.max(boundaries[i - 1] + 1, (int) Math.round(i * framesPerSlot));
++        }
++        return new Plan(tokens, boundaries, tempo, guitarFrets);
++    }
++
++    private static int denominator(String meter) {
++        if (meter != null) {
++            String[] parts = meter.trim().split("/");
++            if (parts.length == 2) {
++                try {
++                    int numerator = Integer.parseInt(parts[0].trim());
++                    int denominator = Integer.parseInt(parts[1].trim());
++                    if (numerator > 0 && numerator <= 32 && denominator > 0
++                            && (denominator & (denominator - 1)) == 0) return denominator;
++                } catch (NumberFormatException ignored) {
++                    // Match the rhythm display's 4/4 fallback for invalid meter.
++                }
++            }
++        }
++        return 4;
++    }
++
++    private static boolean validFrets(int[] frets) {
++        if (frets == null || frets.length != OPEN.length) return false;
++        boolean active = false;
++        for (int fret : frets) {
++            if (fret < -1 || fret > 36) return false;
++            active |= fret >= 0;
++        }
++        return active;
++    }
++
++    /**
++     * MIDI pitches in physical string order, never sorted by pitch. Bass is
++     * E/A/D (strings 6–4), treble is G/B/e (3–1), excluding muted strings.
++     * Upstrums reverse the selected range. Misses and mutes have no pitch.
++     */
++    public static int[] pitchesForStroke(String token, int[] guitarFrets) {
++        if (!validFrets(guitarFrets)) return new int[0];
++        String[] canonical = GuitarStrum.tokens(token);
++        if (canonical.length != 1) return new int[0];
++        String stroke = canonical[0];
++        if ("-".equals(stroke) || "X".equals(stroke)) return new int[0];
++        int low = GuitarStrum.isTreble(stroke) ? 3 : 0;
++        int high = GuitarStrum.isBass(stroke) ? 2 : 5;
++        boolean up = GuitarStrum.isUp(stroke);
++        int[] pitches = new int[6];
++        int count = 0;
++        for (int s = low; s <= high; s++) {
++            int stringIndex = up ? low + high - s : s;
++            if (guitarFrets[stringIndex] >= 0) {
++                pitches[count++] = OPEN[stringIndex] + guitarFrets[stringIndex];
++            }
++        }
++        return Arrays.copyOf(pitches, count);
++    }
++
++    public static float gainForStroke(String token) {
++        if (token == null || "-".equals(token)) return 0f;
++        if ("X".equals(token)) return .68f;
++        return GuitarStrum.isAccented(token) ? .72f * 1.4f : .72f;
++    }
++
++    interface CancelCheck { boolean cancelled(); }
++
++    public static short[] render(Plan plan) { return render(plan, () -> false); }
++
++    /** Render one gapless cycle with periodic cancellation checks. */
++    static short[] render(Plan plan, CancelCheck cancel) {
++        if (plan == null || cancel.cancelled()) return null;
++        // A float buffer avoids early clipping when several strings ring together.
++        float[] mix = new float[plan.frames];
++        Map<Integer, float[]> notes = new HashMap<>();
++        int count = plan.tokens.length;
++        for (int slot = 0; slot < count; slot++) {
++            if (cancel.cancelled()) return null;
++            String stroke = plan.tokens[slot];
++            if ("-".equals(stroke)) continue;
++            int start = plan.slotStarts[slot];
++            // Let a sounding stroke ring through misses, but damp its tail before
++            // the next sounded/muted attack (including the first of the next cycle).
++            int next = slot + 1;
++            for (; next < slot + count; next++) {
++                if (!"-".equals(plan.tokens[next % count])) break;
++            }
++            int nextStart = plan.slotStarts[next % count] + (next >= count ? plan.frames : 0);
++            int duration = nextStart - start;
++            float gain = gainForStroke(stroke);
++            if ("X".equals(stroke)) {
++                float[] sample = mutedStroke(slot);
++                mix(mix, sample, start, duration, gain, cancel);
++            } else {
++                int[] pitches = pitchesForStroke(stroke, plan.frets);
++                int slotLength = plan.slotStarts[slot + 1] - start;
++                // A short, natural sweep, bounded by fast subdivisions.
++                int gap = Math.min(MAX_STRUM_GAP,
++                        Math.max(0, slotLength * 3 / 4 / Math.max(1, pitches.length - 1)));
++                for (int string = 0; string < pitches.length; string++) {
++                    if (cancel.cancelled()) return null;
++                    int pitch = pitches[string];
++                    float[] sample = notes.get(pitch);
++                    if (sample == null) {
++                        sample = pluck(pitch, cancel);
++                        if (sample == null) return null;
++                        notes.put(pitch, sample);
++                    }
++                    int delay = string * gap;
++                    mix(mix, sample, start + delay, duration - delay, gain, cancel);
++                }
++            }
++        }
++        if (cancel.cancelled()) return null;
++        float peak = 1f;
++        for (int i = 0; i < mix.length; i++) {
++            if ((i & 4095) == 0 && cancel.cancelled()) return null;
++            peak = Math.max(peak, Math.abs(mix[i]));
++        }
++        short[] pcm = new short[mix.length];
++        float outputGain = 26500f / peak;
++        for (int i = 0; i < mix.length; i++) {
++            if ((i & 4095) == 0 && cancel.cancelled()) return null;
++            pcm[i] = (short) Math.round(mix[i] * outputGain);
++        }
++        return pcm;
++    }
++
++    private static void mix(float[] loop, float[] sample, int start, int duration,
++                            float gain, CancelCheck cancel) {
++        int limit = Math.min(duration, sample.length);
++        if (limit <= 0) return;
++        int pos = start % loop.length;
++        for (int i = 0; i < limit; i++) {
++            if ((i & 1023) == 0 && cancel.cancelled()) return;
++            float fade = Math.min(1f, (limit - i - 1) / (float) FADE_FRAMES);
++            loop[pos] += sample[i] * gain * fade;
++            if (++pos == loop.length) pos = 0;
++        }
++    }
++
++    /** Cached damped-harmonic pluck approximation, no network dependencies. */
++    private static float[] pluck(int midi, CancelCheck cancel) {
++        double hz = 440.0 * Math.pow(2.0, (midi - 69) / 12.0);
++        float[] sample = new float[(int) (RATE * 1.75)];
++        int attackFrames = Math.max(1, RATE * 3 / 1000);
++        for (int harmonic = 1; harmonic <= 20; harmonic++) {
++            if (cancel.cancelled()) return null;
++            double partialHz = hz * harmonic;
++            if (partialHz >= RATE * .45) break;
++            // Guitar-like pluck point and faster loss for higher modes.
++            double amplitude = Math.sin(Math.PI * harmonic * .21) /
++                    Math.sin(Math.PI * .21) / Math.pow(harmonic, 1.25);
++            double decay = Math.exp(-(1.0 / .72 + 1.10 * (harmonic - 1)) / RATE);
++            double angle = 2.0 * Math.PI * partialHz / RATE;
++            double cs = Math.cos(angle) * decay, sn = Math.sin(angle) * decay;
++            double x = amplitude, y = 0;
++            for (int i = 0; i < sample.length; i++) {
++                if ((i & 1023) == 0) {
++                    if (cancel.cancelled()) return null;
++                    if (Math.abs(x) + Math.abs(y) < .00001) break;
++                }
++                sample[i] += (float) (x * Math.min(1.0, i / (double) attackFrames));
++                double nx = x * cs - y * sn;
++                y = y * cs + x * sn;
++                x = nx;
++            }
++        }
++        Random random = new Random(midi);
++        double previous = 0;
++        for (int i = 0; i < RATE * .025; i++) {
++            double noise = random.nextDouble() * 2 - 1;
++            sample[i] += (float) ((noise - previous) * .055 * Math.exp(-i / (RATE * .005))
++                    * Math.min(1, i / (RATE * .0005)));
++            previous = noise;
++        }
++        return sample;
++    }
++
++    /** A short, non-pitched muted string brush with a damped pick transient. */
++    private static float[] mutedStroke(int slot) {
++        float[] sample = new float[RATE / 8];
++        Random random = new Random(1709L + slot);
++        double previous = 0, low = 0;
++        for (int i = 0; i < sample.length; i++) {
++            double noise = random.nextDouble() * 2 - 1;
++            low = low * .80 + noise * .20;
++            double envelope = Math.exp(-i / (RATE * .018)) * Math.min(1, i / (RATE * .001));
++            sample[i] = (float) (envelope * ((noise - previous) * .24 + low * .42));
++            previous = noise;
++        }
++        return sample;
++    }
++}
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumContext.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumContext.java
+new file mode 100644
+index 000000000..eb06712f8
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumContext.java
+@@ -0,0 +1,56 @@
++package com.garethevans.church.opensongtablet.songprocessing;
++
++import android.view.View;
++import android.view.ViewGroup;
++
++import com.garethevans.church.opensongtablet.R;
++
++/** Immutable context carried by the actual rendered chord, not the currently displayed cue. */
++public final class GuitarStrumContext {
++    public final String pattern;
++    public final String timeSig;
++    public final int bpm;
++
++    private GuitarStrumContext(String pattern, String timeSig, int bpm) {
++        this.pattern = pattern;
++        this.timeSig = timeSig;
++        this.bpm = bpm;
++    }
++
++    static GuitarStrumContext create(String pattern, Song song) {
++        if (pattern == null || GuitarStrum.OFF.equals(pattern) || GuitarStrum.tokens(pattern).length == 0) {
++            return null;
++        }
++        int bpm = 100;
++        if (song.getTempo() != null) {
++            try {
++                int parsed = Math.round(Float.parseFloat(song.getTempo().trim()));
++                if (parsed > 0) bpm = parsed;
++            } catch (NumberFormatException ignored) {
++                // As in the metronome, songs without a usable tempo use 100 BPM.
++            }
++        }
++        String meter = song.getTimesig();
++        return new GuitarStrumContext(pattern, meter == null || meter.trim().isEmpty() ? "4/4" : meter, bpm);
++    }
++
++    /** Retrieve the rhythm valid at the exact tapped chord. OFF has no context. */
++    public static GuitarStrumContext from(View view) {
++        if (view == null) return null;
++        Object value = view.getTag(R.id.plus_strum_context);
++        return value instanceof GuitarStrumContext ? (GuitarStrumContext) value : null;
++    }
++
++    static void tagChordViews(View view, GuitarStrumContext context) {
++        if (Boolean.TRUE.equals(view.getTag(R.id.custom_chord_popup_target))) {
++            view.setTag(R.id.plus_strum_context, context);
++            view.setTag(R.id.custom_chord_strum_pattern, context == null ? null : context.pattern);
++        }
++        if (view instanceof ViewGroup) {
++            ViewGroup group = (ViewGroup) view;
++            for (int i = 0; i < group.getChildCount(); i++) {
++                tagChordViews(group.getChildAt(i), context);
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumPlayback.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumPlayback.java
+new file mode 100644
+index 000000000..fced45f3f
+--- /dev/null
++++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumPlayback.java
+@@ -0,0 +1,201 @@
++package com.garethevans.church.opensongtablet.songprocessing;
++
++import android.media.AudioFormat;
++import android.media.AudioManager;
++import android.media.AudioTrack;
++import android.os.Handler;
++import android.os.Looper;
++import android.util.Log;
++
++import com.garethevans.church.opensongtablet.chords.ChordInstrumentAudio;
++
++/**
++ * One shared rhythm-preview session for the song sheet and chord popup.
++ * Rendering and streaming are serialised on a worker; UI updates are posted
++ * on the main thread and discarded when their session is no longer current.
++ */
++public final class GuitarStrumPlayback {
++    private static final String TAG = "GuitarStrumPlayback";
++    private static final Object LOCK = new Object();
++    private static final Handler MAIN = new Handler(Looper.getMainLooper());
++    private static volatile Session current;
++    private static Session pending;
++    private static Thread worker;
++
++    private GuitarStrumPlayback() {}
++
++    public interface Listener {
++        /** Zero-based stroke index, or -1 on stop (always on the main thread). */
++        void onSlot(int slot);
++    }
++
++    private static final class Session {
++        final Object owner;
++        final GuitarStrumAudio.Plan plan;
++        final Listener listener;
++
++        Session(Object owner, GuitarStrumAudio.Plan plan, Listener listener) {
++            this.owner = owner;
++            this.plan = plan;
++            this.listener = listener;
++        }
++    }
++
++    /**
++     * Same owner toggles off; a different owner replaces the previous preview.
++     * The frets array is the guitar diagram in low-E to high-e physical order.
++     * Returns true only for a started/queued valid session. Rendering and
++     * playback are asynchronous; a device audio failure reports -1.
++     */
++    public static boolean toggle(Object owner, String pattern, String timeSig, int bpm,
++                                 int[] guitarFrets, Listener listener) {
++        if (owner == null) return false;
++        Session stopped;
++        synchronized (LOCK) {
++            stopped = current;
++            if (stopped != null && stopped.owner == owner) {
++                current = null;
++                pending = null;
++            } else {
++                GuitarStrumAudio.Plan plan = GuitarStrumAudio.plan(pattern, timeSig, bpm, guitarFrets);
++                if (plan == null) return false;
++                ChordInstrumentAudio.stop();
++                current = pending = new Session(owner, plan, listener);
++                if (worker == null) {
++                    worker = new Thread(GuitarStrumPlayback::work, TAG);
++                    worker.setDaemon(true);
++                    worker.start();
++                }
++            }
++        }
++        boolean started = stopped == null || stopped.owner != owner;
++        if (stopped != null) notifyStopped(stopped);
++        return started;
++    }
++
++    public static boolean isPlaying(Object owner) {
++        Session session = current;
++        return session != null && session.owner == owner;
++    }
++
++    public static void stop(Object owner) {
++        if (owner == null) return;
++        cancel(owner, false);
++    }
++
++    /** May be called from a song-loading worker as well as from the UI thread. */
++    public static void stop() { cancel(null, true); }
++
++    private static void cancel(Object owner, boolean all) {
++        Session session;
++        synchronized (LOCK) {
++            session = current;
++            if (session == null || (!all && session.owner != owner)) return;
++            current = null;
++            pending = null;
++        }
++        notifyStopped(session);
++    }
++
++    private static void notifyStopped(Session session) {
++        if (session.listener == null) return;
++        Runnable notify = () -> {
++            Session latest = current;
++            // A delayed background stop must not clear the same owner's new preview.
++            if (latest == null || latest.owner != session.owner) session.listener.onSlot(-1);
++        };
++        if (Looper.myLooper() == Looper.getMainLooper()) notify.run();
++        else MAIN.post(notify);
++    }
++
++    private static void notifySlot(Session session, int slot) {
++        if (session.listener != null) MAIN.post(() -> {
++            if (current == session) session.listener.onSlot(slot);
++        });
++    }
++
++    private static void work() {
++        while (true) {
++            Session session;
++            synchronized (LOCK) {
++                session = pending;
++                pending = null;
++                if (session == null) {
++                    worker = null;
++                    return;
++                }
++            }
++            try {
++                short[] pcm = GuitarStrumAudio.render(session.plan, () -> current != session);
++                if (pcm != null && current == session) output(session, pcm);
++            } catch (RuntimeException e) {
++                Log.w(TAG, "Rhythm preview could not be played", e);
++            } finally {
++                boolean ended;
++                synchronized (LOCK) {
++                    ended = current == session;
++                    if (ended) current = null;
++                }
++                if (ended) notifyStopped(session);
++            }
++        }
++    }
++
++    @SuppressWarnings("deprecation") // STREAM_MUSIC constructor supports the app's minSdk 19.
++    private static void output(Session session, short[] pcm) {
++        AudioTrack track = null;
++        try {
++            int rate = GuitarStrumAudio.RATE;
++            int minBytes = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO,
++                    AudioFormat.ENCODING_PCM_16BIT);
++            if (minBytes <= 0) return;
++            int bufferBytes = Math.max(minBytes, 2048);
++            track = new AudioTrack(AudioManager.STREAM_MUSIC, rate, AudioFormat.CHANNEL_OUT_MONO,
++                    AudioFormat.ENCODING_PCM_16BIT, bufferBytes, AudioTrack.MODE_STREAM);
++            if (track.getState() != AudioTrack.STATE_INITIALIZED || current != session) return;
++            int shortest = pcm.length;
++            for (int i = 0; i < session.plan.tokens.length; i++) {
++                shortest = Math.min(shortest, session.plan.slotStarts[i + 1] - session.plan.slotStarts[i]);
++            }
++            // Bounded writes provide prompt cancellation and fine-grained highlighting.
++            int chunk = Math.max(16, Math.min(256, shortest / 2));
++            int offset = 0;
++            int initial = track.write(pcm, offset, Math.min(chunk, pcm.length));
++            if (initial <= 0 || current != session) return;
++            offset = initial % pcm.length;
++            track.play();
++            int lastSlot = -1;
++            long lastHead = 0, wraps = 0;
++            while (current == session) {
++                long head = track.getPlaybackHeadPosition() & 0xffffffffL;
++                if (head < lastHead) wraps++;
++                lastHead = head;
++                long frame = head + (wraps << 32);
++                int slot = session.plan.slotAt(frame);
++                if ((head != 0 || lastSlot >= 0) && slot != lastSlot) {
++                    lastSlot = slot;
++                    notifySlot(session, slot);
++                }
++                int written = track.write(pcm, offset, Math.min(chunk, pcm.length - offset));
++                if (written < 0) return;
++                if (written == 0) {
++                    android.os.SystemClock.sleep(4);
++                    continue;
++                }
++                offset = (offset + written) % pcm.length;
++            }
++        } finally {
++            if (track != null) {
++                try {
++                    // Pause and flush, rather than draining the queued rhythm.
++                    if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) track.pause();
++                    track.flush();
++                } catch (IllegalStateException ignored) {
++                    // Invalid tracks must still be released.
++                } finally {
++                    track.release();
++                }
++            }
++        }
++    }
++}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumView.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumView.java
 new file mode 100644
-index 000000000..16f83865d
+index 000000000..5c41880ce
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/GuitarStrumView.java
-@@ -0,0 +1,275 @@
+@@ -0,0 +1,351 @@
 +package com.garethevans.church.opensongtablet.songprocessing;
 +
 +import android.content.Context;
@@ -5849,15 +6689,19 @@ index 000000000..16f83865d
 +import android.graphics.Path;
 +import android.graphics.Typeface;
 +import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.Drawable;
 +import android.os.Build;
 +import android.util.TypedValue;
 +import android.view.Gravity;
 +import android.view.View;
++import android.view.ViewGroup;
 +import android.widget.LinearLayout;
 +import android.widget.TextView;
 +
 +import androidx.appcompat.widget.AppCompatTextView;
 +import androidx.core.graphics.ColorUtils;
++
++import com.garethevans.church.opensongtablet.R;
 +
 +import java.util.Locale;
 +
@@ -5887,6 +6731,7 @@ index 000000000..16f83865d
 +        int size = Math.max(14, Math.min(36, sizeSp));
 +        LinearLayout container = new LinearLayout(c);
 +        container.setTag(TAG);
++        container.setTag(R.id.plus_strum_active_slot, -1);
 +        container.setOrientation(LinearLayout.VERTICAL);
 +        container.setLayoutParams(new LinearLayout.LayoutParams(
 +                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -5995,6 +6840,7 @@ index 000000000..16f83865d
 +                symbol.setText(symbols[i]);
 +                column.addView(symbol, new LinearLayout.LayoutParams(
 +                        LinearLayout.LayoutParams.MATCH_PARENT, slotWidth));
++                column.setTag(R.id.plus_strum_slot_state, new Slot(i, label, symbol, mainBeat, color));
 +                beat.addView(column);
 +
 +                if (description.length() > 0) {
@@ -6009,6 +6855,76 @@ index 000000000..16f83865d
 +        }
 +        container.setContentDescription(description);
 +        return container;
++    }
++
++    /** Active cell is highlighted without changing any measured dimensions. */
++    public static void setActiveSlot(View root, int active) {
++        if (root == null) return;
++        root.setTag(R.id.plus_strum_active_slot, active);
++        updateSlots(root, active);
++    }
++
++    public static int activeSlot(View root) {
++        if (root == null) return -1;
++        Object value = root.getTag(R.id.plus_strum_active_slot);
++        return value instanceof Integer ? (Integer) value : -1;
++    }
++
++    private static void updateSlots(View view, int active) {
++        Object state = view.getTag(R.id.plus_strum_slot_state);
++        if (state instanceof Slot) {
++            Slot slot = (Slot) state;
++            slot.highlight(view, active == slot.index);
++            return;
++        }
++        if (view instanceof ViewGroup) {
++            ViewGroup group = (ViewGroup) view;
++            for (int i = 0; i < group.getChildCount(); i++) updateSlots(group.getChildAt(i), active);
++        }
++    }
++
++    private static final class Slot {
++        final int index, labelColor, symbolColor, accent;
++        final TextView label, symbol;
++        final Drawable originalLabel;
++        final boolean mainBeat;
++        boolean highlighted;
++        Slot(int index, TextView label, TextView symbol, boolean mainBeat, int accent) {
++            this.index = index;
++            this.label = label;
++            this.symbol = symbol;
++            this.mainBeat = mainBeat;
++            this.accent = accent;
++            this.labelColor = label.getCurrentTextColor();
++            this.symbolColor = symbol.getCurrentTextColor();
++            this.originalLabel = label.getBackground();
++        }
++
++        void highlight(View cell, boolean active) {
++            if (highlighted == active) return;
++            highlighted = active;
++            if (!active) {
++                cell.setBackground(null);
++                label.setBackground(originalLabel);
++                label.setTextColor(labelColor);
++                symbol.setTextColor(symbolColor);
++                return;
++            }
++
++            int contrast = ColorUtils.calculateLuminance(accent | 0xff000000) > 0.179
++                    ? Color.BLACK : Color.WHITE;
++            cell.setBackground(rounded(accent, dp(cell.getContext(), 4)));
++            symbol.setTextColor(contrast);
++            if (mainBeat) {
++                GradientDrawable circle = new GradientDrawable();
++                circle.setShape(GradientDrawable.OVAL);
++                circle.setColor(contrast);
++                label.setBackground(circle);
++                label.setTextColor(accent);
++            } else {
++                label.setTextColor(contrast);
++            }
++        }
 +    }
 +
 +    private static GradientDrawable rounded(int color, int radius) {
@@ -6131,10 +7047,18 @@ index 2f4ab6833..99fab4b40 100644
              try {
                  if (openingFragment != null) {
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
-index 63dd28635..b3634735a 100644
+index 63dd28635..a6f4c4845 100644
 --- a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/ProcessSong.java
-@@ -44,6 +44,8 @@ import com.bumptech.glide.Glide;
+@@ -37,6 +37,7 @@ import android.widget.RelativeLayout;
+ import android.widget.Space;
+ import android.widget.TableLayout;
+ import android.widget.TableRow;
++import android.widget.TextView;
+ 
+ import androidx.annotation.RequiresApi;
+ 
+@@ -44,6 +45,8 @@ import com.bumptech.glide.Glide;
  import com.bumptech.glide.load.DecodeFormat;
  import com.bumptech.glide.signature.ObjectKey;
  import com.garethevans.church.opensongtablet.R;
@@ -6143,16 +7067,18 @@ index 63dd28635..b3634735a 100644
  import com.garethevans.church.opensongtablet.abcnotation.InlineAbcObject;
  import com.garethevans.church.opensongtablet.customviews.MyMaterialEditText;
  import com.garethevans.church.opensongtablet.customviews.MyMaterialSimpleTextView;
-@@ -58,6 +60,8 @@ import java.util.ArrayList;
+@@ -58,6 +61,10 @@ import java.util.ArrayList;
  import java.util.Arrays;
  import java.util.Collections;
  import java.util.Locale;
++import java.util.IdentityHashMap;
++import java.util.List;
 +import java.util.Map;
 +import java.util.TreeMap;
  import java.util.UUID;
  import java.util.regex.Matcher;
  import java.util.regex.Pattern;
-@@ -79,8 +83,16 @@ public class ProcessSong {
+@@ -79,8 +86,16 @@ public class ProcessSong {
      private boolean addSectionSpace;
      //private boolean addSectionBox;
      private boolean blockShadow;
@@ -6170,7 +7096,7 @@ index 63dd28635..b3634735a 100644
      private boolean displayChords;
      private boolean displayLyrics;
      private boolean displayCapoChords;
-@@ -138,8 +150,18 @@ public class ProcessSong {
+@@ -138,8 +153,18 @@ public class ProcessSong {
          displayChordDiagrams = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayChordDiagrams",false);
          displayChords = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayChords", true);
          displayLyrics = mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayLyrics", true);
@@ -6190,7 +7116,7 @@ index 63dd28635..b3634735a 100644
          songAutoScale = mainActivityInterface.getPreferences().getMyPreferenceString("songAutoScale", "W");
          songAutoScaleColumnMaximise = mainActivityInterface.getPreferences().getMyPreferenceBoolean("songAutoScaleColumnMaximise", true);
          songAutoScaleOverrideFull = mainActivityInterface.getPreferences().getMyPreferenceBoolean("songAutoScaleOverrideFull", true);
-@@ -570,7 +592,9 @@ public class ProcessSong {
+@@ -570,7 +595,9 @@ public class ProcessSong {
  
      public String determineLineTypes(String string) {
          String type;
@@ -6201,7 +7127,7 @@ index 63dd28635..b3634735a 100644
              type = "heading";
          } else if (string.startsWith(".")) {
              type = "chord";
-@@ -610,7 +634,7 @@ public class ProcessSong {
+@@ -610,7 +637,7 @@ public class ProcessSong {
                      what = "chord_then_lyric";
                  /*} else if (linenum < totallines - 1 && nextlinetype.equals("comment")) {
                      what = "chord_then_comment";*/
@@ -6210,7 +7136,7 @@ index 63dd28635..b3634735a 100644
                      what = "chord_only";
                  }
                  break;
-@@ -637,6 +661,9 @@ public class ProcessSong {
+@@ -637,6 +664,9 @@ public class ProcessSong {
              case "heading":
                  what = "heading";
                  break;
@@ -6220,7 +7146,7 @@ index 63dd28635..b3634735a 100644
              case "abc":
                  what = "abc_notation";
                  break;
-@@ -913,7 +940,9 @@ public class ProcessSong {
+@@ -913,7 +943,9 @@ public class ProcessSong {
      }
  
      public String getLineType(String string) {
@@ -6231,7 +7157,7 @@ index 63dd28635..b3634735a 100644
              return "chord";
          } else if (string.startsWith("˄")) {
              return "capoline";
-@@ -1123,7 +1152,10 @@ public class ProcessSong {
+@@ -1123,7 +1155,10 @@ public class ProcessSong {
  
          // Go through each line and when displaying chords add lines together as groups ('groupline_string' between bits, \n for new group)
          for (int i=0; i<lines.length; i++) {
@@ -6243,7 +7169,7 @@ index 63dd28635..b3634735a 100644
                  // This is a chord line = this needs to be part of a group
                  sb.append("\n").append(lines[i]).append(groupline_string);
                  // If the next line is a lyric or comment add this to the group and stop there
-@@ -1170,6 +1202,7 @@ public class ProcessSong {
+@@ -1170,6 +1205,7 @@ public class ProcessSong {
          // IV - We make section breaks \n\n§
          fixed = fixed.replace (groupline_string + "\n§", groupline_string + "\n\n§").
                  replace("]\n§","]\n\n§");
@@ -6251,7 +7177,7 @@ index 63dd28635..b3634735a 100644
          if (fixed.startsWith("§")) {
              fixed = "\n\n" + fixed;
          } else if (fixed.startsWith("\n§")) {
-@@ -1180,6 +1213,9 @@ public class ProcessSong {
+@@ -1180,6 +1216,9 @@ public class ProcessSong {
      }
  
      private boolean shouldNextLineBeAdded(int nl, String[] lines, boolean incnormallyricline) {
@@ -6261,7 +7187,7 @@ index 63dd28635..b3634735a 100644
          boolean isNlTabLine = nl < lines.length && lines[nl].startsWith(";") && lines[nl].contains("|") && lines[nl].indexOf("|")==3;
          boolean isAbcLine = nl < lines.length && lines[nl].startsWith(mainActivityInterface.getAbcNotation().getInlineAbcLineIndicator());
          if (incnormallyricline) {
-@@ -1191,7 +1227,7 @@ public class ProcessSong {
+@@ -1191,7 +1230,7 @@ public class ProcessSong {
      }
  
      private TableLayout groupTable(Song thisSong, String string, int lyricColor, int multilingualColor, int chordColor, int capoColor,
@@ -6270,7 +7196,7 @@ index 63dd28635..b3634735a 100644
          TableLayout tableLayout = newTableLayout();
          tableLayout.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
          //tableLayout.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT));
-@@ -1433,9 +1469,8 @@ public class ProcessSong {
+@@ -1433,9 +1472,8 @@ public class ProcessSong {
                                      }
                                  }
                                  SpannableStringBuilder spannableString = getSpannableBracketString(str);
@@ -6282,7 +7208,7 @@ index 63dd28635..b3634735a 100644
                                  }
                                  textView.setText(spannableString);
                                  if (linetype.equals("lyric")) {
-@@ -1462,9 +1497,8 @@ public class ProcessSong {
+@@ -1462,9 +1500,8 @@ public class ProcessSong {
                                  }
  
                                  SpannableStringBuilder spannableString = getSpannableBracketString(str);
@@ -6294,7 +7220,7 @@ index 63dd28635..b3634735a 100644
                                  }
                                  textView.setText(spannableString);
                                  // Comment line with chords above still needs comment background
-@@ -1495,6 +1529,9 @@ public class ProcessSong {
+@@ -1495,6 +1532,9 @@ public class ProcessSong {
                      } else if (chordLayout != null) {
                          rowViews.add(chordLayout);
                      } else if (textView != null) {
@@ -6304,7 +7230,7 @@ index 63dd28635..b3634735a 100644
                          rowViews.add(textView);
                      }
  
-@@ -1753,6 +1790,8 @@ public class ProcessSong {
+@@ -1753,6 +1793,8 @@ public class ProcessSong {
  
              StringBuilder versechords = new StringBuilder();
              StringBuilder choruschords = new StringBuilder();
@@ -6313,7 +7239,7 @@ index 63dd28635..b3634735a 100644
  
              // Split the string into separate lines
              String[] lines = string.split("\n");
-@@ -1765,11 +1804,20 @@ public class ProcessSong {
+@@ -1765,11 +1807,20 @@ public class ProcessSong {
                  String l_1 = "";
                  String l_2 = "";
  
@@ -6324,12 +7250,12 @@ index 63dd28635..b3634735a 100644
 +                int look = z + 1;
 +                while (look < lines.length && GuitarStrum.pattern(lines[look]) != null) {
 +                    look++;
-+                }
-+                if (look < lines.length) {
-+                    l_1 = lines[look++];
                  }
 -                if (lines.length > z + 2) {
 -                    l_2 = lines[z + 2];
++                if (look < lines.length) {
++                    l_1 = lines[look++];
++                }
 +                while (look < lines.length && GuitarStrum.pattern(lines[look]) != null) {
 +                    look++;
 +                }
@@ -6338,7 +7264,7 @@ index 63dd28635..b3634735a 100644
                  }
  
                  boolean mlv = isMultiLine(l, l_1, l_2, "v");
-@@ -1789,8 +1837,12 @@ public class ProcessSong {
+@@ -1789,8 +1840,12 @@ public class ProcessSong {
                  }
  
                  if (gettingverse) {
@@ -6352,7 +7278,7 @@ index 63dd28635..b3634735a 100644
                          lines[z] = "__REMOVED__";
                      } else if (Character.isDigit((lines[z] + " ").charAt(0))) {
                          int vnum = Integer.parseInt((lines[z] + " ").substring(0, 1));
-@@ -1803,8 +1855,12 @@ public class ProcessSong {
+@@ -1803,8 +1858,12 @@ public class ProcessSong {
                          lines[z] = "__REMOVED__";
                      }
                  } else if (gettingchorus) {
@@ -6366,7 +7292,7 @@ index 63dd28635..b3634735a 100644
                          lines[z] = "__REMOVED__";
                      } else if (Character.isDigit((lines[z] + " ").charAt(0))) {
                          int cnum = Integer.parseInt((lines[z] + " ").substring(0, 1));
-@@ -1818,8 +1874,8 @@ public class ProcessSong {
+@@ -1818,8 +1877,8 @@ public class ProcessSong {
              }
  
              // Get the replacement text
@@ -6377,7 +7303,7 @@ index 63dd28635..b3634735a 100644
  
              // Now go back through the lines and extract the new improved version
              StringBuilder improvedlyrics = new StringBuilder();
-@@ -1878,7 +1934,8 @@ public class ProcessSong {
+@@ -1878,7 +1937,8 @@ public class ProcessSong {
          return isit;
      }
  
@@ -6387,7 +7313,7 @@ index 63dd28635..b3634735a 100644
          String[] chordlines = chords.split("\n");
          StringBuilder replacementtext = new StringBuilder();
  
-@@ -1890,6 +1947,9 @@ public class ProcessSong {
+@@ -1890,6 +1950,9 @@ public class ProcessSong {
                  replacementtext.append(section[0]).append("\n");
                  // Only works if there are the same number of lyric lines as chords!
                  for (int x = 0; x < chordlines.length; x++) {
@@ -6397,7 +7323,7 @@ index 63dd28635..b3634735a 100644
                      if (!section[x+1].startsWith(".") && !section[x+1].startsWith("[") &&
                              !section[x+1].startsWith(";") && !section[x+1].startsWith(" ")) {
                          replacementtext.append(chordlines[x]).append("\n").append(" ").append(section[x + 1]).append("\n");
-@@ -1898,6 +1958,15 @@ public class ProcessSong {
+@@ -1898,6 +1961,15 @@ public class ProcessSong {
                      }
                  }
                  replacementtext.append("\n");
@@ -6413,7 +7339,7 @@ index 63dd28635..b3634735a 100644
              } else {
                  replacementtext.append(sections).append("\n");
              }
-@@ -2222,7 +2291,7 @@ public class ProcessSong {
+@@ -2222,7 +2294,7 @@ public class ProcessSong {
      private MyMaterialSimpleTextView lineText(Song thisSong, String linetype,
                                String string, Typeface typeface, float size, int color,
                                int highlightHeadingColor, int highlightChordColor,
@@ -6422,7 +7348,7 @@ index 63dd28635..b3634735a 100644
          MyMaterialSimpleTextView textView = newTextView(presentation, linetype, typeface, size, color);
          textView.setGravity(Gravity.START);
          boolean applyFixExcessSpaces = (trimWordSpacing || presentation ||
-@@ -2280,9 +2349,13 @@ public class ProcessSong {
+@@ -2280,9 +2352,13 @@ public class ProcessSong {
                  }
              }
          }
@@ -6439,7 +7365,7 @@ index 63dd28635..b3634735a 100644
          }
          return textView;
      }
-@@ -2298,6 +2371,16 @@ public class ProcessSong {
+@@ -2298,6 +2374,16 @@ public class ProcessSong {
  
          StringBuilder text = new StringBuilder();
  
@@ -6456,7 +7382,66 @@ index 63dd28635..b3634735a 100644
          String str = trimOutLineIdentifiers(thisSong, linetype, string);
          str = str.replace(" ","&nbsp;");
          if (linetype.equals("heading")) {
-@@ -2403,14 +2486,21 @@ public class ProcessSong {
+@@ -2398,19 +2484,80 @@ public class ProcessSong {
+         }
+     }
+ 
++    // Preview chord metadata is tied to grouped-section object identity, so
++    // presentation-order repeats and filtering preserve the original context.
++    private final Map<String, List<String>> strumCueChords = new IdentityHashMap<>();
++
++    private String firstChord(String text) {
++        if (text == null) return null;
++        String candidateLine = removeJustChordsFormatting(text);
++        int grouped = candidateLine.indexOf(groupline_string);
++        if (grouped >= 0) candidateLine = candidateLine.substring(0, grouped);
++        if (candidateLine.startsWith(".") || candidateLine.startsWith("˄"))
++            candidateLine = candidateLine.substring(1);
++        Matcher matcher = Pattern.compile("[^\\s|()]+").matcher(candidateLine);
++        while (matcher.find()) {
++            String chord = matcher.group();
++            if (chord.matches("[A-GH][^\\s]*")) return chord;
++        }
++        return null;
++    }
++
++    private String firstFollowingChord(String[] lines, int marker) {
++        for (int i = marker + 1; i < lines.length; i++) {
++            String line = lines[i];
++            if (GuitarStrum.pattern(line) != null || line.startsWith("[")) break;
++            if (line.startsWith(".") || line.startsWith("˄")) {
++                String chord = firstChord(line);
++                if (chord != null) return chord;
++            }
++        }
++        return null;
++    }
++
++    private List<String> previewChords(String section) {
++        List<String> result = new ArrayList<>();
++        String[] lines = section.split("\n", -1);
++        for (int i = 0; i < lines.length; i++)
++            if (GuitarStrum.pattern(lines[i]) != null) result.add(firstFollowingChord(lines, i));
++        return result;
++    }
++
++    private String firstDisplayedChord(View view) {
++        if (view instanceof TextView && Boolean.TRUE.equals(view.getTag(R.id.custom_chord_popup_target))) {
++            return firstChord(((TextView) view).getText().toString());
++        }
++        if (view instanceof ViewGroup) {
++            ViewGroup group = (ViewGroup) view;
++            for (int i = 0; i < group.getChildCount(); i++) {
++                String chord = firstDisplayedChord(group.getChildAt(i));
++                if (chord != null) return chord;
++            }
++        }
++        return null;
++    }
++
+     public void processSongIntoSections(Song song, boolean presentation) {
++        strumCueChords.clear();
+         // If the song doesn't start with a section header but text/chords, add in a blank one
          if (song.getLyrics()==null) {
              song.setLyrics("");
          }
@@ -6481,7 +7466,7 @@ index 63dd28635..b3634735a 100644
          StringBuilder sb = new StringBuilder();
          for (String line : lines) {
              if (!line.startsWith("[")) {
-@@ -2461,6 +2551,7 @@ public class ProcessSong {
+@@ -2461,6 +2608,7 @@ public class ProcessSong {
          // 6. Prepare for double new line section split - needed for all except scripture or performance primary (not presentation) screen
          String doubleNewlineSplit = "\n\n";
          if (!song.getFolder().contains(c.getResources().getString(R.string.scripture)) &&
@@ -6489,7 +7474,7 @@ index 63dd28635..b3634735a 100644
                  !(mainActivityInterface.getMode().equals(c.getString(R.string.mode_performance)) && !presentation) &&
                  !(mainActivityInterface.getMode().equals(c.getString(R.string.mode_hybrid)) && !presentation)) {
              doubleNewlineSplit = "§";
-@@ -2548,6 +2639,12 @@ public class ProcessSong {
+@@ -2548,6 +2696,12 @@ public class ProcessSong {
              }
          }
  
@@ -6502,7 +7487,38 @@ index 63dd28635..b3634735a 100644
          // 10. Pack up as lyric string.  Carry forward the section header to split sections for Stage and Presenter modes
          StringBuilder fixedlyrics = new StringBuilder();
          String sectionHeader = "";
-@@ -2749,9 +2846,19 @@ public class ProcessSong {
+@@ -2602,6 +2756,15 @@ public class ProcessSong {
+         // 12. Go through the lyrics and get section headers and add to the song object
+         song.setSongSectionHeadings(getSectionHeadings(lyrics));
+ 
++        // Capture the chord before display filtering: a playable strum cue
++        // should still select the right chord when the chord row is hidden.
++        List<List<String>> sourcePreviewChords = new ArrayList<>();
++        if (strumLyrics.hasMarkers()) {
++            for (String sourceSection : lyrics.split("\n+§")) {
++                if (!sourceSection.trim().isEmpty()) sourcePreviewChords.add(previewChords(sourceSection));
++            }
++        }
++
+         // 13. Go through the lyrics, filter lines needed for this mode/display chords combination.
+         // Returns wanted line types and group lines that should be in a table for alignment purposes
+         if (presentation) {
+@@ -2630,6 +2793,14 @@ public class ProcessSong {
+             }
+         }
+ 
++        if (sourcePreviewChords.size() == groupedSections.size()) {
++            for (int i = 0; i < groupedSections.size(); i++) {
++                String groupedSection = groupedSections.get(i);
++                List<String> chords = sourcePreviewChords.get(i);
++                if (chords.size() == previewChords(groupedSection).size())
++                    strumCueChords.put(groupedSection, chords);
++            }
++        }
+         song.setSongSections(songSections);
+         song.setGroupedSections(groupedSections);
+ 
+@@ -2749,9 +2920,20 @@ public class ProcessSong {
              textColor = mainActivityInterface.getMyThemeColors().getLyricsTextColor();
          }
          overallBackgroundColor = backgroundColor;
@@ -6516,13 +7532,14 @@ index 63dd28635..b3634735a 100644
  
          for (int sect = 0; sect < song.getPresoOrderSongSections().size(); sect++) {
              String section = song.getPresoOrderSongSections().get(sect);
++            List<String> sourceCueChords = strumCueChords.get(section);
 +            if (independentlyDisplayedSections) {
 +                lastStrum = GuitarStrum.OFF;
 +            }
              if (!section.isEmpty()) {
                  // Look for MIDI inline commands - these start with ;MIDI or raw as ;0x
                  if (song.getFiletype()!=null && song.getFiletype().equals("XML") &&
-@@ -2778,7 +2885,7 @@ public class ProcessSong {
+@@ -2778,7 +2960,7 @@ public class ProcessSong {
                      song.addInlineMidiMessage(sect,midiString.toString());
                  }
  
@@ -6531,28 +7548,42 @@ index 63dd28635..b3634735a 100644
                  section = section.replace(columnbreak_string,"");
                  if (trimSections) {
                      // IV - End trim only as a section may start with a lyric line and have no header
-@@ -2796,6 +2903,20 @@ public class ProcessSong {
+@@ -2794,8 +2976,34 @@ public class ProcessSong {
+                 if (!section.trim().isEmpty()) {
+                     // Now split by line, but keeping empty ones
                      String[] lines = section.split("\n",-1);
++                    GuitarStrumContext activeContext = GuitarStrumContext.create(lastStrum, song);
++                    FixedStrumLayout pendingCue = null;
++                    int cueIndex = 0;
                      for (int l=0; l<lines.length; l++) {
                          String line = lines[l];
 +                        String strum = GuitarStrum.pattern(line);
 +                        if (strum != null) {
 +                            // Consume metadata before normal text/chord processing.
 +                            // Audience presentations and PDF exports don't need guitarist cues.
++                            // Context is independent of visibility and duplicate suppression.
++                            activeContext = GuitarStrumContext.create(strum, song);
++                            pendingCue = null;
 +                            if (!presentation && !asPDF && !strum.equals(lastStrum)) {
 +                                View strumView = FixedStrumLayout.create(c, strum, song.getTimesig(),
 +                                        strumMode, strumSize, strumColor, overallBackgroundColor);
 +                                if (strumView != null) {
++                                    String previewChord = sourceCueChords != null && cueIndex < sourceCueChords.size()
++                                            ? sourceCueChords.get(cueIndex) : null;
++                                    if (previewChord == null) previewChord = firstFollowingChord(lines, l);
++                                    pendingCue = (FixedStrumLayout) strumView;
++                                    pendingCue.bindPlayback(activeContext, mainActivityInterface, song, previewChord);
 +                                    linearLayout.addView(strumView);
 +                                }
 +                            }
++                            cueIndex++;
 +                            lastStrum = strum;
 +                            continue;
 +                        }
                          line = line.replace("__OPENSQUAREBRACKETS__","[").replace("__CLOSESQUAREBRACKETS__","]");
                          line = line.replace("- OPENSQUAREBRACKETS- ","[").replace("- CLOSESQUAREBRACKETS- ","]");
  
-@@ -2809,6 +2930,9 @@ public class ProcessSong {
+@@ -2809,6 +3017,9 @@ public class ProcessSong {
                              boolean clearedCurlyText = false;
                              if (presentation && !performancePresentation) {
                                  if (notLyricOrChord) {
@@ -6562,7 +7593,7 @@ index 63dd28635..b3634735a 100644
                                      // Do not use these lines with the second screen
                                      continue;
                                  } else if (curlyBrackets) {
-@@ -2829,14 +2953,14 @@ public class ProcessSong {
+@@ -2829,14 +3040,14 @@ public class ProcessSong {
                                  int[] colors = getBGColor(line);
                                  backgroundColor = colors[0];
                                  if (l==0) {
@@ -6579,7 +7610,7 @@ index 63dd28635..b3634735a 100644
                                      overallBackgroundColor = backgroundColor;
                                  }
                              }
-@@ -2863,7 +2987,7 @@ public class ProcessSong {
+@@ -2863,7 +3074,7 @@ public class ProcessSong {
                                              mainActivityInterface.getMyThemeColors().getPdfChordsColor(),
                                              mainActivityInterface.getMyThemeColors().getPdfCapoColor(),
                                              mainActivityInterface.getMyThemeColors().getPdfHighlightChordColor(),
@@ -6588,7 +7619,7 @@ index 63dd28635..b3634735a 100644
                                  } else if (presentation && !performancePresentation) {
                                      linearLayout.addView(groupTable(song, line,
                                              mainActivityInterface.getMyThemeColors().getPresoFontColor(),
-@@ -2871,7 +2995,7 @@ public class ProcessSong {
+@@ -2871,7 +3082,7 @@ public class ProcessSong {
                                              mainActivityInterface.getMyThemeColors().getPresoChordColor(),
                                              mainActivityInterface.getMyThemeColors().getPresoCapoColor(),
                                              mainActivityInterface.getMyThemeColors().getHighlightChordColor(),
@@ -6597,16 +7628,19 @@ index 63dd28635..b3634735a 100644
                                  } else {
                                      TableLayout tl = groupTable(song, line,
                                              mainActivityInterface.getMyThemeColors().getLyricsTextColor(),
-@@ -2879,7 +3003,7 @@ public class ProcessSong {
+@@ -2879,8 +3090,10 @@ public class ProcessSong {
                                              mainActivityInterface.getMyThemeColors().getLyricsChordsColor(),
                                              mainActivityInterface.getMyThemeColors().getLyricsCapoColor(),
                                              mainActivityInterface.getMyThemeColors().getHighlightChordColor(),
 -                                            presentation,isChorusBold,false);
 +                                            presentation,isChorus,false);
                                      tl.setBackgroundColor(backgroundColor);
++                                    GuitarStrumContext.tagChordViews(tl, activeContext);
++                                    if (pendingCue != null) pendingCue.offerDisplayedChord(firstDisplayedChord(tl));
                                      linearLayout.addView(tl);
                                  }
-@@ -2904,7 +3028,7 @@ public class ProcessSong {
+                             } else if (!(clearedCurlyText && line.trim().isEmpty())) {
+@@ -2904,7 +3117,7 @@ public class ProcessSong {
                                              MyMaterialSimpleTextView tv = lineText(song, "comment", ";" + c.getString(R.string.abc_not_available), typeface, size, textColor,
                                                      mainActivityInterface.getMyThemeColors().getHighlightHeadingColor(),
                                                      mainActivityInterface.getMyThemeColors().getHighlightChordColor(),
@@ -6615,7 +7649,7 @@ index 63dd28635..b3634735a 100644
                                              tv.setGravity(gravityToUseForRtl);
                                              linearLayout.addView(tv);
  
-@@ -2930,7 +3054,7 @@ public class ProcessSong {
+@@ -2930,7 +3143,7 @@ public class ProcessSong {
                                              TextView tv = lineText(song, "comment", ";"+c.getString(R.string.abc_not_available), typeface, size, textColor,
                                                      mainActivityInterface.getMyThemeColors().getHighlightHeadingColor(),
                                                      mainActivityInterface.getMyThemeColors().getHighlightChordColor(),
@@ -6624,7 +7658,7 @@ index 63dd28635..b3634735a 100644
                                              linearLayout.addView(tv);
                                          }*/
                                          }
-@@ -2952,7 +3076,10 @@ public class ProcessSong {
+@@ -2952,7 +3165,12 @@ public class ProcessSong {
                                      MyMaterialSimpleTextView tv = lineText(song, linetype, line, typeface,
                                              size, textColor,
                                              mainActivityInterface.getMyThemeColors().getHighlightHeadingColor(),
@@ -6632,11 +7666,13 @@ index 63dd28635..b3634735a 100644
 +                                            mainActivityInterface.getMyThemeColors().getHighlightChordColor(), performancePresentation, isChorus);
 +                                    if (linetype.equals("chord") || linetype.equals("capoline")) {
 +                                        tv.setTag(R.id.custom_chord_popup_target, Boolean.TRUE);
++                                        GuitarStrumContext.tagChordViews(tv, activeContext);
++                                        if (pendingCue != null) pendingCue.offerDisplayedChord(firstDisplayedChord(tv));
 +                                    }
                                      tv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
                                      tv.setBackgroundColor(backgroundColor);
                                      tv.setGravity(gravityToUseForRtl);
-@@ -2971,11 +3098,11 @@ public class ProcessSong {
+@@ -2971,11 +3189,11 @@ public class ProcessSong {
                                                  size, textColor,
                                                  mainActivityInterface.getMyThemeColors().getPdfHighlightHeadingColor(),
                                                  mainActivityInterface.getMyThemeColors().getPdfHighlightChordColor(),
@@ -6650,7 +7686,7 @@ index 63dd28635..b3634735a 100644
                                      }
                                  }
                              }
-@@ -2990,7 +3117,7 @@ public class ProcessSong {
+@@ -2990,7 +3208,7 @@ public class ProcessSong {
                              sect != (song.getPresoOrderSongSections().size() - 1)) {
                          linearLayout.addView(lineText(song, "lyric", "", getTypeface(false, "lyric"),
                                  getFontSize("lyric") / 2, Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT,
@@ -6659,7 +7695,7 @@ index 63dd28635..b3634735a 100644
                      }
  
  
-@@ -3180,24 +3307,24 @@ public class ProcessSong {
+@@ -3180,24 +3398,24 @@ public class ProcessSong {
          textView.setTypeface(typeface);
          textView.setTextColor(color);
          textView.setIncludeFontPadding(false);
@@ -6698,7 +7734,7 @@ index 63dd28635..b3634735a 100644
      private MyMaterialSimpleTextView getTextView(String linetype, float size) {
          MyMaterialSimpleTextView textView = new MyMaterialSimpleTextView(c);
          textView.setGravity(gravityToUseForRtl);
-@@ -3692,8 +3819,28 @@ public class ProcessSong {
+@@ -3692,8 +3910,28 @@ public class ProcessSong {
                  availableHeight-songSheetTitleHeight,songAutoScale,
                  doForceColumns, forceColumnsInfo, presentation);
  
@@ -6728,7 +7764,7 @@ index 63dd28635..b3634735a 100644
                  currentWidth = availableWidth;
              }
              if (!presentation) {
-@@ -3803,6 +3950,103 @@ public class ProcessSong {
+@@ -3803,6 +4041,103 @@ public class ProcessSong {
  
  
  
@@ -6832,7 +7868,7 @@ index 63dd28635..b3634735a 100644
      // 1 column stuff
      private void createOneColumn(ArrayList<View> sectionViews,
                                   LinearLayout column1,
-@@ -3837,7 +4081,11 @@ public class ProcessSong {
+@@ -3837,7 +4172,11 @@ public class ProcessSong {
          // GE Adding extra height here.
          // It seems to be linked to the display cutout height (on rotation so cutout isn't there it isn't an issue)
          // For testing, this happens on Abba Medley, American Pie (i.e. long songs!)
@@ -6845,7 +7881,7 @@ index 63dd28635..b3634735a 100644
  
          // Sort the margins
          setMargins(innerCol1, 0, 0);
-@@ -4082,9 +4330,9 @@ public class ProcessSong {
+@@ -4082,9 +4421,9 @@ public class ProcessSong {
          int col2h = (int) (col2_3Height*col2_3ScaleBest);
          int col3h = (int) (col3_3Height*col3_3ScaleBest);
          // As with column 1 adding extra height
@@ -10088,16 +11124,18 @@ index 000000000..94b7f4845
 +</resources>
 diff --git a/app/src/main/res/values-ru/custom_chord_popup.xml b/app/src/main/res/values-ru/custom_chord_popup.xml
 new file mode 100644
-index 000000000..ddd109d80
+index 000000000..a67dab1c2
 --- /dev/null
 +++ b/app/src/main/res/values-ru/custom_chord_popup.xml
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,9 @@
 +<resources>
 +    <string name="custom_chord_popup">Аппликатура при нажатии на аккорд</string>
 +    <string name="custom_chord_listen">Прослушать аккорд</string>
 +    <string name="custom_chord_previous">Предыдущая аппликатура</string>
 +    <string name="custom_chord_next">Следующая аппликатура</string>
 +    <string name="custom_chord_unavailable">Нет поддерживаемой аппликатуры</string>
++    <string name="custom_chord_strum_play">Воспроизвести бой</string>
++    <string name="custom_chord_strum_stop">Остановить бой</string>
 +</resources>
 diff --git a/app/src/main/res/values-ru/custom_dark_themes.xml b/app/src/main/res/values-ru/custom_dark_themes.xml
 new file mode 100644
@@ -10291,16 +11329,18 @@ index 000000000..c6d922156
 +</resources>
 diff --git a/app/src/main/res/values-uk/custom_chord_popup.xml b/app/src/main/res/values-uk/custom_chord_popup.xml
 new file mode 100644
-index 000000000..ce34fa447
+index 000000000..74b29df38
 --- /dev/null
 +++ b/app/src/main/res/values-uk/custom_chord_popup.xml
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,9 @@
 +<resources>
 +    <string name="custom_chord_popup">Аплікатура при натисканні на акорд</string>
 +    <string name="custom_chord_listen">Прослухати акорд</string>
 +    <string name="custom_chord_previous">Попередня аплікатура</string>
 +    <string name="custom_chord_next">Наступна аплікатура</string>
 +    <string name="custom_chord_unavailable">Немає підтримуваної аплікатури</string>
++    <string name="custom_chord_strum_play">Відтворити бій</string>
++    <string name="custom_chord_strum_stop">Зупинити бій</string>
 +</resources>
 diff --git a/app/src/main/res/values-uk/custom_dark_themes.xml b/app/src/main/res/values-uk/custom_dark_themes.xml
 new file mode 100644
@@ -12971,11 +14011,11 @@ index 000000000..97414b39c
 +</resources>
 diff --git a/app/src/main/res/values/custom_chord_popup.xml b/app/src/main/res/values/custom_chord_popup.xml
 new file mode 100644
-index 000000000..5c9fa8969
+index 000000000..43c8c4a19
 --- /dev/null
 +++ b/app/src/main/res/values/custom_chord_popup.xml
-@@ -0,0 +1,9 @@
-+<resources>
+@@ -0,0 +1,12 @@
++<resources xmlns:tools="http://schemas.android.com/tools">
 +    <item name="custom_chord_popup_target" type="id"/>
 +    <string name="custom_chord_popup">Chord popup on tap</string>
 +    <string name="custom_chord_listen">Listen to chord</string>
@@ -12983,6 +14023,9 @@ index 000000000..5c9fa8969
 +    <string name="custom_chord_next">Next fingering</string>
 +    <string name="custom_chord_unavailable">No supported fingering</string>
 +    <string name="custom_chord_variant_counter" translatable="false">%1$d / %2$d</string>
++    <!-- English fallback for locales not yet translated; Ukrainian is checked in CI. -->
++    <string tools:ignore="MissingTranslation" name="custom_chord_strum_play">Play strum pattern</string>
++    <string tools:ignore="MissingTranslation" name="custom_chord_strum_stop">Stop strum pattern</string>
 +</resources>
 diff --git a/app/src/main/res/values/custom_dark_themes.xml b/app/src/main/res/values/custom_dark_themes.xml
 new file mode 100644
@@ -13085,6 +14128,18 @@ index 000000000..2ef2b43e2
 +    <string tools:ignore="MissingTranslation" name="plus_strum_insert_help">D = down, U = up, X = muted, - = no stroke. BD or B = bass strings down, BU = bass strings up, TD = treble strings down, TU = treble strings up. Add ! for an accent (D!, BD!, TU!). OFF clears the current pattern. Place before the first section to apply to the whole song, or inside a section to change it.</string>
 +    <string tools:ignore="MissingTranslation" name="plus_strum_insert_invalid">Enter valid space-separated strokes or OFF.</string>
 +    <string tools:ignore="MissingTranslation" name="plus_strum_whole_song">Apply to entire song</string>
++</resources>
+diff --git a/app/src/main/res/values/plus_strum_playback_ids.xml b/app/src/main/res/values/plus_strum_playback_ids.xml
+new file mode 100644
+index 000000000..faccf0236
+--- /dev/null
++++ b/app/src/main/res/values/plus_strum_playback_ids.xml
+@@ -0,0 +1,6 @@
++<resources>
++    <item name="plus_strum_context" type="id"/>
++    <item name="custom_chord_strum_pattern" type="id"/>
++    <item name="plus_strum_slot_state" type="id"/>
++    <item name="plus_strum_active_slot" type="id"/>
 +</resources>
 diff --git a/app/src/main/res/values/plus_updates.xml b/app/src/main/res/values/plus_updates.xml
 new file mode 100644

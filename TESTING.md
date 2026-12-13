@@ -88,3 +88,7 @@ The instrumentation overlay compares the effective size of a lyric in the same s
 ### Beat groups and partial strums (Plus 36)
 
 Parser tests cover bass and treble directions, legacy B and B!, accents, validation, and written beat grouping. Android bitmap tests compare full/compact rendering, verify alternating backgrounds and circular numbered counts (not subdivisions), and check direction, length and upper/lower placement of strokes. Existing fixed-size and lyric-scale parity checks remain mandatory.
+
+### Guitar strum playback (Plus 37)
+
+The JVM overlay checks exact sample-frame timing for several meters and tempos, physical string order and bass/treble ranges, accent gain, muted strokes, and silent rest-only patterns. The Android overlay checks context at actual rendered chords after section reordering and filtering (including hidden cues and OFF), production cue hit testing and the real guitar popup's separate play/stop row, shared playback ownership, active-stroke highlighting, and cancellation on song replacement, variant changes, ordinary chord preview and popup dismissal. AudioTrack operation on the emulator is not a substitute for listening on a physical device.
