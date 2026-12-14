@@ -6,9 +6,9 @@ Licensed under [GNU General Public License version 3](LICENSE). Original copyrig
 
 ## Features
 
-Current version: **7.0.6-plus.41 (build 551)**. See [CHANGELOG](CHANGELOG.md) for historical changes. [Release](https://github.com/OlegLyt/OpenSongApp-Plus/releases/tag/v7.0.6-plus.41) · [APK](https://github.com/OlegLyt/OpenSongApp-Plus/releases/download/v7.0.6-plus.41/OpenSongApp-Plus-7.0.6-plus.41.apk)
+Current version: **7.0.6-plus.42 (build 552)**. See [CHANGELOG](CHANGELOG.md) for historical changes. [Release](https://github.com/OlegLyt/OpenSongApp-Plus/releases/tag/v7.0.6-plus.42) · [APK](https://github.com/OlegLyt/OpenSongApp-Plus/releases/download/v7.0.6-plus.42/OpenSongApp-Plus-7.0.6-plus.42.apk)
 
-When a rhythm appears in a song or chord popup, briefly stream silence with Bluetooth connected to reduce the risk of a clipped first stroke. Play interrupts preparation without a fixed delay.
+When Android reports Bluetooth output, each chord or strum preview starts with 800 ms of silence on the same audio track. Highlighting follows the music after this prefix. Loops repeat without a gap. Displaying a cue no longer starts a separate audio stream. Local and unknown routes have no added delay.
 
 The shared offline engine plays chord previews for seven instruments and guitar rhythm loops. Piano, steel guitar and both banjos use FluidR3_GM recordings. Ukulele uses FreePats. Mandolin and cavaquinho approximate their timbres with distinct steel guitar profiles. Piano notes sound together, strings follow the physical fingering at 20 ms intervals. The 960 PPQ event model supports tracks, tempo changes, meter, velocity, rests, arpeggios, transposition, loops and symbol markers. A streaming mixer uses a 4 MiB recording cache and follows AudioTrack playback for highlighting. OpenSong XML, `;STRUM:`, text tabs, ABC playback, tuner and external MIDI commands remain unchanged. See [recording credits](THIRD_PARTY.md). Building the banks requires FFmpeg.
 
@@ -73,7 +73,7 @@ See the pinned upstream [app build configuration](https://github.com/thebigg73/O
 ```sh
 git clone https://github.com/OlegLyt/OpenSongApp-Plus.git
 cd OpenSongApp-Plus
-git checkout v7.0.6-plus.41
+git checkout v7.0.6-plus.42
 git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
 git -C upstream checkout 528eac10fd91afe2648e37ac623aa0652fb545a1
 git -C upstream apply --check "$PWD/patches/OpenSongApp_Plus.patch"
