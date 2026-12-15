@@ -36,6 +36,20 @@ public class AccEditorInstrumentedTest {
         return null;
     }
 
+    @Test public void androidRecognizesChordProSectionHeadersAndPreservesInlineChords() {
+        // Android's ICU and desktop Java disagree about unescaped closing braces.
+        for (String header : new String[]{"{soc}", "{start_of_verse: 2}", "# [V1]", "{SOB}"}) {
+            String raw = "{title: Test}\n" + header + "\n[Am]One\n[Dm]Two";
+            AccPlacement edit = new AccPlacement(raw, raw.indexOf("Two"), true);
+            assertEquals(header, "Am", edit.chord(AccPlacement.SECTION));
+            assertEquals(header, "Dm", edit.chord(AccPlacement.FRAGMENT));
+            AccPlacement.Edit inserted = edit.apply(AccPlacement.SECTION, AccTemplates.EIGHT);
+            assertNotNull(header, inserted);
+            assertEquals(header, raw.replace("[Am]", AccTemplates.EIGHT.replace(';', '#') + "\n[Am]"),
+                    inserted.lyrics);
+        }
+    }
+
     @Test public void templateJsonAndEditorRoundTripToIndependentSong() throws Exception {
         AccTemplates.Item original = new AccTemplates.Item("Моя вісімка", AccTemplates.BUILTIN[19]);
         byte[] bytes = AccLibrary.encode(original).getBytes(StandardCharsets.UTF_8);

@@ -7110,10 +7110,10 @@ index 0000000000000000000000000000000000000000..4b6dcfa881d5e9daf0d05ec205b23756
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/AccEngraver.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/AccEngraver.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..38a131f0223c5e0d30af432b96394ee2ee1dd680
+index 0000000000000000000000000000000000000000..2d31ffaec091d7f37deadf587be2cb8a45d2bae6
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/AccEngraver.java
-@@ -0,0 +1,187 @@
+@@ -0,0 +1,200 @@
 +package com.garethevans.church.opensongtablet.songprocessing;
 +
 +import android.annotation.SuppressLint;
@@ -7123,6 +7123,7 @@ index 0000000000000000000000000000000000000000..38a131f0223c5e0d30af432b96394ee2
 +import android.os.Handler;
 +import android.os.Looper;
 +import android.util.LruCache;
++import android.webkit.RenderProcessGoneDetail;
 +import android.webkit.WebSettings;
 +import android.webkit.WebView;
 +import android.webkit.WebViewClient;
@@ -7246,6 +7247,13 @@ index 0000000000000000000000000000000000000000..38a131f0223c5e0d30af432b96394ee2
 +        settings.setAllowFileAccess(false);
 +        settings.setJavaScriptEnabled(true);
 +        renderer.setWebViewClient(new WebViewClient() {
++            // A renderer reclaimed by Android cannot be used again. Release its
++            // requests without disturbing another renderer or the audio thread.
++            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
++                if (view == renderer) close();
++                return true;
++            }
++
 +            @Override public void onPageFinished(WebView view, String url) {
 +                if (view == renderer && PAGE.equals(url)) {
 +                    loaded = true;
@@ -7253,8 +7261,10 @@ index 0000000000000000000000000000000000000000..38a131f0223c5e0d30af432b96394ee2
 +                }
 +            }
 +        });
++        // Allow the provider time for a cold start. Once the page has loaded,
++        // next() replaces this with the shorter idle timeout.
++        MAIN.postDelayed(dispose, 25000);
 +        renderer.loadUrl(PAGE);
-+        MAIN.postDelayed(dispose, 15000);
 +    }
 +
 +    private void next() {
@@ -7292,13 +7302,16 @@ index 0000000000000000000000000000000000000000..38a131f0223c5e0d30af432b96394ee2
 +    }
 +
 +    private void close() {
++        MAIN.removeCallbacks(dispose);
++        if (renderer == null) return;
++        WebView retired = renderer;
++        renderer = null;
 +        loaded = false;
 +        if (active.get() == this) active.clear();
 +        if (current != null) current.finish(null);
 +        current = null;
 +        while (!queue.isEmpty()) queue.removeFirst().finish(null);
-+        renderer.destroy();
-+        renderer = null;
++        retired.destroy();
 +    }
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/AccGrid.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/AccGrid.java
@@ -7592,7 +7605,7 @@ index 0000000000000000000000000000000000000000..0bbed5e7efdb5dc9ec4de996dc7f7ac9
 +}
 diff --git a/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/AccPlacement.java b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/AccPlacement.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..d7787f324f3905a90c56eaab907c7fe77c14427b
+index 0000000000000000000000000000000000000000..6bce6369d60130615406ab3b6f99e75d471aa461
 --- /dev/null
 +++ b/app/src/main/java/com/garethevans/church/opensongtablet/songprocessing/AccPlacement.java
 @@ -0,0 +1,162 @@
@@ -7609,10 +7622,10 @@ index 0000000000000000000000000000000000000000..d7787f324f3905a90c56eaab907c7fe7
 +final class AccPlacement {
 +    static final int SONG = 0, SECTION = 1, FRAGMENT = 2;
 +    private static final Pattern HEADER = Pattern.compile(
-+            "#\\s*\\[.*]|\\{(?:sov|soc|sob|sop|start_of_(?:verse|chorus|bridge|part|prechorus))(?:[: ].*)?}",
++            "#\\s*\\[.*\\]|\\{(?:sov|soc|sob|sop|start_of_(?:verse|chorus|bridge|part|prechorus))(?:[: ].*)?\\}",
 +            Pattern.CASE_INSENSITIVE);
 +    private static final Pattern CHORD = Pattern.compile("(?:^|[\\s|])([A-GH][^\\s|()]*)");
-+    private static final Pattern INLINE = Pattern.compile("\\[([A-GH][^\\]\\s]*)]");
++    private static final Pattern INLINE = Pattern.compile("\\[([A-GH][^\\]\\s]*)\\]");
 +    private final String[] lines;
 +    private final boolean chordPro;
 +    private final int globalEnd, section, fragment;
@@ -7647,7 +7660,7 @@ index 0000000000000000000000000000000000000000..d7787f324f3905a90c56eaab907c7fe7
 +
 +    private boolean header(int index) {
 +        String s = lines[index].trim();
-+        if (s.matches("#?\\s*\\[\\s*]")) return false;
++        if (s.matches("#?\\s*\\[\\s*\\]")) return false;
 +        return chordPro ? HEADER.matcher(s).matches() : s.startsWith("[") && s.endsWith("]");
 +    }
 +
@@ -14537,17 +14550,15 @@ index 0000000000000000000000000000000000000000..c96f283fb2856e560fdf8fa69c4c9379
 +</resources>
 diff --git a/app/src/main/res/values-ru/plus_strum_editor.xml b/app/src/main/res/values-ru/plus_strum_editor.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..0f0c6784550c454725d4c839b506fd399fde531d
+index 0000000000000000000000000000000000000000..fd43b586864f27e6d3283eb15bdc3d25182ff5a4
 --- /dev/null
 +++ b/app/src/main/res/values-ru/plus_strum_editor.xml
-@@ -0,0 +1,8 @@
+@@ -0,0 +1,6 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="plus_strum_insert">Аккомпанемент</string>
 +    <string name="plus_strum_insert_summary">Создать схему или выбрать шаблон</string>
 +    <string name="plus_strum_insert_help">Выберите шаблон, коснитесь ячейки сетки и выберите удар, струны или клавиши. Для фортепиано сначала выберите руку. Прослушайте и примените схему. В песню попадёт копия. Свой шаблон можно сохранить отдельно.\n\nПеред первым заголовком схема действует для всей песни. Сразу после заголовка — для раздела. Внутри раздела — от места вставки до следующего изменения или раздела. На одном уровне вариант инструмента имеет приоритет над all. OFF отключает аккомпанемент, GLOBAL возвращает схему песни.\n\n;ACC1: all 4/4 @8 D:bass/4 - D U - U:alt D U\n;ACC1: all 4/4 @8 P/1 L M L H L M L\n\nЭто два отдельных примера. @8 задаёт шаг в восьмую ноту. D и U — удары вниз и вверх. BD, BU — по басовым, TD, TU — по высоким струнам. D(5,4) — удар по выбранным струнам. P — опорная струна. L, M, H — струны 3, 2, 1. (1,2) — одновременный щипок. ! — акцент, X — перкуссионный удар, - — пропуск, R — пауза, cut — прекращение звучания.\n\nНа фортепиано P означает бас, L M H — голоса аккорда от нижнего к верхнему. piano.L и piano.R задают отдельные партии рук. Доступны bass, alt, root, deg3, chord, oct, arpUp, arpDown или ноты (A3,C4,E4). /4. — четверть с точкой, v88 — сила атаки. Триоль tri(L,M,H) занимает две ячейки. bar разделяет такты, x2 повторяет весь блок.</string>
-+    <string name="plus_strum_insert_invalid">Проверьте запись и длительность такта</string>
-+    <string name="plus_strum_whole_song">Применить ко всей песне</string>
 +</resources>
 diff --git a/app/src/main/res/values-ru/plus_updates.xml b/app/src/main/res/values-ru/plus_updates.xml
 new file mode 100644
@@ -14915,17 +14926,15 @@ index 0000000000000000000000000000000000000000..2b8f1d80d765307c42e17e324379e21c
 +</resources>
 diff --git a/app/src/main/res/values-uk/plus_strum_editor.xml b/app/src/main/res/values-uk/plus_strum_editor.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..b9ab127c4ee9eb2a2cde3690a1dd7043d0266ec9
+index 0000000000000000000000000000000000000000..dfc9e04c1f46d96a271ca64e0600e3b17f654aac
 --- /dev/null
 +++ b/app/src/main/res/values-uk/plus_strum_editor.xml
-@@ -0,0 +1,8 @@
+@@ -0,0 +1,6 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="plus_strum_insert">Акомпанемент</string>
 +    <string name="plus_strum_insert_summary">Створити схему або вибрати шаблон</string>
 +    <string name="plus_strum_insert_help">Виберіть шаблон, торкніться клітинки сітки та виберіть удар, струни чи клавіші. Для фортепіано спочатку виберіть руку. Прослухайте схему й застосуйте її. У пісню потрапить копія. Власний шаблон можна зберегти окремо.\n\nПеред першим заголовком схема діє для всієї пісні. Відразу після заголовка — для розділу. Усередині розділу — від місця вставлення до наступної зміни або розділу. На одному рівні варіант інструмента має перевагу над all. OFF вимикає акомпанемент, GLOBAL повертає схему пісні.\n\n;ACC1: all 4/4 @8 D:bass/4 - D U - U:alt D U\n;ACC1: all 4/4 @8 P/1 L M L H L M L\n\nЦе два окремі приклади. @8 задає крок у восьму ноту. D і U — удари вниз і вгору. BD, BU — по басових, TD, TU — по високих струнах. D(5,4) — удар по вибраних струнах. P — опорна струна. L, M, H — струни 3, 2, 1. (1,2) — одночасний щипок. ! — акцент, X — перкусійний удар, - — пропуск без заглушення, R — пауза, cut — припинення звучання.\n\nДля фортепіано P означає бас, L M H — голоси акорду від нижнього до верхнього. piano.L та piano.R задають окремі партії рук. Можна вказати бас bass, змінний бас alt, основний тон root, ступінь deg3, акорд chord, октаву oct, арпеджіо arpUp чи arpDown або ноти (A3,C4,E4). /4. — чверть із крапкою, v88 — сила атаки. Тріоль tri(L,M,H) займає дві клітинки. bar розділяє такти, x2 повторює весь блок.</string>
-+    <string name="plus_strum_insert_invalid">Перевірте запис і тривалість такту</string>
-+    <string name="plus_strum_whole_song">Застосувати до всієї пісні</string>
 +</resources>
 diff --git a/app/src/main/res/values-uk/plus_updates.xml b/app/src/main/res/values-uk/plus_updates.xml
 new file mode 100644
@@ -17760,18 +17769,16 @@ index 0000000000000000000000000000000000000000..a553bb34accbae5ccb010a1be34c1dd6
 +</resources>
 diff --git a/app/src/main/res/values/plus_strum_editor.xml b/app/src/main/res/values/plus_strum_editor.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..412b913f916719e6f4b3ea93d545aae591db5454
+index 0000000000000000000000000000000000000000..f9deb9c8eb44d6f09e25082957924de36a25f1b3
 --- /dev/null
 +++ b/app/src/main/res/values/plus_strum_editor.xml
-@@ -0,0 +1,9 @@
+@@ -0,0 +1,7 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources xmlns:tools="http://schemas.android.com/tools">
 +    <!-- English fallback for locales not yet translated; Ukrainian is checked in CI. -->
 +    <string tools:ignore="MissingTranslation" name="plus_strum_insert">Accompaniment</string>
 +    <string tools:ignore="MissingTranslation" name="plus_strum_insert_summary">Create a pattern or choose a template</string>
 +    <string tools:ignore="MissingTranslation" name="plus_strum_insert_help">Choose a template, tap a grid cell and select a stroke, strings or keys. Set a hand before adding piano notes. Tap Play to listen. Applying inserts a copy. Saving a template is separate.\n\nBefore the first heading the pattern applies to the song. After a heading it applies to the section. Further down it changes from that point until the next change or section. Instrument beats all at the same position. OFF stops and GLOBAL returns to the song pattern.\n\n;ACC1: all 4/4 @8 D:bass/4 - D U - U:alt D U\n;ACC1: all 4/4 @8 P/1 L M L H L M L\n\nUse one example at a time. @8 is an eighth-note grid. On strings use D or U for down or up. BD, BU and TD, TU select bass and treble. D(5,4) brushes just those strings. P selects the reference string. L, M, H are strings 3, 2, 1. (1,2) plucks both together. ! accents, X mutes percussively, - skips an attack, R rests and cut releases.\n\nFor piano, P is bass and L M H are chord voices from low to high. Use piano.L and piano.R for separate hands. Use bass, alt, root, deg3, chord, oct, arpUp, arpDown or (A3,C4,E4). /4. is a dotted quarter and v88 sets velocity. tri(L,M,H) takes two cells. bar separates measures and x2 repeats the entire block.</string>
-+    <string tools:ignore="MissingTranslation" name="plus_strum_insert_invalid">Check the syntax and bar length</string>
-+    <string tools:ignore="MissingTranslation" name="plus_strum_whole_song">Apply to entire song</string>
 +</resources>
 diff --git a/app/src/main/res/values/plus_strum_playback_ids.xml b/app/src/main/res/values/plus_strum_playback_ids.xml
 new file mode 100644
