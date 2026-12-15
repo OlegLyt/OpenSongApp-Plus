@@ -89,7 +89,7 @@ def main():
             logger = subprocess.Popen(["adb", "logcat", "-v", "threadtime", "-s",
                                        "TestRunner:V", "AndroidJUnitRunner:V", "AndroidRuntime:E",
                                        "ActivityTaskManager:W", "GuitarStrumPlaybackTest:I",
-                                       "MusicEngine:V",
+                                       "MusicEngine:V", "AccPlaybackTest:I",
                                        "AudioTrack:W", "AudioFlinger:W", "Choreographer:I"], stdout=log, stderr=subprocess.STDOUT)
             try:
                 result = run_bounded(gradle + [":app:connectedDebugAndroidTest",
@@ -109,7 +109,7 @@ def main():
         passed = result == 0 and report_matches(destination, case)
         print(f"{'PASS' if passed else 'FAIL'} {test_id}: exit={result}", flush=True)
         for line in log_path.read_text(errors="replace").splitlines():
-            if "GuitarStrumPlaybackTest" in line:
+            if "GuitarStrumPlaybackTest" in line or "AccPlaybackTest" in line:
                 print(line, flush=True)
         if not passed:
             failed.append(test_id)

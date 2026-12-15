@@ -33,8 +33,8 @@ import static org.junit.Assert.*;
 public class GuitarStrumInstrumentedTest {
     private static final String[] KEYS = {"plusStrumMode", "plusStrumSizeSp", "plusStrumColor",
             "plusStrumLastMode", "filterSections", "filterShow", "filterText", "displayChords", "displayLyrics"};
-    private static final String DEFAULT = ";STRUM: D - D U - U D U";
-    private static final String CHORUS = ";STRUM: D U X U D U X U";
+    private static final String DEFAULT = ";ACC1: all 4/4 @8 D - D U - U D U";
+    private static final String CHORUS = ";ACC1: all 4/4 @8 D U X U D U X U";
 
     private static void collectStrums(View root, List<View> strums) {
         if (GuitarStrumView.TAG.equals(root.getTag())) strums.add(root);
@@ -675,7 +675,7 @@ public class GuitarStrumInstrumentedTest {
                                 + " The day is bright\n[V2]\n"
                                 + (size == 24 ? " A second verse" : " A much longer line that limits the natural lyric width when fitting")
                                 + "\n.C\n A final lyric";
-                        String marked = ";STRUM: " + pattern + "\n" + lyrics;
+                        String marked = ";ACC1: all 4/4 @" + (size == 24 ? "8 " : "16 ") + pattern + "\n" + lyrics;
                         assertTrue(raw.edit().putString("plusStrumMode", "compact")
                                 .putInt("plusStrumSizeSp", size).commit());
                         processor.updateProcessingPreferences();
@@ -791,7 +791,7 @@ public class GuitarStrumInstrumentedTest {
                     String text = collectText(views);
                     assertTrue(text.contains("Remember ordinary comment"));
                     assertTrue(text.contains("Verse two"));
-                    assertFalse(text.contains("STRUM:"));
+                    assertFalse(text.contains("ACC1:"));
                     assertEquals("Rendering must never rewrite song text", lyrics, song.getLyrics());
 
                     assertTrue(raw.edit().putString("plusStrumMode", "full").putInt("plusStrumSizeSp", 30)
@@ -811,7 +811,7 @@ public class GuitarStrumInstrumentedTest {
                             activity.getResources().getDisplayMetrics()), down.getTextSize(), 1f);
                     views = processor.setSongInLayout(song, false, true);
                     assertTrue("Audience screen must not display strum cues", findStrums(views).isEmpty());
-                    assertFalse(collectText(views).contains("STRUM:"));
+                    assertFalse(collectText(views).contains("ACC1:"));
 
 
                     assertTrue(raw.edit().putString("plusStrumMode", "off").commit());
@@ -819,7 +819,7 @@ public class GuitarStrumInstrumentedTest {
                     views = processor.setSongInLayout(song, false, false);
                     assertTrue(findStrums(views).isEmpty());
                     assertTrue(collectText(views).contains("Remember ordinary comment"));
-                    assertFalse(collectText(views).contains("STRUM:"));
+                    assertFalse(collectText(views).contains("ACC1:"));
                     assertEquals(lyrics, song.getLyrics());
 
                     // The first physical section is excluded. Its local override must never
@@ -830,7 +830,7 @@ public class GuitarStrumInstrumentedTest {
                             .putString("filterText", "hidden").commit());
                     processor.updateProcessingPreferences();
                     String filteredLyrics = DEFAULT + "\n[*hidden: Test]\n" + CHORUS +
-                            "\n.Am\n Hidden words\n[V1]\n.Am\n Visible words\n;STRUM: OFF\n.C\n Last words";
+                            "\n.Am\n Hidden words\n[V1]\n.Am\n Visible words\n;ACC1: all OFF\n.C\n Last words";
                     Song filtered = song(filteredLyrics, "");
                     views = processor.setSongInLayout(filtered, false, false);
                     strums = findStrums(views);
@@ -843,7 +843,7 @@ public class GuitarStrumInstrumentedTest {
 
                     // The editor may switch between OpenSong and ChordPro; markers
                     // must survive the same conversion as ordinary comments.
-                    String source = DEFAULT + "\n[V1]\n Ordinary words\n;STRUM: B B! BD BU TD TU BD! BU! TD! TU!\n More words\n;Extra comment";
+                    String source = DEFAULT + "\n[V1]\n Ordinary words\n;ACC1: all 5/4 @8 B B! BD BU TD TU BD! BU! TD! TU!\n More words\n;Extra comment";
                     ConvertChoPro converter = activity.getConvertChoPro();
                     String chordPro = converter.fromOpenSongToChordPro(source);
                     String roundTrip = converter.convertChoProToOpenSong(new Song(), chordPro).getLyrics();
@@ -854,8 +854,8 @@ public class GuitarStrumInstrumentedTest {
                     }
                     assertEquals(2, roundTripMarkers.size());
                     assertEquals(DEFAULT, roundTripMarkers.get(0));
-                    assertEquals(";STRUM: B B! BD BU TD TU BD! BU! TD! TU!", roundTripMarkers.get(1));
-                    assertEquals("D - D U - U D U", GuitarStrum.prepareLyrics(roundTrip).getDefaultPattern());
+                    assertEquals(";ACC1: all 5/4 @8 B B! BD BU TD TU BD! BU! TD! TU!", roundTripMarkers.get(1));
+                    assertEquals(DEFAULT, GuitarStrum.prepareLyrics(roundTrip).getDefaultPattern());
                     assertTrue(roundTrip.contains("Extra comment"));
                 } finally {
                     activity.setMode(originalMode);

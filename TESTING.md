@@ -101,3 +101,12 @@ The build validates the checked-in source bank SHA-256, parses the MP3 data with
 ### Fretboard-aligned popup rhythm (Plus 39)
 
 The Android overlay checks that the popup rhythm cells align to the drawn fretboard grid and keep their size when the song strum-size preference changes, while the song renderer still honors that preference. Long patterns preserve stroke order and wrap by whole beats where possible. Physical-device review should verify alignment on different screen sizes.
+
+### Universal accompaniment (Plus 43)
+
+The production marker is now `;ACC1:`. The previous STRUM fixtures use versioned patterns with equivalent timing, stroke directions, hidden/count modes, popup fitting, playback ownership, ordering and conversions. A legacy comment is a negative parser case. No conversion runs.
+
+- JVM checks cover both Am examples, fretted instruments, actual strings for unison pitches, mandolin courses, independent piano hands and notes sharing one onset. They cover exact tick subdivision, note releases, rests, tuplets, extended and slash chords, repeat drift, waveform continuity and the new editor and template placement rules.
+- Android checks exercise real XML serialization and reopening in the test cache, seven voicing previews without template files, capo, conversion with ABC and tabs, drawing the active strings/keys, local ABCJS engraving and the first marker from the shared playback engine. The emulator run records Java heap snapshots, arrangement time and first-marker delay under AccPlaybackTest. Heap deltas include the rest of the process and GC. A marker time is not an acoustic latency measurement.
+- For physical review, compare speaker and Bluetooth on the same device at 40 and 100 BPM. Check first attack, sustained bass, count, fast stop before music, app rotation, repeated changes of song/voicing and 10 minutes of cycling. Test portrait and landscape, large and small screens, all palette contrasts, offline launch and Drive folder synchronization on a second device. Apply the same template to two songs, change one copy, export/import a backup and open the first song on a device without the library.
+- The release archive contains the source banks, generated PCM and test overlay. The unchanged public-release gates in the build workflow validate the manifest, certificate, signing, Google Fonts API and required tests.

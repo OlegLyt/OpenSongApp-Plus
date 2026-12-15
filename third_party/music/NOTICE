@@ -19,5 +19,6 @@ Modifications: used 13 pitched FLAC files with SFZ tune corrections and
 pitch shifts to render notes 60–100. Excluded tap and chuck.
 
 All selected notes converted to mono 22,050 Hz signed 16-bit little-endian
-PCM and cropped to at most 1.75 seconds. Sample licensing is separate from
-the GPL-3.0 application code. No endorsement is implied.
+PCM. Piano recordings retain the complete decodes. Banjo and ukulele are
+cropped to at most 1.75 seconds. Sample licensing is separate from the
+GPL-3.0 application code. No endorsement is implied.

@@ -6,17 +6,17 @@ Licensed under [GNU General Public License version 3](LICENSE). Original copyrig
 
 ## Features
 
-Current version: **7.0.6-plus.42 (build 552)**. See [CHANGELOG](CHANGELOG.md) for historical changes. [Release](https://github.com/OlegLyt/OpenSongApp-Plus/releases/tag/v7.0.6-plus.42) · [APK](https://github.com/OlegLyt/OpenSongApp-Plus/releases/download/v7.0.6-plus.42/OpenSongApp-Plus-7.0.6-plus.42.apk)
+Current version: **7.0.6-plus.43 (build 553)**. See [CHANGELOG](CHANGELOG.md) for historical changes. [Release](https://github.com/OlegLyt/OpenSongApp-Plus/releases/tag/v7.0.6-plus.43) · [APK](https://github.com/OlegLyt/OpenSongApp-Plus/releases/download/v7.0.6-plus.43/OpenSongApp-Plus-7.0.6-plus.43.apk)
 
-When Android reports Bluetooth output, each chord or strum preview starts with 800 ms of silence on the same audio track. Highlighting follows the music after this prefix. Loops repeat without a gap. Displaying a cue no longer starts a separate audio stream. Local and unknown routes have no added delay.
+When Android reports Bluetooth output, each chord or accompaniment preview starts with 800 ms of silence on the same audio track. Highlighting follows the music after this prefix. Loops repeat without a gap. Displaying a cue no longer starts a separate audio stream. Local and unknown routes have no added delay.
 
-The shared offline engine plays chord previews for seven instruments and guitar rhythm loops. Piano, steel guitar and both banjos use FluidR3_GM recordings. Ukulele uses FreePats. Mandolin and cavaquinho approximate their timbres with distinct steel guitar profiles. Piano notes sound together, strings follow the physical fingering at 20 ms intervals. The 960 PPQ event model supports tracks, tempo changes, meter, velocity, rests, arpeggios, transposition, loops and symbol markers. A streaming mixer uses a 4 MiB recording cache and follows AudioTrack playback for highlighting. OpenSong XML, `;STRUM:`, text tabs, ABC playback, tuner and external MIDI commands remain unchanged. See [recording credits](THIRD_PARTY.md). Building the banks requires FFmpeg.
+The shared offline engine plays chord previews and accompaniment loops for all seven instruments. Piano, steel guitar and both banjos use FluidR3_GM recordings. Ukulele uses FreePats. Mandolin and cavaquinho approximate their timbres with distinct steel guitar profiles. Piano notes sound together, strings follow the physical fingering at 20 ms intervals. The 960 PPQ event model supports tracks, tempo changes, meter, velocity, rests, arpeggios, transposition, loops and symbol markers. A streaming mixer uses a 4 MiB recording cache and follows AudioTrack playback for highlighting. OpenSong XML, text tabs, ABC playback, tuner and external MIDI commands remain unchanged. See [recording credits](THIRD_PARTY.md). Building the banks requires FFmpeg.
 
 - Capo metadata in the song list and toolbar uses the configured capo-chord color, including its brackets.
 - GitHub Releases update checks on startup or manually in About: show the installed and available versions, release changes and APK size before downloading. Users can defer updates or cancel a download, follow its progress with high-contrast controls across themes, and continue after granting Android installation permission. The downloaded APK is verified before passing it to the system installer for user confirmation. The redundant post-installation version notice is omitted; important startup warnings remain.
 - Song list title metadata follows the performance toolbar (key, capo and optional tempo).
 - Toggle filtered song sections or enable/disable filtering using page buttons, gestures or pedals; preserve the legacy Plus toggle.
-- Guitar strumming patterns in song sheets with compact (default), counted and hidden modes, circled numbered beats and alternating beat-group backgrounds, short upper/lower arrows for bass/treble strokes, consistent arrows when toggling the count, independent size and color without reducing the song's text scale, song-wide or section/fragment-specific changes, an insertion dialog in the lyrics editor, and interactive rhythm playback from the song cue or guitar chord diagram. Stored as OpenSong comment lines (e.g. `;STRUM: D - D U - U D U`; `OFF` clears the current pattern). Use `BD/BU` for bass-string down/up strokes and `TD/TU` for treble-string down/up strokes; the existing `B` shorthand remains valid. Append `!` for an accent.
+- Universal accompaniment for a selected chord. Use the grid, text or template library in the lyrics editor. Play a loop from the song or the chord window. See the [Ukrainian guide and examples](README.uk.md#acc1).
 - Independent bold/italic chords and bold/italic/underlined/uppercase section headings and chorus lyrics; active format buttons use the theme accent and an outline, inactive buttons have no fill or outline.
 - Tap chords to open instrument diagrams with a theme-tinted icon matching the listen speaker and identifying the selected instrument: horizontal diagrams for guitar, ukulele, mandolin, four- and five-string banjo and cavaquinho, with multiple playable fret positions, note labels, open/muted strings and piano diagrams with inversions, note labels and navigation arrows.
 - Graphite & Amber (default), Midnight & Cyan and Charcoal & Sage themes; independently configurable UI theme.
@@ -26,41 +26,30 @@ The shared offline engine plays chord previews for seven instruments and guitar 
 - Plus launcher icon and dedicated repository link in About, retaining original developer attribution and licence information.
 - YouTube sharing startup fix.
 
-## Guitar strumming: song default and section patterns
+## Accompaniment
 
-A leading `;STRUM:` line before the first heading or song content sets the **song-wide default** for sections without their own pattern. It is not a separate cue that must appear before the introduction.
+Select guitar, ukulele, mandolin, four- or five-string banjo, cavaquinho or piano in the existing instrument selector. Tap a pattern to loop on its first applicable chord. Tap a chord to choose the exact shape or inversion. The speaker plays the chord once. The separate play button loops the accompaniment. Stop by pressing it again. The song display can be compact, counted or hidden. Hiding cues keeps playback available from the chord window. The song symbol size is independent of lyric scaling and popup width.
 
-- A directive after a section heading, such as `[Intro]` or `[C1]`, overrides the default for that section.
-- A directive between complete chord/lyric lines changes the pattern from that point to the end of the current section. A directive **before the next heading** still belongs to the preceding section.
-- A new section without its own directive returns to the song default. If no default is defined, it does not inherit the previous section's override.
-- In the continuous song view, a cue is shown when first used or when it changes. An identical pattern is not repeated even if written explicitly again; independently displayed stage sections may repeat the cue.
-- `;STRUM: OFF` clears the pattern from that point in the current section (or sets no song default when written at the start).
-
-For example:
+Each pattern is a self-contained OpenSong comment in the lyrics. Put one of these alternatives before the first heading.
 
 ```text
-;STRUM: D - D U - U D U
-[Intro]
-;STRUM: BD - D TU - U D U
-.Gm | Gm
-
-[C1]
-;STRUM: BD - D U - U D U
-.Gm
- Chorus lyrics
-
-[V1]
-.Gm
- Verse lyrics
+;ACC1: all 4/4 @8 D:bass/4 - D U - U:alt D U
 ```
 
-The introduction uses its own bass/treble pattern, the chorus its own bass pattern, and the verse the song-wide default. A repeated section with an unchanged rhythm does not require another cue in the continuous view.
+```text
+;ACC1: all 4/4 @8 P/1 L M L H L M L
+```
 
-### Playing the rhythm
+A line immediately after a heading sets that section. A later line changes the current fragment. The closest scope wins. At the same position an instrument-specific line overrides `all`. Adjacent rows can target `guitar`, `ukulele`, `mandolin`, `banjo4`, `banjo5`, `cavaquinho` or `piano`. Use `;ACC1: all OFF` to silence the current passage or `;ACC1: all GLOBAL` to return to the song default. A new named section starts with the song default. Earlier `;STRUM:` lines are ordinary comments. There is no automatic migration.
 
-The rhythm symbols in the guitar chord popup scale automatically to the width of the drawn fretboard grid, independently of the song strum-size setting. That setting changes only the song cues and their settings preview; long popup patterns retain equal-size cells and wrap at beat boundaries where possible.
+The grid unit `@8` is an eighth note. Down and up strokes are `D` and `U`. Add a bass or treble prefix, use `(1,2)` to pluck two strings together, `!` for an accent, `X` for percussion, `-` for no new attack, `cut` to release and `R` for a rest. In the universal picking example P is a reference string or piano bass. L, M and H are strings 3, 2 and 1 or lower, middle and upper piano voices. A duration such as `/1` controls the note length independently of the grid. Write both hands as consecutive rows with matching meters and total lengths.
 
-Tap a visible rhythm cue in the song to start/stop its loop. The preview uses the first relevant guitar chord in that fragment, falling back to the song key or Am if no usable chord is available. In the guitar chord popup, the original speaker still plays a single chord; the separate play/stop row previews the effective rhythm at the tapped chord using the selected fingering. Even with song-cue display disabled, a valid contextual pattern can be previewed in the popup. The loop uses the same offline recordings as the single guitar chord and repeats one fingering. The active stroke is highlighted. Starting another preview, changing the chord variant, closing the chord popup or leaving the song stops the applicable loop.
+```text
+;ACC1: piano.L 4/4 @1 bass/1
+;ACC1: piano.R 4/4 @8 R L M L H L M L
+```
+
+The score uses the local ABCJS renderer. Its notes and highlights use the same arranged events as the audio engine. For a custom template, keep a copy of the JSON file in the OpenSong Accompaniment folder. Applying a template embeds its full pattern, so only the song is needed on another device. Song-wide automated chord changes, text-tab playback and external MIDI arrangement output remain outside this feature.
 
 ## Source and local build instructions
 
@@ -73,7 +62,7 @@ See the pinned upstream [app build configuration](https://github.com/thebigg73/O
 ```sh
 git clone https://github.com/OlegLyt/OpenSongApp-Plus.git
 cd OpenSongApp-Plus
-git checkout v7.0.6-plus.42
+git checkout v7.0.6-plus.43
 git clone --branch MaterialApp https://github.com/thebigg73/OpenSongTablet.git upstream
 git -C upstream checkout 528eac10fd91afe2648e37ac623aa0652fb545a1
 git -C upstream apply --check "$PWD/patches/OpenSongApp_Plus.patch"

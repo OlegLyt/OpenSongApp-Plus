@@ -23,6 +23,9 @@ public final class BankChecks {
             float[] pcm = bank.sample(id, pitch);
             assertNotNull("Bundled sample " + id + pitch, pcm);
             assertTrue("Sample has audible frames " + id + pitch, pcm.length > 0);
+            if ("p".equals(id)) {
+                assertTrue("Full piano recording " + pitch, pcm.length >= MusicSequence.RATE * 3);
+            }
             float peak = 0f;
             for (float frame : pcm) peak = Math.max(peak, Math.abs(frame));
             assertTrue("Sample is not silent " + id + pitch, peak > 0f);

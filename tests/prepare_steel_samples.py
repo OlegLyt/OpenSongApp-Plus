@@ -72,7 +72,7 @@ def parse_bank(path, instrument="acoustic_guitar_steel", sha256=BANK_SHA256):
     return notes
 
 
-def decode_pcm(ffmpeg, name, audio, *, codec="mp3", filters=()):
+def decode_pcm(ffmpeg, name, audio, *, codec="mp3", filters=(), keep_full=False):
     # Decode all input with explicit format and fatal error handling; only
     # after successful decoding truncate to a whole-frame duration limit.
     command = [
@@ -91,7 +91,8 @@ def decode_pcm(ffmpeg, name, audio, *, codec="mp3", filters=()):
     pcm = process.stdout
     if not pcm or len(pcm) % 2:
         raise ValueError(f"ffmpeg returned empty or incomplete PCM frames for {name}")
-    pcm = pcm[:MAX_BYTES]
+    if not keep_full:
+        pcm = pcm[:MAX_BYTES]
     if not any(pcm):
         raise ValueError(f"decoded PCM note is silent: {name}")
     return pcm

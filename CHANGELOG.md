@@ -4,6 +4,7 @@ All listed changes are modifications of OpenSongApp, originally developed by Gar
 
 | Version | Build | Date | Changes |
 |---|---:|---|---|
+| 7.0.6-plus.43 | 553 | 2026-12-15 | Universal accompaniment for a selected chord on all seven instruments. Add the ACC1 grid and text editor, reusable templates, instrument overrides, fingerpicking, mixed techniques and a piano grand staff with synchronized highlighting. Extend piano sustain and preserve the single-stream Bluetooth start. Earlier STRUM comments no longer drive playback. |
 | 7.0.6-plus.42 | 552 | 2026-12-14 | Replace playback on cue display with a single 800 ms silent prefix in the actual Bluetooth audio stream to protect the first attack. Align markers and chord completion with music frames. No prefix on loop repeats or the phone speaker. |
 | 7.0.6-plus.41 | 551 | 2026-12-13 | When a rhythm appears in a song or chord popup, briefly stream silence with Bluetooth connected to reduce the risk of a clipped first stroke. Play interrupts preparation without a fixed delay. |
 | 7.0.6-plus.40 | 550 | 2026-12-13 | Unify seven instrument chord previews and guitar rhythm playback in a streaming offline engine. Bundle piano, banjo and ukulele recordings and synchronize highlights with playback. Existing songs and strum patterns need no migration. |

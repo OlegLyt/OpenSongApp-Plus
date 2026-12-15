@@ -37,6 +37,10 @@ public class GuitarStrumPlaybackInstrumentedTest {
     private static final String LOG_TAG = "GuitarStrumPlaybackTest";
     private static final long COLD_START_TIMEOUT_MS = 30_000L;
     private static final long NORMAL_WAIT_MS = 8_000L;
+    private static String directive(String strokes) {
+        return ";ACC1: all 4/4 @" + strokes.split(" ").length + " " + strokes;
+    }
+
     private static final String DEFAULT = "D - D U - U D U";
     private static final String LOCAL = "BD - D U - U D U";
     private static final String CHORUS = "D U X U D U X U";
@@ -127,7 +131,7 @@ public class GuitarStrumPlaybackInstrumentedTest {
             } else {
                 assertNotNull("Displayed chord has a context even if cues are hidden", context);
                 assertEquals("The effective marker must follow this chord, not the global setting",
-                        patterns[i], context.pattern);
+                        directive(patterns[i]), context.pattern);
                 assertEquals("4/4", context.timeSig);
                 assertEquals(125, context.bpm);
             }
@@ -217,10 +221,10 @@ public class GuitarStrumPlaybackInstrumentedTest {
                     ProcessSong processor = activity.getProcessSong();
                     processor.updateProcessingPreferences();
                     activity.getPresenterSettings().setUsePresentationOrder(true);
-                    String lyrics = ";STRUM: " + DEFAULT + "\n[V1]\n.Am\n Verse\n"
-                            + ";STRUM: " + LOCAL + "\n.C\n Fragment\n"
-                            + "[C]\n;STRUM: " + CHORUS + "\n.G\n Chorus\n"
-                            + "[V2]\n.Dm\n Second verse\n;STRUM: OFF\n.E\n No rhythm";
+                    String lyrics = directive(DEFAULT) + "\n[V1]\n.Am\n Verse\n"
+                            + directive(LOCAL) + "\n.C\n Fragment\n"
+                            + "[C]\n" + directive(CHORUS) + "\n.G\n Chorus\n"
+                            + "[V2]\n.Dm\n Second verse\n;ACC1: all OFF\n.E\n No rhythm";
                     Song fixture = song(lyrics, "C V1 V2 C");
                     activity.setSong(fixture);
                     List<View> hidden = processor.setSongInLayout(fixture, false, false);
@@ -236,18 +240,18 @@ public class GuitarStrumPlaybackInstrumentedTest {
                     List<FixedStrumLayout> blocks = cues(rendered);
                     assertEquals("Separate cue for each effective change, including repeated chorus", 5, blocks.size());
                     assertEquals("G", blocks.get(0).getPreviewChord());
-                    assertEquals(CHORUS, blocks.get(0).getStrumContext().pattern);
+                    assertEquals(directive(CHORUS), blocks.get(0).getStrumContext().pattern);
                     assertEquals("Am", blocks.get(1).getPreviewChord());
-                    assertEquals(DEFAULT, blocks.get(1).getStrumContext().pattern);
+                    assertEquals(directive(DEFAULT), blocks.get(1).getStrumContext().pattern);
                     assertEquals("C", blocks.get(2).getPreviewChord());
-                    assertEquals(LOCAL, blocks.get(2).getStrumContext().pattern);
+                    assertEquals(directive(LOCAL), blocks.get(2).getStrumContext().pattern);
 
                     activity.getPresenterSettings().setUsePresentationOrder(false);
                     assertTrue(raw.edit().putBoolean("filterSections", true)
                             .putBoolean("filterShow", false).putString("filterText", "hidden").commit());
                     processor.updateProcessingPreferences();
-                    Song filtered = song(";STRUM: " + DEFAULT + "\n[*hidden: Test]\n"
-                            + ";STRUM: " + CHORUS + "\n.G\n Hidden\n[V1]\n.Am\n Visible", "");
+                    Song filtered = song(directive(DEFAULT) + "\n[*hidden: Test]\n"
+                            + directive(CHORUS) + "\n.G\n Hidden\n[V1]\n.Am\n Visible", "");
                     List<View> filteredViews = processor.setSongInLayout(filtered, false, false);
                     assertChordContexts(filteredViews, new String[]{"Am"}, new String[]{DEFAULT});
                     assertEquals(1, cues(filteredViews).size());
@@ -538,7 +542,7 @@ public class GuitarStrumPlaybackInstrumentedTest {
                         scenario.onActivity(activity -> {
                             enable(raw, mode);
                             assertTrue(raw.edit().putInt("plusStrumSizeSp", size).commit());
-                            Song fixture = song(";STRUM: " + pattern + "\n[V1]\n.Am\n Verse", "");
+                            Song fixture = song(directive(pattern) + "\n[V1]\n.Am\n Verse", "");
                             activity.setSong(fixture);
                             ProcessSong processor = activity.getProcessSong();
                             processor.updateProcessingPreferences();
@@ -627,8 +631,8 @@ public class GuitarStrumPlaybackInstrumentedTest {
                     activity.setMode(activity.modePerformanceString());
                     activity.getPresenterSettings().setUsePresentationOrder(false);
                     enable(raw, "off"); // Popup rhythm works despite hidden song cues.
-                    Song fixture = song(";STRUM: " + DEFAULT + "\n[V1]\n.Am\n Verse\n"
-                            + "[C]\n;STRUM: " + CHORUS + "\n.Am\n Chorus", "");
+                    Song fixture = song(directive(DEFAULT) + "\n[V1]\n.Am\n Verse\n"
+                            + "[C]\n" + directive(CHORUS) + "\n.Am\n Chorus", "");
                     activity.setSong(fixture);
                     ProcessSong processor = activity.getProcessSong();
                     processor.updateProcessingPreferences();

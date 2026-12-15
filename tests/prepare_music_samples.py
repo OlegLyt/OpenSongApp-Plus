@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from prepare_steel_samples import decode_pcm, name_for_midi, parse_bank
+from prepare_steel_samples import RATE, decode_pcm, name_for_midi, parse_bank
 
 # Programs 0 and 105. Retain exact individual recordings throughout both ranges.
 FLUID = {
@@ -53,7 +53,11 @@ def generate(source, stage):
         (stage / key).mkdir()
         for pitch in pitches:
             name = name_for_midi(pitch)
-            pcm = decode_pcm(ffmpeg, name, notes[name])
+            # The full piano samples cover a whole note in 4/4 at 100 BPM.
+            # Keep the decoder and Android asset buffer limits in sync.
+            pcm = decode_pcm(ffmpeg, name, notes[name], keep_full=key == "p")
+            if key == "p" and not 3 * RATE <= len(pcm) // 2 <= 4 * RATE:
+                raise ValueError(f"unexpected piano length for {name}")
             (stage / key / f"{pitch}.pcm").write_bytes(pcm)
     sources = ukulele_sources(source / "ukulele")
     (stage / "u").mkdir()
